@@ -152,7 +152,8 @@ A deliberately different, less normalized schema for a franchise real estate off
 | property_type | TEXT | Apartment, Villa, etc. |
 | bedrooms | INTEGER | Number of bedrooms |
 | area_sqm | NUMERIC(10,2) | Property area |
-| asking_price | NUMERIC(12,2) | NOT NULL; stored directly in unit |
+| asking_price | TEXT | NOT NULL; raw prices with mixed formats |
+ ن
 | agent_name | TEXT | NOT NULL; no FK to realtor |
 | description | TEXT | NOT NULL; 2–4 descriptive sentences per sample |
 | unit_status | TEXT | Available, Sold, Withdrawn |
@@ -178,9 +179,11 @@ A deliberately different, less normalized schema for a franchise real estate off
 | showing_id | BIGINT | Primary Key (PK) |
 | unit_id | BIGINT | FK → unit.unit_id, NOT NULL |
 | prospect_id | BIGINT | FK → prospect.prospect_id |
-| shown_at | TIMESTAMP | NOT NULL |
+| shown_at | TEXT | NOT NULL; raw dates in mixed formats for ETL |
+ 
 | duration_minutes | INTEGER | Showing duration |
-| offer_made | BOOLEAN | Whether an offer was made |
+| offer_made | TEXT | Raw values: Y, yes, 1, TRUE; normalize in ETL |
+ نسخ
 | price_at_viewing | NUMERIC(12,2) | Property price at showing time |
 | showing_status | TEXT | Scheduled, Completed, Cancelled |
 | internal_route_code | TEXT | DROP in ETL |
@@ -274,3 +277,172 @@ The ETL will:
 - Property descriptions will contain 2–4 descriptive sentences.
 - Both viewing and showing contain measurable data for analytics.
 
+
+## 4. Planned ETL Test Records
+
+### Cross-Schema Property Duplicates
+
+The following are fictional test records to be inserted during Task 3.
+
+| agency property_id | franchise unit_id | Agency Address | Franchise Address |
+|---|---|---|---|
+| 1001 | 2001 | Bldg 12, Road 3801, Seef | building 12 road 3801 seef |
+| 1002 | 2002 | Flat 4, Bldg 88, Juffair | apt 4 building 88 juffair |
+| 1003 | 2003 | Villa 7, Road 402, Saar | villa 7 rd 402 saar |
+
+**Expected ETL:** Identify these three pairs as the same physical properties despite formatting differences and source IDs. Preserve source IDs for traceability.
+
+
+### Cross-Schema Agent Duplicates
+
+The following fictional records will be inserted during Task 3.
+
+| agency agent_id | franchise realtor_id | agent.full_name | realtor.realtor_name | unit.agent_name |
+|---|---|---|---|---|
+| 101 | 201 | Sara Ali | SARA  ALI | sara ali |
+| 102 | 202 | Omar Hassan | OMAR  HASSAN | Omar Hassan |
+
+**Expected ETL:**
+- Trim leading/trailing whitespace.
+- Normalize repeated spaces and letter casing.
+- Match agents using normalized names and verified licence details.
+- Preserve original IDs for traceability.
+- Avoid merging different people based on names alone.
+
+**Planned references:**
+- unit 2001 uses "sara ali".
+- unit 2002 uses "Omar Hassan".
+
+
+### Dirty Data: Mixed Price Formats
+
+The following values will be inserted into franchise_office.unit during Task 3.
+
+| unit_id | Raw asking_price (TEXT) | Expected Cleaned Price |
+|---|---|---|
+| 2001 | 85000 | 85000.00 |
+| 2002 | 85,000 | 85000.00 |
+| 2003 | BHD 85000 | 85000.00 |
+| 2004 | Empty string ('') | NULL |
+| 2005 | 95000 | 95000.00 |
+
+**Expected ETL:**
+- Remove currency prefixes and thousands separators.
+- Convert valid prices to NUMERIC(12,2).
+- Convert empty strings to NULL and log missing prices.
+- Preserve the original raw values in the bronze layer.
+
+**Note:** Empty strings are permitted by a TEXT NOT NULL column but must be treated as missing values during cleaning.
+
+
+### Dirty Data: Mixed Date Formats
+
+The following values will be inserted into franchise_office.showing during Task 3.
+
+| showing_id | Raw shown_at (TEXT) | Expected Cleaned Date |
+|---|---|---|
+| 3001 | 2026-10-30 | 2026-10-30 |
+| 3002 | 30/10/2026 | 2026-10-30 |
+| 3003 | 2026-10-31 | 2026-10-31 |
+| 3004 | 31/10/2026 | 2026-10-31 |
+| 3005 | 2026-11-01 | 2026-11-01 |
+
+**Expected ETL:**
+- Recognize ISO (YYYY-MM-DD) and DD/MM/YYYY formats.
+- Convert both formats into a consistent DATE type.
+- Preserve original strings in the bronze layer.
+- Log invalid or unrecognized dates.
+
+
+### Dirty Data: Inconsistent Boolean Values
+
+The following values will be inserted into franchise_office.showing during Task 3.
+
+| showing_id | Raw offer_made (TEXT) | Expected Boolean |
+|---|---|---|
+| 3001 | Y | TRUE |
+| 3002 | yes | TRUE |
+| 3003 | 1 | TRUE |
+| 3004 | TRUE | TRUE |
+| 3005 | N | FALSE |
+
+**Expected ETL:**
+- Convert Y, yes, 1, TRUE to BOOLEAN TRUE.
+- Convert N, no, 0, FALSE to BOOLEAN FALSE.
+- Handle case differences and surrounding spaces.
+- Preserve original values in bronze.
+- Log unrecognized values.
+
+
+### Dirty Data: Duplicate Viewing Events
+
+The following records will be inserted into agency_listings.viewing during Task 3.
+
+| viewing_id | listing_id | buyer_name | viewing_date | duration_minutes |
+|---|---|---|---|---|
+| 4001 | 501 | Ali Ahmed | 2026-10-30 14:00 | 30 |
+| 4002 | 501 | Ali Ahmed | 2026-10-30 14:00 | 30 |
+
+Both records will have identical business values, including offer and status fields, but different primary keys.
+
+**Expected ETL:**
+- Detect potential duplicate viewing events using business columns.
+- Remove confirmed duplicates from the analytical output.
+- Preserve original records and IDs in the operational source.
+- Log before/after row counts.
+
+**Note:** Exact duplicates with identical primary keys are prohibited by PostgreSQL. Any exact raw-row duplication test must be handled separately in the bronze layer.
+
+
+### Dirty Data: Invalid Viewing Duration
+
+The following record will be inserted during Task 3.
+
+| Schema | Table | Record ID | duration_minutes |
+|---|---|---|---|
+| franchise_office | showing | 3004 | -15 |
+
+**Problem:**
+A negative viewing duration is invalid.
+
+**Expected ETL:**
+- Detect negative or zero durations.
+- Flag the invalid record in the data quality log.
+- Convert the invalid duration to NULL in staging.
+- Preserve the original value in bronze.
+
+**Note:** The operational table will not have a positive-duration CHECK constraint during this test, so the invalid value can be inserted deliberately.
+
+
+### Dirty Data: Orphan Record Test
+
+| Table | showing_id | unit_id | Problem |
+|---|---|---|---|
+| franchise_office.showing | 3999 | 9999 | unit_id 9999 does not exist |
+
+**Test approach:**
+- Do NOT insert this orphan into operational PostgreSQL.
+- Keep the foreign key constraint enabled.
+- S2 (Ahmed) will create this test record in a separate Bronze test dataset.
+- ETL must detect and report the missing property reference.
+- The orphan must not silently enter the final fact table.
+
+**Ownership:** S2 handles this Bronze-only test. S1 preserves operational database integrity.
+
+
+### Dirty Data: Missing Value (NULL)
+
+| Schema | Table | Record ID | Column | Value |
+|---|---|---|---|---|
+| franchise_office | unit | 2005 | area_sqm | NULL |
+
+**Problem:**
+The property area is missing.
+
+**Expected ETL:**
+- Detect the missing area_sqm value.
+- Record it in the data quality log.
+- Preserve NULL unless an approved cleaning rule provides a justified replacement.
+- Keep the original source value in Bronze.
+
+**Note:** area_sqm is nullable in the operational schema.
