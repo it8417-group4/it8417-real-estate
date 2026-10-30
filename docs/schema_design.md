@@ -153,7 +153,6 @@ A deliberately different, less normalized schema for a franchise real estate off
 | bedrooms | INTEGER | Number of bedrooms |
 | area_sqm | NUMERIC(10,2) | Property area |
 | asking_price | TEXT | NOT NULL; raw prices with mixed formats |
- ن
 | agent_name | TEXT | NOT NULL; no FK to realtor |
 | description | TEXT | NOT NULL; 2–4 descriptive sentences per sample |
 | unit_status | TEXT | Available, Sold, Withdrawn |
@@ -180,10 +179,8 @@ A deliberately different, less normalized schema for a franchise real estate off
 | unit_id | BIGINT | FK → unit.unit_id, NOT NULL |
 | prospect_id | BIGINT | FK → prospect.prospect_id |
 | shown_at | TEXT | NOT NULL; raw dates in mixed formats for ETL |
- 
 | duration_minutes | INTEGER | Showing duration |
 | offer_made | TEXT | Raw values: Y, yes, 1, TRUE; normalize in ETL |
- نسخ
 | price_at_viewing | NUMERIC(12,2) | Property price at showing time |
 | showing_status | TEXT | Scheduled, Completed, Cancelled |
 | internal_route_code | TEXT | DROP in ETL |
@@ -229,7 +226,6 @@ A deliberately different, less normalized schema for a franchise real estate off
 - `staff_private_memo`: Internal staff information.
 - `desk_callback_note`: Internal callback instructions not needed for analytics.
 
-- 
 ## 3. Cross-Schema Integration and Data Quality Plan
 
 ### Duplicate Property Records
@@ -267,8 +263,8 @@ The ETL will:
 - Support fact_viewing and the shared dimensions.
 
 ### Integration IDs
-- agency_listings.property_id uses BIGINT.
-- franchise_office.unit_id uses BIGINT.
+- `agency_listings.property.property_id` uses BIGINT.
+- `franchise_office.unit.unit_id` uses BIGINT.
 - Original source IDs must be preserved.
 - The canonical property ID and MongoDB _id mapping must be agreed with S4 before importing data.
 
@@ -446,3 +442,62 @@ The property area is missing.
 - Keep the original source value in Bronze.
 
 **Note:** area_sqm is nullable in the operational schema.
+
+## 5. Task 3 implementation decisions (30 October 2026)
+
+The implemented scripts are `sql/01_agency_listings.sql` and
+`sql/02_franchise_office.sql`. The first creates agent, property, listing, viewing;
+the second creates realtor, unit, prospect, showing in dependency order. Both use
+transactions and preserve existing rows. Reruns insert missing fixture IDs only;
+different values at a fixture ID or incompatible column/key definitions cause a
+transaction failure for explicit review. They are seed scripts, not automatic
+migrations: CHECK changes and future design changes require reviewed migrations.
+
+PKs are explicit BIGINT source IDs. The five FKs are listing-to-property,
+listing-to-agent, viewing-to-listing, showing-to-unit, and nullable
+showing-to-prospect. Each FK has a supporting index and RESTRICT deletion.
+Email uniqueness applies separately to agent and realtor. Additional checks reject
+blank required names/addresses/descriptions, nonpositive typed prices/areas,
+negative bedroom counts, invalid statuses, and inconsistent agency offer amounts.
+Optional fields remain nullable. Only franchise showing deliberately accepts the
+planned negative duration; raw price/date/offer TEXT retains the planned formats.
+
+Appendix H's normalization difference is retained: franchise unit holds price and
+agent_name directly, showing has no listing equivalent, and realtor is standalone
+with no invented FK from unit. Two extra internal columns remain in every table
+for S2 to exclude downstream. The ERD is generated from the SQL table definitions;
+`sql/03_verify_operational.sql` reports actual catalog columns and relationships.
+
+All sample people, contacts, licences and addresses are fictional teaching data.
+There are five rows in each table, with six agency viewings to cover all five
+listings while retaining duplicate business events 4001/4002. Descriptions have
+three sentences. The fixtures simulate events through 1 November; Completed
+statuses in that simulated timeline are not claims of real visits.
+
+### Downstream contract
+
+- Preserve source identity as schema, table and original PK. The three documented
+  property pairs and two matching TEST licence pairs are evidence for later
+  reconciliation, not cross-schema FKs or a completed canonical mapping.
+- `viewing_date` is a local Bahrain wall-clock TIMESTAMP (UTC+03). Franchise
+  `shown_at` fixtures have date precision only. Keep event IDs; same-day showings
+  are not automatically duplicates and no exact time should be invented.
+- Agency `offered_price` is the buyer's offer amount. Franchise `price_at_viewing`
+  is an advertised-price snapshot, not an offer amount. The empty current price
+  on unit 2004 can coexist with showing 3004's historical price snapshot.
+- The seed has one listing per agency property. S4 must agree a price-selection
+  rule before importing properties with multiple listings, and confirm the
+  canonical/source ID mapping with S2. S5 can join the preserved agency property
+  IDs and descriptions to embeddings. No MongoDB, warehouse or vector objects
+  are created by Task 3.
+- Ahmed retains ownership of Bronze-only orphan 3999/unit 9999 and identical-PK
+  raw-row tests. Neither is inserted into operational PostgreSQL.
+
+### Documentation corrections
+
+Removed stray `ن` / `نسخ` fragments and blank lines that broke the unit/showing
+Markdown tables, removed an empty bullet, and qualified the integration ID paths.
+No planned source columns or test IDs were removed. The current user request's
+data-preserving rerun requirement supersedes historical drop/create guidance in
+the work package. Verification evidence and handoff notes are recorded in
+`docs/task3_validation.md`.

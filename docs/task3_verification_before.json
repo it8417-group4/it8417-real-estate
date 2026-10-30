@@ -1,0 +1,398 @@
+[
+  {
+    "check_name": "rows.agency_listings.agent",
+    "observed": "5",
+    "expected": ">=5",
+    "passed": true
+  },
+  {
+    "check_name": "rows.agency_listings.listing",
+    "observed": "5",
+    "expected": ">=5",
+    "passed": true
+  },
+  {
+    "check_name": "rows.agency_listings.property",
+    "observed": "5",
+    "expected": ">=5",
+    "passed": true
+  },
+  {
+    "check_name": "rows.agency_listings.viewing",
+    "observed": "6",
+    "expected": ">=6",
+    "passed": true
+  },
+  {
+    "check_name": "rows.franchise_office.prospect",
+    "observed": "5",
+    "expected": ">=5",
+    "passed": true
+  },
+  {
+    "check_name": "rows.franchise_office.realtor",
+    "observed": "5",
+    "expected": ">=5",
+    "passed": true
+  },
+  {
+    "check_name": "rows.franchise_office.showing",
+    "observed": "5",
+    "expected": ">=5",
+    "passed": true
+  },
+  {
+    "check_name": "rows.franchise_office.unit",
+    "observed": "5",
+    "expected": ">=5",
+    "passed": true
+  },
+  {
+    "check_name": "constraints.disabled_fk_triggers",
+    "observed": "0",
+    "expected": "0",
+    "passed": true
+  },
+  {
+    "check_name": "constraints.expected_fk_matches",
+    "observed": "5",
+    "expected": "5",
+    "passed": true
+  },
+  {
+    "check_name": "constraints.fk_supporting_indexes",
+    "observed": "5",
+    "expected": "5",
+    "passed": true
+  },
+  {
+    "check_name": "constraints.foreign_keys",
+    "observed": "5",
+    "expected": "5",
+    "passed": true
+  },
+  {
+    "check_name": "constraints.primary_keys",
+    "observed": "8",
+    "expected": "8",
+    "passed": true
+  },
+  {
+    "check_name": "constraints.unique_emails",
+    "observed": "2",
+    "expected": "2",
+    "passed": true
+  },
+  {
+    "check_name": "constraints.unit_agent_name_foreign_keys",
+    "observed": "0",
+    "expected": "0",
+    "passed": true
+  },
+  {
+    "check_name": "constraints.unvalidated",
+    "observed": "0",
+    "expected": "0",
+    "passed": true
+  },
+  {
+    "check_name": "descriptions.seed_rows_with_2_to_4_sentences",
+    "observed": "10",
+    "expected": "10",
+    "passed": true
+  },
+  {
+    "check_name": "etl.agent_duplicate_pairs_with_licence",
+    "observed": "2",
+    "expected": "2",
+    "passed": true
+  },
+  {
+    "check_name": "etl.bronze_only_orphan_absent",
+    "observed": "0",
+    "expected": "0",
+    "passed": true
+  },
+  {
+    "check_name": "etl.business_duplicate_4001_4002",
+    "observed": "1",
+    "expected": "1",
+    "passed": true
+  },
+  {
+    "check_name": "etl.droppable_columns_present",
+    "observed": "16",
+    "expected": "16",
+    "passed": true
+  },
+  {
+    "check_name": "etl.exact_raw_date_boolean_fixtures",
+    "observed": "5",
+    "expected": "5",
+    "passed": true
+  },
+  {
+    "check_name": "etl.exact_raw_price_fixtures",
+    "observed": "5",
+    "expected": "5",
+    "passed": true
+  },
+  {
+    "check_name": "etl.negative_duration_3004",
+    "observed": "1",
+    "expected": "1",
+    "passed": true
+  },
+  {
+    "check_name": "etl.null_area_2005",
+    "observed": "1",
+    "expected": "1",
+    "passed": true
+  },
+  {
+    "check_name": "etl.property_duplicate_pairs",
+    "observed": "3",
+    "expected": "3",
+    "passed": true
+  },
+  {
+    "check_name": "joins.agency_viewing_listing_property_agent",
+    "observed": "6",
+    "expected": "6",
+    "passed": true
+  },
+  {
+    "check_name": "joins.franchise_showing_unit_optional_prospect",
+    "observed": "5",
+    "expected": "5",
+    "passed": true
+  },
+  {
+    "check_name": "orphan.listing.agent_id",
+    "observed": "0",
+    "expected": "0",
+    "passed": true
+  },
+  {
+    "check_name": "orphan.listing.property_id",
+    "observed": "0",
+    "expected": "0",
+    "passed": true
+  },
+  {
+    "check_name": "orphan.showing.prospect_id",
+    "observed": "0",
+    "expected": "0",
+    "passed": true
+  },
+  {
+    "check_name": "orphan.showing.unit_id",
+    "observed": "0",
+    "expected": "0",
+    "passed": true
+  },
+  {
+    "check_name": "orphan.viewing.listing_id",
+    "observed": "0",
+    "expected": "0",
+    "passed": true
+  },
+  {
+    "check_name": "schema.agency_table_count",
+    "observed": "4",
+    "expected": "4",
+    "passed": true
+  },
+  {
+    "check_name": "schema.franchise_table_count",
+    "observed": "4",
+    "expected": "4",
+    "passed": true
+  },
+  {
+    "check_name": "columns.agency_listings.agent",
+    "observed": "agent_id bigint NOT NULL; full_name text NOT NULL; email text; phone text; office_code text; license_number text; internal_notes text; desk_extension text",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "columns.agency_listings.listing",
+    "observed": "listing_id bigint NOT NULL; property_id bigint NOT NULL; agent_id bigint NOT NULL; asking_price numeric(12,2) NOT NULL; listed_at date; status text; commission_rate numeric(5,2); marketing_notes text",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "columns.agency_listings.property",
+    "observed": "property_id bigint NOT NULL; address text NOT NULL; city text NOT NULL; property_type text; bedrooms integer; area_sqm numeric(10,2); description text NOT NULL; construction_year integer; maintenance_notes text; internal_reference text",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "columns.agency_listings.viewing",
+    "observed": "viewing_id bigint NOT NULL; listing_id bigint NOT NULL; buyer_name text NOT NULL; viewing_date timestamp without time zone NOT NULL; duration_minutes integer; offer_made boolean; offered_price numeric(12,2); viewing_status text; staff_comment text; internal_followup_code text",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "columns.franchise_office.prospect",
+    "observed": "prospect_id bigint NOT NULL; prospect_name text NOT NULL; email text; phone text; preferred_area text; max_budget numeric(12,2); lead_status text; staff_private_memo text; desk_callback_note text",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "columns.franchise_office.realtor",
+    "observed": "realtor_id bigint NOT NULL; realtor_name text NOT NULL; work_email text; mobile text; branch_name text; license_id text; private_memo text; desk_location text",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "columns.franchise_office.showing",
+    "observed": "showing_id bigint NOT NULL; unit_id bigint NOT NULL; prospect_id bigint; shown_at text NOT NULL; duration_minutes integer; offer_made text; price_at_viewing numeric(12,2); showing_status text; internal_route_code text; staff_private_notes text",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "columns.franchise_office.unit",
+    "observed": "unit_id bigint NOT NULL; street_address text NOT NULL; city text NOT NULL; property_type text; bedrooms integer; area_sqm numeric(10,2); asking_price text NOT NULL; agent_name text NOT NULL; description text NOT NULL; unit_status text; mls_internal_code text; owner_private_notes text",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "key.agency_listings.agent.agent_email_key",
+    "observed": "UNIQUE (email)",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "key.agency_listings.agent.agent_pkey",
+    "observed": "PRIMARY KEY (agent_id)",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "key.agency_listings.listing.listing_agent_id_fkey",
+    "observed": "FOREIGN KEY (agent_id) REFERENCES agency_listings.agent(agent_id) ON DELETE RESTRICT",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "key.agency_listings.listing.listing_pkey",
+    "observed": "PRIMARY KEY (listing_id)",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "key.agency_listings.listing.listing_property_id_fkey",
+    "observed": "FOREIGN KEY (property_id) REFERENCES agency_listings.property(property_id) ON DELETE RESTRICT",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "key.agency_listings.property.property_pkey",
+    "observed": "PRIMARY KEY (property_id)",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "key.agency_listings.viewing.viewing_listing_id_fkey",
+    "observed": "FOREIGN KEY (listing_id) REFERENCES agency_listings.listing(listing_id) ON DELETE RESTRICT",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "key.agency_listings.viewing.viewing_pkey",
+    "observed": "PRIMARY KEY (viewing_id)",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "key.franchise_office.prospect.prospect_pkey",
+    "observed": "PRIMARY KEY (prospect_id)",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "key.franchise_office.realtor.realtor_pkey",
+    "observed": "PRIMARY KEY (realtor_id)",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "key.franchise_office.realtor.realtor_work_email_key",
+    "observed": "UNIQUE (work_email)",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "key.franchise_office.showing.showing_pkey",
+    "observed": "PRIMARY KEY (showing_id)",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "key.franchise_office.showing.showing_prospect_id_fkey",
+    "observed": "FOREIGN KEY (prospect_id) REFERENCES franchise_office.prospect(prospect_id) ON DELETE RESTRICT",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "key.franchise_office.showing.showing_unit_id_fkey",
+    "observed": "FOREIGN KEY (unit_id) REFERENCES franchise_office.unit(unit_id) ON DELETE RESTRICT",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "key.franchise_office.unit.unit_pkey",
+    "observed": "PRIMARY KEY (unit_id)",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "fingerprint.agency_listings.agent",
+    "observed": "18908ddca78a9151356d5fffdf7dbb0e",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "fingerprint.agency_listings.listing",
+    "observed": "5080343ac3ef27e4e53321caeb9dcc1d",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "fingerprint.agency_listings.property",
+    "observed": "36d57745a1f41925fcb308068277a588",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "fingerprint.agency_listings.viewing",
+    "observed": "15ea4c08f28d3fa04a4758ec6a3549a8",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "fingerprint.franchise_office.prospect",
+    "observed": "796a209c05b45be33f0189c447441652",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "fingerprint.franchise_office.realtor",
+    "observed": "931667bf4821bdda22a9435717d5488b",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "fingerprint.franchise_office.showing",
+    "observed": "e6b3f6dbcdf056f81773941d7649b291",
+    "expected": null,
+    "passed": null
+  },
+  {
+    "check_name": "fingerprint.franchise_office.unit",
+    "observed": "7893c940f9f0934f9a6abc8dc8314c9f",
+    "expected": null,
+    "passed": null
+  }
+]
