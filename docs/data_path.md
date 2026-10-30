@@ -19,6 +19,26 @@ is not needed.
 Notebook: `databricks/01_pull_spike.py`. Run time about 42 s on the serverless 2X-Small.
 Time used out of the 1-hour time-box: about 20 minutes.
 
+### Re-run on the real operational tables (30 Oct 2026, 03:25)
+
+After Ammar (S1) loaded both schemas, `databricks/02_extract_bronze.py` pulled all
+8 tables into bronze. Row counts are appended to `real_estate.bronze.etl_load_log`.
+
+| Source table | Bronze table | Source rows | Bronze rows | Match |
+|---|---|---|---|---|
+| agency_listings.agent | bronze.agency_listings__agent | 5 | 5 | ✅ |
+| agency_listings.property | bronze.agency_listings__property | 5 | 5 | ✅ |
+| agency_listings.listing | bronze.agency_listings__listing | 5 | 5 | ✅ |
+| agency_listings.viewing | bronze.agency_listings__viewing | 6 | 6 | ✅ |
+| franchise_office.realtor | bronze.franchise_office__realtor | 5 | 5 | ✅ |
+| franchise_office.unit | bronze.franchise_office__unit | 5 | 5 | ✅ |
+| franchise_office.prospect | bronze.franchise_office__prospect | 5 | 5 | ✅ |
+| franchise_office.showing | bronze.franchise_office__showing | 5 | 5 | ✅ |
+| **Total** | | **41** | **41** | **8/8** |
+
+Runtime 2 min 8 s. Bronze table names use `<schema>__<table>` so both source schemas
+can live in one bronze schema without name clashes.
+
 ## Why pull
 
 - **It works on Free Edition.** The outbound restriction did not block the pooler host.
@@ -53,6 +73,8 @@ Time used out of the 1-hour time-box: about 20 minutes.
 1. **Password for the job.** In the spike, the password was typed into a one-time notebook
    input box and removed afterwards. For the Sync now job it must come from a Databricks
    secret scope (`dbutils.secrets.get`). Set this up before Week 3.
-2. **Replace the scratch table.** When Ammar's (S1) `agency_listings` and
-   `franchise_office` tables exist (due Sun 1 Nov), point the extract at them and drop
-   `s2_scratch` in Supabase and `real_estate.bronze.test_property` in Databricks.
+2. **Remove the scratch objects.** The extract now uses Ammar's real tables, so
+   `s2_scratch` in Supabase and `real_estate.bronze.test_property` in Databricks can be dropped.
+3. **Bronze-only tests (agreed with S1).** Orphan showing 3999 (unit 9999) and an
+   identical-PK duplicate row go in a separate test table, not in the real bronze tables,
+   so Supabase vs bronze row counts keep matching.

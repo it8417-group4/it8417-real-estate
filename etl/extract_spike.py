@@ -19,9 +19,12 @@ from dotenv import load_dotenv
 
 load_dotenv()  # reads .env in the current folder
 
-# Tables to check. Replace the scratch table with S1's tables when they exist.
+# The 8 operational tables (S1), same list as databricks/02_extract_bronze.py
 SOURCE_TABLES = [
-    "s2_scratch.test_property",
+    "agency_listings.agent", "agency_listings.property",
+    "agency_listings.listing", "agency_listings.viewing",
+    "franchise_office.realtor", "franchise_office.unit",
+    "franchise_office.prospect", "franchise_office.showing",
 ]
 
 
