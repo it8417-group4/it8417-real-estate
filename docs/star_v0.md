@@ -17,6 +17,10 @@ one row per agency viewing, or one row per franchise showing.
 - offered_price (agency only; NULL for franchise)
 - price_at_viewing (franchise only; NULL for agency)
 - viewing_status (Scheduled / Completed / Cancelled)
+## Business rules
+- offer_made is set to NULL when the event status is not Completed (Scheduled or Cancelled events have no outcome yet)
+- Agency advertised price comes from listing.asking_price
+
 
 ## dim_property
 - property_key (surrogate key)
