@@ -46,39 +46,45 @@ def report(name, dims, seconds, matches):
         print(f"  {rank}. property_id={pid}  cosine={score:.4f}")
 
 
-def main():
-    # Step 1: load the descriptions and keep ids in the same order as the texts.
+def load_descriptions():
+    # Keep ids in the same order as the texts so row i of the vectors belongs to property_ids[i].
     with open(HERE / "descriptions.json", encoding="utf-8") as f:
         items = json.load(f)
-    property_ids = [item["property_id"] for item in items]
-    texts = [item["description"] for item in items]
+    return [item["property_id"] for item in items], [item["description"] for item in items]
 
-    # Step 2: read the API key from the .env in the repo root. It is never printed or logged.
+
+def require_env(name):
+    # Values come from the .env in the repo root. They are never printed or logged.
     load_dotenv(REPO_ROOT / ".env")
-    api_key = os.getenv("GEMINI_API_KEY")
-    if not api_key:
-        sys.exit("GEMINI_API_KEY not found. Add it to the .env file in the repo root.")
+    value = os.getenv(name)
+    if not value:
+        sys.exit(f"{name} not found. Add it to the .env file in the repo root.")
+    return value
 
-    # Step 3: Gemini embeddings. Documents and the query use different task types so the
-    # model optimises each side of the search (RETRIEVAL_DOCUMENT vs RETRIEVAL_QUERY).
-    client = genai.Client(api_key=api_key)
-    start = time.perf_counter()
-    doc_response = client.models.embed_content(
+
+def embed_gemini(client, texts, task_type):
+    # Documents and the query use different task types so the model optimises each side
+    # of the search (RETRIEVAL_DOCUMENT vs RETRIEVAL_QUERY). Returns L2-normalised rows.
+    response = client.models.embed_content(
         model=GEMINI_MODEL,
         contents=texts,
-        config=types.EmbedContentConfig(
-            task_type="RETRIEVAL_DOCUMENT", output_dimensionality=GEMINI_DIMS
-        ),
+        config=types.EmbedContentConfig(task_type=task_type, output_dimensionality=GEMINI_DIMS),
     )
-    query_response = client.models.embed_content(
-        model=GEMINI_MODEL,
-        contents=[QUERY],
-        config=types.EmbedContentConfig(
-            task_type="RETRIEVAL_QUERY", output_dimensionality=GEMINI_DIMS
-        ),
-    )
-    gemini_docs = l2_normalise([e.values for e in doc_response.embeddings])
-    gemini_query = l2_normalise([query_response.embeddings[0].values])[0]
+    return l2_normalise([e.values for e in response.embeddings])
+
+
+def main():
+    # Step 1: load the descriptions.
+    property_ids, texts = load_descriptions()
+
+    # Step 2: read the API key from the .env in the repo root.
+    api_key = require_env("GEMINI_API_KEY")
+
+    # Step 3: Gemini embeddings for the documents and the query, L2-normalised.
+    client = genai.Client(api_key=api_key)
+    start = time.perf_counter()
+    gemini_docs = embed_gemini(client, texts, "RETRIEVAL_DOCUMENT")
+    gemini_query = embed_gemini(client, [QUERY], "RETRIEVAL_QUERY")[0]
     gemini_seconds = time.perf_counter() - start
 
     # Step 4: rank the documents for the Gemini vectors and print the result.
