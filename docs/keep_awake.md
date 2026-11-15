@@ -1,0 +1,23 @@
+
+# IT8417 — Free-Tier Wake-Up Check
+
+**Owner:** Mohammed Mahmood (S4)
+
+## 15 November 2026 — Initial Check
+
+| Service | Status | Notes |
+|---|---|---|
+| Supabase | Healthy | Project resumed; PostgreSQL connection tested successfully |
+| MongoDB Atlas | Working | IP access updated; connection and 5-property import verified |
+| Databricks | Accessible | Free Edition workspace opened successfully |
+| Streamlit Cloud | Partially working | App opens, but SUPABASE_POOLER_URL is missing from secrets |
+
+## Issues and Follow-Up
+
+- Informed Mohammed Sami (S5) about the missing Streamlit Supabase secret.
+- Awaiting confirmation that the setting has been fixed.
+
+## Scheduled Rechecks
+
+- 16 November 2026 — Pending
+- 20 November 2026 — Pending
