@@ -8,7 +8,7 @@ Idempotent: re-running updates the same documents instead of creating duplicates
 the imported fields are overwritten, so Step 2 fields added later in MongoDB
 (buyer_comments[], favorites) survive a re-import.
 
-Setup: MONGODB_URI and SUPABASE_POOLER_URL in the git-ignored .env (values from the vault).
+Setup: MONGODB_URI and DATABASE_URL in the git-ignored .env (values from the vault).
     pip install pymongo psycopg2-binary python-dotenv
 """
 import os
@@ -55,7 +55,7 @@ def to_upsert(property_id, address, price):
 
 
 def main():
-    rows = read_properties(os.environ["SUPABASE_POOLER_URL"])
+    rows = read_properties(os.environ["DATABASE_URL"])
     if not rows:
         print("No properties found in agency_listings.property; nothing imported.")
         return
