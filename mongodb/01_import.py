@@ -12,7 +12,7 @@ Setup: MONGODB_URI and DATABASE_URL in the git-ignored .env (values from the vau
     pip install pymongo psycopg2-binary python-dotenv
 """
 import os
-
+from datetime import datetime, timezone
 import psycopg2
 from dotenv import load_dotenv
 from pymongo import MongoClient, UpdateOne
@@ -49,8 +49,8 @@ def to_upsert(property_id, address, price):
     # display. Exact money values stay in PostgreSQL.
     return UpdateOne(
         {"_id": int(property_id)},
-        {"$set": {"address": address, "price": float(price) if price is not None else None}},
-        upsert=True,
+        {"$set": {"address": address, "price": float(price) if price is not None else None, "imported_at": datetime.now(timezone.utc)}},
+                upsert=True,
     )
 
 
@@ -78,3 +78,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+ 
