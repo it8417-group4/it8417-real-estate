@@ -40,7 +40,7 @@ Source column names are the real ones from `sql/01_agency_listings.sql` and `sql
 | D3 | **Office marker:** column `source_office` with values `'agency'` / `'franchise'`. | Same values as Sama's `dim_office`, so gold joins without a translation. |
 | D4 | **Full reload:** every `stg_*`, `map_*` and `excluded_columns` table is rebuilt with `CREATE OR REPLACE TABLE` on every run. No widget or other input is needed. | Matches the team decision (full reload on Sync now), makes the notebook idempotent (same input → same output) and lets the job run it unattended. |
 | D5 | **Name-only agents** (a name in `unit.agent_name` that matches no agent or realtor) get `canonical_agent_id = 900000 + dense_rank()` over their normalised name. | They have no source ID. The 900000 block can never clash with real agent IDs (1xx / 2xx). See limitation in section 13. |
-| D6 | **Business-duplicate agency viewings** (same listing, buyer, timestamp and measures, different `viewing_id`) are removed by rule; the lowest `viewing_id` survives. **Today `stg_viewing` = 10 rows, not 11.** | They are one real event typed in twice; keeping both would double-count it in `fact_viewing`. The grain stays one row per real viewing/showing. |
+| D6 | **Business-duplicate agency viewings** (same listing, buyer, timestamp and measures, different `viewing_id`) are removed by rule; the lowest `viewing_id` survives. **Today `stg_viewing` = 57 rows, not 60** (expanded seed, 3 duplicate groups). | They are one real event typed in twice; keeping both would double-count it in `fact_viewing`. The grain stays one row per real viewing/showing. |
 | D7 | `offered_price` and `price_at_viewing` stay **two separate columns**. | They mean different things: the buyer's offer (agency) vs the advertised price at the event (`docs/schema_design.md`, `docs/star_v0.md`). |
 | D8 | `stg_viewing` has both `viewing_ts` (TIMESTAMP) and `viewing_date` (DATE). | Sama's `dim_date` joins on a DATE; the agency time of day is kept without inventing a time for franchise showings. |
 
@@ -80,7 +80,7 @@ The normalised `unit.agent_name` is looked up in `map_agent.match_key`, in this 
 2. an agency agent (`source_schema = 'agency_listings'`);
 3. otherwise it becomes a name-only agent (`source_schema = 'franchise_office.unit_agent_name'`, D5).
 
-Today all 5 unit names match a realtor, so there are 0 name-only agents.
+Today all 18 unit names match a realtor, so there are 0 name-only agents.
 
 ### 3.4 Business-duplicate viewings
 
@@ -155,7 +155,7 @@ Guarantees for gold:
 - Every `canonical_property_id` exists in `stg_property` and every `canonical_agent_id` exists in
   `stg_agent`. A row that cannot be resolved is left out and counted (`unresolved_viewing`); it is
   never kept with a NULL key.
-- **`fact_viewing` row count must equal `stg_viewing` row count: 10 today, not 11** (D6).
+- **`fact_viewing` row count must equal `stg_viewing` row count: 57 today, not 60** (D6).
 - Staging keeps the typed source values. Business rules on top (e.g. `offer_made` NULL when the
   status is not Completed, from `docs/star_v0.md`) belong to gold.
 
@@ -198,9 +198,10 @@ parsed becomes NULL, and every NULL created by a rule is counted in `dq_checks`.
 | Text noise | names, cities, types, statuses, emails, licences | trim; repeated spaces collapsed; names, types, statuses initcap; email lower-case; licence upper-case | – |
 | Missing values | every nullable column | kept as NULL, never guessed. Only exception: a merged duplicate fills a NULL from the other schema. | `missing_price` |
 
-Expected on today's data: `'85,000'` and `'BHD 85000'` → 85000.00; `''` (unit 2004) → NULL;
-`'30/10/2026'` → 2026-10-30; `Y`, `yes`, `1`, `TRUE` → TRUE and `N` → FALSE; duration −15
-(showing 3004) → NULL.
+Result on today's data (expanded seed): `'145,000'`, `'BHD 180000'`, `'bhd 120000'` and `'210K'` parse
+to 145000.00, 180000.00, 120000.00 and 210000.00; `''` (units 2004, 2012, 2015) → NULL; all 30 `shown_at`
+values parse (`2026-08-18`, `21/08/2026`, `24-08-2026`, `27 Aug 2026`); all 30 `offer_made` values parse;
+durations −15, −13, −22, −28 (showings 3004, 3009, 3018, 3024) → NULL.
 
 ## 9. `staging.excluded_columns`
 
@@ -243,10 +244,10 @@ in `docs/schema_design.md`.
 
 | Step | Written by | rows_in → rows_out | Today |
 |---|---|---|---|
-| `bronze_load` | bronze notebook, one row per source table | Supabase rows → bronze rows | 41 → 41 |
+| `bronze_load` | bronze notebook, one row per source table | Supabase rows → bronze rows | 159 → 159 |
 | `typing` | staging notebook | bronze rows → typed rows; never drops rows (bad values become NULL) | equal |
 | `cleansing` | staging notebook | typed rows → cleansed rows; never drops rows | equal |
-| `dedup` | staging notebook | both schemas together → after duplicate removal | property 10 → 7, agent 10 → 8, viewing 11 → 10 |
+| `dedup` | staging notebook | both schemas together → after duplicate removal | property 36 → 30, agent 30 → 26, viewing 60 → 57 |
 | `reconciliation` | staging notebook | de-duplicated rows → rows written with canonical IDs | equal unless a row is unresolved |
 
 `bronze.etl_load_log` (Week 1) stays as it is. From Week 2 the bronze notebook also writes its
@@ -306,23 +307,26 @@ bronze counts keep matching. Their check results are written with that table's n
 2. Neither S2 notebook needs input: no widget without a default, no cell that only works in the UI.
 3. Staging notebook pushed and runnable (due Thu 19 Nov).
 
-## 12. Expected counts today (5-row seed)
+## 12. Counts today (expanded seed, 159 rows, verified 18 Nov 2026)
 
 | Object | Rows in | Rows out | Why |
 |---|---|---|---|
-| bronze (8 tables) | 41 | 41 | Week 1 result |
-| `stg_property` | 10 (5 property + 5 unit) | 7 | 3 units have the same normalised address as an agency property |
-| `stg_agent` | 10 (5 agent + 5 realtor) | 8 | 2 realtors have the same normalised name and licence as an agent; 0 name-only |
-| `stg_viewing` | 11 (6 viewing + 5 showing) | **10** | 1 business-duplicate agency viewing removed |
-| `map_property` | – | 10 | every `property_id` and `unit_id` |
-| `map_agent` | – | 10 | every `agent_id` and `realtor_id` |
+| bronze (8 tables) | 159 | 159 | expanded seed (`sql/03_seed_expand.sql`), 8/8 tables match |
+| `stg_property` | 36 (18 property + 18 unit) | 30 | 6 units have the same normalised address as an agency property |
+| `stg_agent` | 30 (15 agent + 15 realtor) | 26 | 4 realtors have the same normalised name and licence as an agent; 0 name-only |
+| `stg_viewing` | 60 (30 viewing + 30 showing) | **57** | 3 business-duplicate agency viewings removed; 0 orphans or unresolved events |
+| `map_property` | – | 36 | every `property_id` and `unit_id` |
+| `map_agent` | – | 30 | every `agent_id` and `realtor_id` |
 | `excluded_columns` | – | 16 | 2 per source table |
 
 Check against Ammar's planted list (used only to verify, never in code): properties 1001↔2001,
-1002↔2002, 1003↔2003; agents 101↔201, 102↔202; viewings 4001/4002 (4001 kept). The rules must
-find exactly these: no more, no fewer.
+1002↔2002, 1003↔2003, 1006↔2006, 1007↔2007, 1008↔2008; agents 101↔201, 102↔202, 106↔206, 107↔207;
+viewings 4001/4002, 4007/4008, 4010/4011 (lowest kept). Controls that must stay separate: property 1009
+vs unit 2009 (villa 41 vs 42) and agent 115 vs realtor 215 (same name, different licence). The rules
+found exactly these: no more, no fewer. A second run gave identical tables (same row counts and content
+hash). On the Week 1 5-row seed the same rules gave 7 / 8 / 10.
 
-When Ammar's expanded seed lands, the counts change; the rules and names do not.
+When the seed changes again, the counts change; the rules and names do not.
 
 ## 13. Limitations
 
@@ -340,7 +344,6 @@ When Ammar's expanded seed lands, the counts change; the rules and names do not.
 ## 14. TBC
 
 - Secret scope and key names (Task 2), to be added to `docs/data_path.md`.
-- Row counts after Ammar's expanded seed.
 
 ## 15. Change rule
 
