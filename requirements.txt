@@ -1,3 +1,9 @@
 streamlit==1.66.1
-psycopg2-binary
+psycopg2-binary==2.9.13
 python-dotenv
+pymongo
+databricks-sql-connector
+requests==2.34.2
+google-genai==2.33.0
+numpy==2.5.4
+pandas==3.1.0
