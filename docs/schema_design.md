@@ -501,3 +501,134 @@ No planned source columns or test IDs were removed. The current user request's
 data-preserving rerun requirement supersedes historical drop/create guidance in
 the work package. Verification evidence and handoff notes are recorded in
 `docs/task3_validation.md`.
+
+## 6. Week 2 Task 1: seed expansion (17 November 2026)
+
+Owner: Ammar (S1). Scope: the BLOCKER due Tue 17 in the Week 2 Work Package,
+pages 3-4 and 7. Sections 1-5 above retain the Week 1 history. This section
+describes the expanded fixture, verified locally; it does not claim a Supabase
+load or a completed Databricks run. See `docs/week2_seed_validation.md` for status.
+
+Run `sql/03_seed_expand.sql` after the two original schema scripts and then run
+`sql/03_verify_operational.sql`. On the existing 41-row source database, only the
+expansion script is needed before verification. The expansion uses temporary
+fixture tables, `ON CONFLICT (primary_key) DO NOTHING` and null-safe full-row
+collision checks in one transaction. It never updates or deletes source rows.
+All existing IDs, columns, types, constraints, FK indexes and exclusion columns
+remain unchanged. Different data at a reserved new ID aborts the whole expansion.
+
+### Row counts and reserved new IDs
+
+| Source table | Week 1 | Added | Expanded fixture | New IDs |
+|---|---:|---:|---:|---|
+| agency_listings.agent | 5 | 10 | 15 | 106-115 |
+| agency_listings.property | 5 | 13 | 18 | 1006-1018 |
+| agency_listings.listing | 5 | 13 | 18 | 506-518 |
+| agency_listings.viewing | 6 | 24 | 30 | 4007-4030 |
+| franchise_office.realtor | 5 | 10 | 15 | 206-215 |
+| franchise_office.unit | 5 | 13 | 18 | 2006-2018 |
+| franchise_office.prospect | 5 | 10 | 15 | 606-615 |
+| franchise_office.showing | 5 | 25 | 30 | 3006-3030 |
+| **Total** | **41** | **118** | **159** | |
+
+There is one listing per agency property. New listings start on 1 August 2026;
+their events occur after that date. Agency viewings span August-November, with
+no Completed event after 17 November. Franchise dates also span August-November.
+All 36 property/unit descriptions contain three sentences; all 18 agency
+descriptions are distinct and contrast beach, garden, bedroom, city and parking
+features. Contacts use `.test` domains, dummy phone numbers and TEST licences.
+
+### Planted dirty data
+
+Counts below refer to the entire expanded fixture, including the unchanged
+Week 1 cases. Categories can overlap; they must not be summed as excluded rows.
+The verify script prints the actual count and a pass/fail result for every row.
+Each dirty type has at least three occurrences; property pairs exceed five.
+Raw values stay dirty in PostgreSQL and are only cleaned downstream by S2.
+
+| Case / verify suffix after `dirty.` | Source column / evidence | Expected count | Expected staging treatment |
+|---|---|---:|---|
+| price.comma | unit.asking_price, e.g. `145,000` | 4 | Remove commas and parse decimal |
+| price.currency | unit.asking_price, e.g. `BHD 180000` / `bhd 120000` | 5 | Remove currency prefix and parse decimal |
+| price.k_suffix | unit.asking_price: `210K`, `135k`, `68K` | 3 | Multiply parsed value by 1000 |
+| price.empty | units 2004, 2012, 2015 retain `''` | 3 | NULL; count missing price |
+| date.iso | showing.shown_at, `YYYY-MM-DD` | 10 | Parse date, retain source text in bronze |
+| date.day_slash | showing.shown_at, `DD/MM/YYYY` | 8 | Day-first date |
+| date.day_dash | showing.shown_at, `DD-MM-YYYY` | 6 | Day-first date |
+| date.day_month_name | showing.shown_at, `DD Mon YYYY` | 6 | Parse English month abbreviation |
+| boolean.Y | showing.offer_made = `Y` | 4 | TRUE |
+| boolean.YES | showing.offer_made = `yes` | 4 | TRUE |
+| boolean.1 | showing.offer_made = `1` | 4 | TRUE |
+| boolean.TRUE | showing.offer_made = `TRUE` | 4 | TRUE |
+| boolean.N | showing.offer_made = `N` | 4 | FALSE |
+| boolean.NO | showing.offer_made = `no` | 3 | FALSE |
+| boolean.0 | showing.offer_made = `0` | 3 | FALSE |
+| boolean.FALSE | showing.offer_made = `FALSE` | 4 | FALSE |
+| duration.negative | showings 3004, 3009, 3018, 3024 | 4 | NULL; count invalid duration |
+| missing.agency_phone | agents 105, 110, 114 | 3 | Preserve NULL |
+| missing.franchise_mobile | realtors 204, 210, 214 | 3 | Preserve NULL |
+| missing.prospect_phone | prospects 604, 610, 614 | 3 | Preserve NULL |
+| missing.agency_bedrooms | properties 1005, 1012, 1016 | 3 | Preserve NULL |
+| missing.franchise_bedrooms | units 2012, 2016, 2018 | 3 | Preserve NULL |
+| missing.franchise_area | units 2005, 2011, 2015 | 3 | Preserve NULL |
+| missing.agency_duration | viewings 4005, 4006, 4016 | 3 | Preserve NULL |
+| missing.franchise_duration | showings 3005, 3012, 3020 | 3 | Preserve NULL |
+| text.lowercase_property_type | unit.property_type, e.g. `apartment`, `villa` | 11 | Standardize case |
+| text.realtor_case_spacing | realtor.realtor_name, including padded/upper/lower names | 5 | Trim, collapse spaces, standardize case |
+| duplicate.property_pairs | Address pairs in the manifest below | 6 pairs | Reconcile by normalized address |
+| duplicate.agent_pairs_with_licence | Name plus identical TEST licence, below | 4 pairs | Reconcile by name AND licence |
+| duplicate.agency_event_groups | 4001/4002, 4007/4008, 4010/4011 | 3 groups / 3 excess rows | Lowest event ID survives in staging only |
+
+Plain numeric TEXT prices also occur three times. All boolean/date encodings and
+the `K` suffix are explicitly supported by `docs/staging_contract.md` section 8.
+Negative durations are planted only in franchise showing, whose existing schema
+permits them; the agency positive-duration CHECK is retained and tested.
+Missing advertised prices do not erase the independent historical
+`showing.price_at_viewing` snapshot. That snapshot is never a buyer offer amount.
+
+### Cross-schema duplicate manifest
+
+These are source test expectations, not hard-coded canonical mappings. No seed
+or verification statement writes a staging table or removes source duplicates.
+
+| Agency property | Franchise unit | Address evidence |
+|---:|---:|---|
+| 1001 | 2001 | Existing Bldg/building, punctuation and case variant |
+| 1002 | 2002 | Existing Flat/apt and Bldg/building variant |
+| 1003 | 2003 | Existing Road/rd and case variant |
+| 1006 | 2006 | Flat 9 / APT 9, Bldg/building, Road/rd, spacing and case |
+| 1007 | 2007 | Villa 21, Road/rd, spacing and case |
+| 1008 | 2008 | Bldg/building, Street/st, Block/blk and case |
+
+The new pairs agree on city, property type, bedrooms and area, as well as the
+physical address. The read-only verifier independently derives address keys
+using the published synonyms and asserts exactly these six pairs and no
+ambiguous or extra matches.
+
+| Agency agent | Franchise realtor | Normalized name | Identical licence |
+|---:|---:|---|---|
+| 101 | 201 | sara ali | TEST-RERA-0101 |
+| 102 | 202 | omar hassan | TEST-RERA-0102 |
+| 106 | 206 | hamad nasser | TEST-RERA-0106 |
+| 107 | 207 | layla faris | TEST-RERA-0107 |
+
+False-positive controls: property 1009 is villa 41 and unit 2009 is villa 42 on
+Road 1208, so they must remain distinct. Agent 115 and realtor 215 both normalize
+to `hassan nabil` but have licences `TEST-RERA-0115` and `TEST-RERA-0215`; they
+must remain distinct. All 18 unit agent names resolve unambiguously to franchise
+realtors, respecting the existing plain-text design without inventing an FK.
+
+### Downstream expectations and handoff
+
+If Ahmed's published rules are applied to this fixture, the expected outputs
+are 30 distinct properties, 26 distinct agents, 36 property-map rows and
+30 agent-map rows. Three excess agency business events leave 27 agency events;
+the 30 separate franchise showings give an expected 57 staged events. These are
+source-derived expectations, not a claim that staging or gold ran. S2 and S3
+must recalculate and demonstrate their actual mappings and fact counts after
+the new source rows are loaded. Their algorithms and contract remain untouched.
+
+The report outline, sync-back target, Operational page, pipeline diagram and
+end-of-week report are separate assignments and are outside this 17 November
+change. Posting verified Supabase counts to the group remains pending; no team
+message has been sent by this work.
