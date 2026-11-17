@@ -101,3 +101,63 @@ Each property can have multiple inspection reports.
 - Inspection findings are embedded inside each report.
 - MongoDB does not automatically enforce this reference as a foreign key.
 - The inspection data above is illustrative, not imported PostgreSQL data.
+
+## MongoDB Indexing Strategy
+
+### Index: favorites_desc_id_asc
+
+Collection: `property_interest`
+
+Fields:
+- `favorites`: Descending (-1)
+- `_id`: Ascending (1)
+
+Purpose:
+Supports the Buyer Interest dashboard query that
+displays the five most-favorited properties.
+
+### Performance Test
+
+| Metric | Before Index | After Index |
+|---|---:|---:|
+| Documents examined | 18 | 0 |
+| Index keys examined | 0 | 5 |
+
+The index allows MongoDB to return the top five
+favorites using index entries rather than scanning
+all property documents for this query.
+
+These measurements were collected using explain()
+on the current 18-property dataset.
+
+### Index: property_id_1
+
+Collection: `inspection_reports`
+
+Field:
+- `property_id`: Ascending (1)
+
+Purpose:
+Supports retrieving inspection reports for a selected
+property in the Real Estate dashboard.
+
+Example query:
+`{"property_id": 1001}`
+
+### Inspection Reports Performance Test
+
+| Metric | Collection Scan | With Index |
+|---|---:|---:|
+| Documents examined | 11 | 2 |
+| Index keys examined | 0 | 2 |
+
+The collection scan examined all 11 inspection reports.
+
+With the `property_id_1` index, MongoDB examined only
+the 2 matching reports for property 1001.
+
+The comparison was performed using explain() with
+a forced collection scan and an indexed lookup.
+
+The index already existed, so no duplicate index
+was created.
