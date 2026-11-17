@@ -18,6 +18,7 @@ from semantic_search import search  # noqa: E402  (import after the path is set)
 
 EXAMPLE_QUERY = "3-bedroom near the beach with a garden"
 
+st.set_page_config(page_title="Semantic Search", layout="wide")
 st.title("Semantic Search")
 st.caption(
     "Searches property descriptions by meaning (Gemini embeddings in pgvector, ranked by "
