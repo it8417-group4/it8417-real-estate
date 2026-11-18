@@ -86,8 +86,9 @@ Today all 18 unit names match a realtor, so there are 0 name-only agents.
 
 - Two **agency** viewings are one event when all of these are equal (null-safe `<=>`, after
   cleansing): `listing_id`, normalised `buyer_name`, `viewing_ts`, `duration_minutes`, `offer_made`,
-  `offered_price`. The lowest `viewing_id` is kept; removed rows are counted in `dq_checks`
-  (`business_duplicate_viewing`) and in `etl_step_log` (step `dedup`).
+  `offered_price`. The lowest `viewing_id` is kept; removed rows are counted in `etl_step_log`
+  (step `dedup`, 60 → 57 today). They are not a `dq_checks` row: removing them is the designed
+  result of the rule, not a data problem.
 - **Franchise** showings have a date only, so two showings on the same day cannot be proved to be
   one event. They are not removed; pairs with the same `unit_id`, `prospect_id`, date and measures
   are only counted (`possible_duplicate_showing`).
@@ -274,7 +275,6 @@ Every check writes a row on every run, also when `failed_rows = 0`, so the Data 
 | `duplicate_pk` | each of the 8 bronze tables | two rows share a primary-key value |
 | `missing_price` / `unparsed_price` | `staging.stg_property` | section 8 |
 | `unparsed_date` / `unparsed_boolean` / `invalid_duration` | `staging.stg_viewing` | section 8 |
-| `business_duplicate_viewing` | `staging.stg_viewing` | rows removed by section 3.4 |
 | `possible_duplicate_showing` | `staging.stg_viewing` | same-day franchise pairs (kept, only counted) |
 | `ambiguous_match` | `staging.map_property`, `staging.map_agent` | a record matched more than one record on the other side |
 | `id_clash` | `staging.map_property`, `staging.map_agent` | one canonical ID used by two different real-world records |

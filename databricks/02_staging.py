@@ -1,7 +1,7 @@
 # Databricks notebook source
 # MAGIC %md
 # MAGIC # 02 · Staging: bronze → typed, cleansed, de-duplicated, reconciled
-# MAGIC Owner: Ahmed (S2) · Week 2, Task 3 · Rules and names: `docs/staging_contract.md`
+# MAGIC Owner: Ahmed (S2) · Week 2, Tasks 3 and 4 · Rules and names: `docs/staging_contract.md`
 # MAGIC
 # MAGIC Reads the 8 `real_estate.bronze.*` tables and rebuilds these `real_estate.staging` tables:
 # MAGIC `excluded_columns`, `map_property`, `map_agent`, `stg_property`, `stg_agent`, `stg_viewing`.
@@ -12,12 +12,18 @@
 # MAGIC - **Never fails on bad data:** values that cannot be parsed become NULL and are counted.
 # MAGIC - **Steps** (contract section 10): read bronze → typing → cleansing → dedup → reconciliation.
 # MAGIC   Steps in between are temporary views; only the contract tables are written.
-# MAGIC - Row counts per step (`step_log`) and data quality counts (`dq_counts`) are collected in memory.
-# MAGIC   Task 4 writes them to `staging.etl_step_log` and `staging.dq_checks`.
+# MAGIC - Row counts per step (`step_log`) and data quality counts (`dq_counts`) are collected in memory
+# MAGIC   and written at the end to `staging.etl_step_log` and `staging.dq_checks` (both keep history).
+# MAGIC - **Bronze tests** (on the raw bronze tables): identical primary keys and orphans. Every check writes
+# MAGIC   a row, also when it finds 0.
 
 # COMMAND ----------
 
-# Setup: names, time zone and the in-memory counters.
+# Setup: names, time zone, run ID and the in-memory counters.
+import uuid
+
+from pyspark.sql import functions as F
+
 CATALOG = "real_estate"
 BRONZE = f"{CATALOG}.bronze"
 STAGING = f"{CATALOG}.staging"
@@ -52,6 +58,36 @@ def scalar(query):
 
 def log_step(step, table_name, rows_in, rows_out, note=None):
     step_log.append((step, table_name, int(rows_in), int(rows_out), note))
+
+
+# The two log tables (contract section 10). The bronze notebook creates etl_step_log with the same definition.
+run_sql(
+    f"""CREATE TABLE IF NOT EXISTS {STAGING}.etl_step_log (
+        run_id STRING NOT NULL, run_ts TIMESTAMP NOT NULL, step STRING NOT NULL, table_name STRING NOT NULL,
+        rows_in BIGINT NOT NULL, rows_out BIGINT NOT NULL, note STRING)""",
+    f"""CREATE TABLE IF NOT EXISTS {STAGING}.dq_checks (
+        check_name STRING NOT NULL, table_name STRING NOT NULL, failed_rows BIGINT NOT NULL,
+        run_ts TIMESTAMP NOT NULL)""",
+)
+run_ts = scalar("SELECT current_timestamp()")   # start of this run: every log row of the run gets it
+
+
+def job_run_id():
+    """The job's run ID when the job runs this notebook (task parameter run_id = {{job.run_id}}), else None.
+    Reading a parameter that was not passed raises an error; it never creates a widget."""
+    try:
+        return dbutils.widgets.get("run_id") or None
+    except Exception:
+        return None
+
+
+# run_id: the job run ID, so bronze and staging of one job run share it. Run by hand there is no job:
+# staging then joins the bronze load it is about to read (the latest bronze_load run), and only makes a
+# new ID if bronze never logged a run.
+latest_bronze = spark.sql(f"SELECT run_id FROM {STAGING}.etl_step_log WHERE step = 'bronze_load' "
+                          "ORDER BY run_ts DESC LIMIT 1").collect()
+run_id = job_run_id() or (latest_bronze[0][0] if latest_bronze else f"manual-{uuid.uuid4()}")
+print(f"run_id {run_id}")
 
 # COMMAND ----------
 
@@ -167,15 +203,38 @@ spark.sql(f"""
     SELECT * FROM VALUES {excluded_values} AS t(source_table, column_name, reason)
 """)
 
+# Bronze test 1, duplicate_pk: rows beyond the first per primary-key value = bronze rows - rows kept above.
 counts(*[bronze_name(t) for t in TABLES], *[src_view(t) for t in TABLES])
 for t in TABLES:
     dq_counts.append(("duplicate_pk", "bronze." + t.replace(".", "__"), rows[bronze_name(t)] - rows[src_view(t)]))
 
 # COMMAND ----------
 
+# Bronze test 2, orphans: a child row whose parent ID is not in the parent bronze table (contract section 10).
+# A NULL ID is not an orphan (it points at nothing), the same rule as a foreign key; only showing.prospect_id
+# may be NULL. Viewings reach their property and agent through the listing, so the listing tests cover them.
+# The franchise agent is plain text (unit.agent_name, no ID), so it cannot be an orphan; staging resolves it
+# and counts what it cannot resolve as unresolved_viewing.
+ORPHAN_CHECKS = {  # check_name -> (child table, parent table, ID column, the same name in both)
+    "orphan_viewing_listing": ("agency_listings.viewing", "agency_listings.listing", "listing_id"),
+    "orphan_listing_property": ("agency_listings.listing", "agency_listings.property", "property_id"),
+    "orphan_listing_agent": ("agency_listings.listing", "agency_listings.agent", "agent_id"),
+    "orphan_showing_unit": ("franchise_office.showing", "franchise_office.unit", "unit_id"),
+    "orphan_showing_prospect": ("franchise_office.showing", "franchise_office.prospect", "prospect_id"),
+}
+orphans = {r["check_name"]: r["n"] for r in spark.sql(" UNION ALL ".join(
+    f"""SELECT '{check}' AS check_name, count(*) AS n
+        FROM {bronze_name(child)} c LEFT ANTI JOIN {bronze_name(parent)} p ON p.{key} = c.{key}
+        WHERE c.{key} IS NOT NULL"""
+    for check, (child, parent, key) in ORPHAN_CHECKS.items())).collect()}
+for check, (child, _, _) in ORPHAN_CHECKS.items():
+    dq_counts.append((check, "bronze." + child.replace(".", "__"), orphans[check]))
+
+# COMMAND ----------
+
 # Step "typing": the 3 franchise columns stored as TEXT get real types. The other columns already have
 # their PostgreSQL types in bronze (BIGINT, INT, DECIMAL, DATE, TIMESTAMP, BOOLEAN).
-# The raw text is kept next to the typed value, so Task 4 can count missing vs unparseable values.
+# The raw text is kept next to the typed value, so a missing value can be told apart from an unparseable one.
 run_sql(
     """CREATE OR REPLACE TEMP VIEW typed_unit AS
        SELECT * EXCEPT (asking_price),
@@ -414,7 +473,7 @@ spark.sql("""
 """)
 counts("dedup_viewing")
 removed = rows["clean_viewing"] - rows["dedup_viewing"]
-dq_counts.append(("business_duplicate_viewing", "staging.stg_viewing", removed))
+# Not a dq check: removing them is the designed result of this step, shown here in the step log (60 -> 57).
 log_step("dedup", "staging.stg_viewing", rows["clean_viewing"] + rows["clean_showing"],
          rows["dedup_viewing"] + rows["clean_showing"], f"{removed} business-duplicate viewings removed")
 
@@ -582,17 +641,33 @@ spark.sql(f"""
     WHERE excluded_because IS NULL
 """)
 
+# Every event left out is one unresolved_viewing (contract section 10); the note gives the reason per row.
 excluded = {r["excluded_because"]: r["n"] for r in spark.sql(
     "SELECT excluded_because, count(*) AS n FROM events_all "
-    "WHERE excluded_because IS NOT NULL GROUP BY excluded_because").collect()}
-for reason in ["orphan_viewing_listing", "orphan_listing_property", "orphan_listing_agent",
-               "orphan_showing_unit", "unresolved_viewing"]:
-    dq_counts.append((reason, "staging.stg_viewing", excluded.get(reason, 0)))
+    "WHERE excluded_because IS NOT NULL GROUP BY excluded_because ORDER BY excluded_because").collect()}
+dq_counts.append(("unresolved_viewing", "staging.stg_viewing", sum(excluded.values())))
 
 counts("events_all", f"{STAGING}.stg_viewing")
 log_step("reconciliation", "staging.stg_viewing", rows["events_all"], rows[f"{STAGING}.stg_viewing"],
-         f"{sum(excluded.values())} events left out (orphan or unresolved)" if excluded else None)
+         "events left out: " + ", ".join(f"{n} {reason}" for reason, n in excluded.items()) if excluded else None)
 
-print(f"stg_property {rows[f'{STAGING}.stg_property']} | stg_agent {rows[f'{STAGING}.stg_agent']} | "
-      f"stg_viewing {rows[f'{STAGING}.stg_viewing']} | events left out {sum(excluded.values())} | "
-      f"identical-PK rows dropped {sum(n for name, _, n in dq_counts if name == 'duplicate_pk')}")
+# COMMAND ----------
+
+# Write this run's logs (contract section 10). Both tables keep the history of every run.
+# etl_step_log: replaceWhere replaces nothing but this run's own staging rows, so running staging again on
+# the same bronze load (same run_id) keeps one row per step and table instead of logging them twice.
+# dq_checks: appended, one row per check, also when failed_rows = 0 (the page then shows "passed").
+(spark.createDataFrame(step_log, "step string, table_name string, rows_in bigint, rows_out bigint, note string")
+      .select(F.lit(run_id).alias("run_id"), F.lit(run_ts).alias("run_ts"),
+              "step", "table_name", "rows_in", "rows_out", "note")
+      .write.mode("overwrite")
+      .option("replaceWhere", f"run_id = '{run_id}' AND step IN ('typing', 'cleansing', 'dedup', 'reconciliation')")
+      .saveAsTable(f"{STAGING}.etl_step_log"))
+(spark.createDataFrame(dq_counts, "check_name string, table_name string, failed_rows bigint")
+      .select("check_name", "table_name", "failed_rows", F.lit(run_ts).alias("run_ts"))
+      .write.mode("append").saveAsTable(f"{STAGING}.dq_checks"))
+
+failed = [f"{check} {table} {n}" for check, table, n in dq_counts if n]
+print(f"run_id {run_id} | stg_property {rows[f'{STAGING}.stg_property']} | "
+      f"stg_agent {rows[f'{STAGING}.stg_agent']} | stg_viewing {rows[f'{STAGING}.stg_viewing']} | "
+      f"{len(step_log)} step rows, {len(dq_counts)} checks, failed: {', '.join(failed) or 'none'}")
