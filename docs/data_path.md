@@ -55,7 +55,21 @@ can live in one bronze schema without name clashes.
 |---|---|
 | JDBC URL | `jdbc:postgresql://aws-0-eu-north-1.pooler.supabase.com:5432/postgres?sslmode=require` |
 | User | `postgres.<project-ref>` (session pooler format) |
-| Password | Group vault. Never in code, the repo or this chat. |
+| Password | Databricks secret scope (below). The value comes from the group vault. Never in code, the repo or this chat. |
+
+### Secret scope (Week 2, Task 2, 18 Nov 2026)
+
+| Item | Name |
+|---|---|
+| Scope | `real_estate` (Databricks-backed) |
+| Key | `supabase_password` |
+| Read in the bronze notebook | `dbutils.secrets.get("real_estate", "supabase_password")` |
+
+- Names only: the value is stored in Databricks and never appears in code, notebook output
+  (Databricks shows `[REDACTED]`) or the repo.
+- Set or rotate the value with a command that prompts for it, e.g. the Databricks CLI
+  `databricks secrets put-secret real_estate supabase_password`, so it is not typed on the command line.
+- The bronze notebook has no password box any more, so the job runs it unattended as its first task.
 
 ## Refreshing strategy (brief section 2: "documented refreshing strategy")
 
@@ -70,9 +84,8 @@ can live in one bronze schema without name clashes.
 
 ## Open items
 
-1. **Password for the job.** In the spike, the password was typed into a one-time notebook
-   input box and removed afterwards. For the Sync now job it must come from a Databricks
-   secret scope (`dbutils.secrets.get`). Set this up before Week 3.
+1. **Password for the job: done (18 Nov 2026).** The one-time input box of the spike is gone;
+   bronze reads the password from the secret scope `real_estate` / `supabase_password`.
 2. **Remove the scratch objects.** The extract now uses Ammar's real tables, so
    `s2_scratch` in Supabase and `real_estate.bronze.test_property` in Databricks can be dropped.
 3. **Bronze-only tests (agreed with S1).** Orphan showing 3999 (unit 9999) and an

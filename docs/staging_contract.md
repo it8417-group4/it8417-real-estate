@@ -301,11 +301,8 @@ bronze counts keep matching. Their check results are written with that table's n
 
 **Preconditions before the job can run:**
 
-1. **Secret scope done (Ahmed, Task 2).** Bronze reads the Supabase password with
-   `dbutils.secrets.get`; the one-time password box is removed. Scope and key names (not values)
-   go in `docs/data_path.md`.
-2. Neither S2 notebook needs input: no widget without a default, no cell that only works in the UI.
-3. Staging notebook pushed and runnable (due Thu 19 Nov).
+1. Neither S2 notebook needs input: no widget without a default, no cell that only works in the UI.
+2. Staging notebook pushed and runnable (due Thu 19 Nov).
 
 ## 12. Counts today (expanded seed, 159 rows, verified 18 Nov 2026)
 
@@ -343,7 +340,7 @@ When the seed changes again, the counts change; the rules and names do not.
 
 ## 14. TBC
 
-- Secret scope and key names (Task 2), to be added to `docs/data_path.md`.
+- None.
 
 ## 15. Change rule
 

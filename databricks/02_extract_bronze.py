@@ -10,16 +10,10 @@
 
 # COMMAND ----------
 
-# One-time input box for the Supabase DB password (from the group vault). Removed in the last cell.
-dbutils.widgets.text("pg_password", "", "Supabase DB password (one-time)")
-
-# COMMAND ----------
-
 # Extract: pull all 8 operational tables from Supabase into bronze and log row counts
 from pyspark.sql import functions as F
 
-pw = dbutils.widgets.get("pg_password")
-assert pw, "Type the password in the box at the top first"
+pw = dbutils.secrets.get("real_estate", "supabase_password")   # Databricks secret scope, never in code
 
 PG_HOST, PG_PORT = "aws-0-eu-north-1.pooler.supabase.com", 5432
 JDBC_OPTS = {
@@ -59,9 +53,3 @@ print("TOTAL source =", sum(r[2] for r in results), "| bronze =", sum(r[3] for r
       "| all match =", all(r[4] for r in results))
 # Result: TOTAL source = 41 | bronze = 41 | all match = True
 # agent 5, property 5, listing 5, viewing 6, realtor 5, unit 5, prospect 5, showing 5
-
-# COMMAND ----------
-
-# Clean up: remove the password box so the password is not kept in the notebook
-dbutils.widgets.remove("pg_password")
-print("password box removed")
