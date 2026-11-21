@@ -4,77 +4,98 @@ Shared Week 2 Task 6, written by Ammar (S1) on 22 November 2026 from `main` at `
 The seven flows are the brief's section 5. Object names come from the code and docs in this
 repository. A name that is not final yet is marked **TBC**, with its owner.
 
-How to read the diagram: a solid arrow is built and has been run; a dashed arrow is planned
-and not built yet. The number on an arrow is the flow number from the brief.
+How to read the diagrams: a solid arrow is built and has been run; a dashed arrow is planned
+and not built yet. The number on an arrow is the flow number from the brief. The first diagram
+shows all seven flows between the four databases; the second shows flow 7 page by page.
+
+## All seven flows
 
 ```mermaid
-flowchart LR
-    subgraph SUPA["Supabase PostgreSQL · operational"]
-        direction TB
+flowchart TB
+    subgraph SUPA["Supabase PostgreSQL"]
         AL["agency_listings<br/>agent · property · listing · viewing"]
         FO["franchise_office<br/>realtor · unit · prospect · showing"]
         PIS["agency_listings.property_interest_summary<br/>Flow 4 target"]
-    end
-
-    subgraph VEC["Supabase pgvector · vector"]
-        PE["vector_store.property_embeddings<br/>gemini-embedding-001 · 1536 dims · HNSW cosine"]
+        PE["pgvector: vector_store.property_embeddings<br/>gemini-embedding-001 · 1536 dims · HNSW cosine"]
     end
 
     subgraph DBX["Databricks Free Edition · catalog real_estate"]
-        direction TB
         BR["bronze<br/>8 tables schema__table · etl_load_log"]
         STG["staging<br/>stg_property · stg_agent · stg_viewing<br/>map_property · map_agent · excluded_columns<br/>etl_step_log · dq_checks"]
         GLD["gold<br/>fact_viewing<br/>dim_property · dim_agent · dim_date · dim_office"]
-        TEST["sync_test_job.py<br/>gold.sync_test_log · Week 1 test job"]
-        JOB["one job: bronze → staging → gold<br/>databricks/job_sync_now.json · TBC (S3)"]
+        JOB["job bronze → staging → gold<br/>databricks/job_sync_now.json · TBC (S3)"]
+        TEST["sync_test_job.py → gold.sync_test_log<br/>Week 1 test job"]
         BR -->|"02_staging.py"| STG
         STG -->|"03_gold_star.py"| GLD
     end
 
     subgraph MON["MongoDB Atlas · database real_estate"]
-        direction TB
         PI["property_interest<br/>_id = property_id · address · price<br/>buyer_comments · favorites"]
         IR["inspection_reports<br/>property_id · inspector_name · findings"]
     end
 
-    M3[["Flow 3 writers<br/>mongodb/02_extend.py · 03_add_favorite.py<br/>03_inspection_reports.py"]]
+    M3[["Flow 3 writers<br/>02_extend.py · 03_add_favorite.py · 03_inspection_reports.py<br/>Buyer Interest comment form and favourites button"]]
+    APP["Streamlit app on Community Cloud<br/>Home · 1_Operational · 2_Data_Quality<br/>3_Warehouse · 4_Buyer_Interest · 5_Semantic_Search"]
 
-    subgraph APP["Streamlit Community Cloud · app/"]
-        direction TB
-        HOME["Home.py<br/>live check of all four"]
-        P1["1_Operational"]
-        P2["2_Data_Quality"]
-        P3["3_Warehouse · Sync now"]
-        P4["4_Buyer_Interest"]
-        P5["5_Semantic_Search"]
-    end
-
-    AL -->|"1 · JDBC pull, session pooler"| BR
-    FO -->|"1"| BR
+    AL -->|"1 · JDBC pull"| BR
+    FO -->|"1 · JDBC pull"| BR
     AL -->|"2 · import, _id = property_id"| PI
     M3 -->|"3"| PI
     M3 -->|"3"| IR
-    P4 -->|"3 · comment form, favourites"| PI
-    PI -->|"4 · totals per property, 07_sync_back.py"| PIS
-    AL -->|"5 · property.description embedded"| PE
-    PE -->|"6 · cosine top-k joined to property, listing, agent"| AL
-    AL -->|"7"| P1
-    FO -->|"7"| P1
-    STG -->|"7 · SQL warehouse"| P2
-    P3 -->|"Sync now · Jobs API run-now"| TEST
-    TEST -->|"7 · last run before and after"| P3
-    PI -->|"7"| P4
-    AL -->|"7"| P4
-    PE -->|"7 · enriched matches"| P5
-
-    P3 -.->|"planned · Sync now runs the real job"| JOB
-    JOB -.->|"planned · bronze, staging, gold in order"| BR
-    GLD -.->|"7 · planned · viewings-by-office chart"| P3
-    PIS -.->|"7 · planned · sync-back shown in the app"| APP
-    P1 -.->|"planned · add a viewing form"| AL
+    PI -->|"4 · totals, 07_sync_back.py"| PIS
+    AL -->|"5 · description embedded"| PE
+    PE -->|"6 · top-k joined to property, listing, agent"| AL
+    SUPA -->|"7"| APP
+    DBX -->|"7"| APP
+    MON -->|"7"| APP
+    APP -->|"Sync now · Jobs API run-now"| TEST
+    APP -.->|"planned · Sync now runs the real job"| JOB
+    JOB -.->|"planned"| BR
+    GLD -.->|"7 · planned · viewings-by-office chart"| APP
+    PIS -.->|"7 · planned · shown in the app"| APP
 
     classDef planned stroke-dasharray: 5 5
     class JOB planned
+```
+
+## Flow 7 in detail: which page reads what
+
+Each page reads its own sources live. Two pages also write back: Buyer Interest adds
+comments and favourites to MongoDB (flow 3), and Sync now on Warehouse starts a Databricks job.
+
+```mermaid
+flowchart LR
+    subgraph SRC["Sources"]
+        S1["Supabase<br/>agency_listings · franchise_office · v_listing_activity"]
+        S2["pgvector<br/>vector_store.property_embeddings"]
+        S3["MongoDB<br/>real_estate.property_interest"]
+        S4["Databricks<br/>staging.etl_step_log · excluded_columns · dq_checks<br/>bronze.etl_load_log"]
+        S5["Databricks<br/>gold.sync_test_log"]
+        S6["Databricks<br/>bronze.agency_listings__property"]
+        S7["Databricks<br/>gold.fact_viewing · gold.dim_office"]
+    end
+
+    subgraph PAGES["Streamlit pages"]
+        H["Home.py · S5<br/>row-count check of all four databases"]
+        P1["1_Operational · S1<br/>schema toggle, listing view"]
+        P2["2_Data_Quality · S2<br/>ETL logs and tests"]
+        P3["3_Warehouse · S3<br/>Sync now starts sync_test_job via Jobs API"]
+        P4["4_Buyer_Interest · S4<br/>writes comments and favourites to MongoDB"]
+        P5["5_Semantic_Search · S5<br/>enriched similarity search"]
+    end
+
+    S1 --> P1
+    S1 --> P4
+    S1 --> P5
+    S1 --> H
+    S2 --> P5
+    S2 --> H
+    S3 --> P4
+    S3 --> H
+    S4 --> P2
+    S5 --> P3
+    S6 --> H
+    S7 -.->|"planned"| P3
 ```
 
 ## One line per flow
