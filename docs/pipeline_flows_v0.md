@@ -166,4 +166,4 @@ therefore does not stop this draft.
 | Viewings-by-office chart and office filter from `gold.fact_viewing` and `gold.dim_office` | Sama (S3) | `app/pages/3_Warehouse.py` |
 | `[databricks]` secrets on Streamlit Cloud | Mohammed Sami (S5), deploy task | Home check for Databricks is green on the deployed app |
 | `property_interest_summary` shown in the app | Week 3 plan, page owner TBC | A page reads `agency_listings.property_interest_summary` |
-| "Add a viewing" form (simulated new transaction) | Ammar (S1), stretch, moves to Week 3 if not started | `app/pages/1_Operational.py` inserts into `agency_listings.viewing`; Sync now then raises the `fact_viewing` count by one |
+| "Add a viewing" form (simulated new transaction) | Ammar (S1), stretch: form done 22 Nov (Week 2 Task 7) | `app/pages/1_Operational.py` inserts into `agency_listings.viewing`; still open: the Week 3 demo where Sync now raises the `fact_viewing` count by one |

@@ -4,7 +4,12 @@
 # A toggle shows one schema or both side by side for the equivalent tables (property vs unit,
 # agent vs realtor, viewing vs showing), with row counts, a caption on what differs, and the
 # view agency_listings.v_listing_activity (sql/06_views.sql).
+# Week 2 Task 7 adds the "Add a viewing" form at the bottom: the only write on this page. It uses
+# its own short-lived connection for one parameterized INSERT; every read stays read-only.
 # The connection string comes from st.secrets only (SUPABASE_POOLER_URL) and is never shown.
+import datetime as dt
+from decimal import Decimal
+
 import pandas as pd
 import psycopg2
 import psycopg2.errors
@@ -46,7 +51,8 @@ if not URL:
 @st.cache_resource
 def get_connection():
     # One connection for the whole app, reused on every rerun: the session pooler allows only a
-    # few connections. readonly=True makes PostgreSQL refuse any write from this page.
+    # few connections. readonly=True makes PostgreSQL refuse any write on this connection (the
+    # Add a viewing form at the bottom opens its own connection for its single INSERT).
     conn = psycopg2.connect(URL, sslmode="require", connect_timeout=10)
     conn.set_session(readonly=True, autocommit=True)
     return conn
@@ -225,3 +231,232 @@ for tab, pair in zip(st.tabs([p["tab"] for p in PAIRS]), PAIRS):
 
 st.subheader("View: agency_listings.v_listing_activity")
 run_section(show_view)
+
+
+# --- Add a viewing (Week 2 Task 7, stretch) ------------------------------------------------
+# The "simulated new transaction" that Sync now copies to Databricks. This is the only write on
+# this page, and it is kept narrow on purpose:
+# - the cached read connection above stays readonly=True; each submit opens its own connection,
+#   runs one READ WRITE transaction (COMMIT if every step works, ROLLBACK on any error) and
+#   closes it;
+# - the transaction can only INSERT one row into agency_listings.viewing, with every value bound
+#   as a parameter (%s), never formatted into the SQL text;
+# - the input is validated here first, and the table's CHECK constraints and foreign key still
+#   apply in the database;
+# - it uses the same database role as the rest of the page: no grant, RLS or role was changed.
+# viewing_id has no default in sql/01, so the next ID is max + 1, taken under a transaction-level
+# advisory lock so two submits from the app cannot pick the same ID.
+
+BAHRAIN = dt.timezone(dt.timedelta(hours=3), "Bahrain")  # UTC+3 all year, no daylight saving
+MAX_BUYER_LENGTH = 80
+MAX_DURATION_MINUTES = 600
+MAX_PRICE = 99_999_999.99  # fits offered_price NUMERIC(12,2)
+ADD_VIEWING_LOCK = (8417, 7)  # pg_advisory_xact_lock key: IT8417, Week 2 Task 7
+
+LISTINGS_SQL = """
+    SELECT l.listing_id, l.property_id, p.address, p.city, l.agent_id, a.full_name AS agent_name,
+           l.status, l.asking_price, l.listed_at
+    FROM agency_listings.listing AS l
+    JOIN agency_listings.property AS p ON p.property_id = l.property_id
+    JOIN agency_listings.agent AS a ON a.agent_id = l.agent_id
+    ORDER BY p.address, p.property_id, (l.status = 'Active') DESC, l.listed_at DESC, l.listing_id DESC"""
+
+LISTING_MATCH_SQL = """
+    SELECT 1 FROM agency_listings.listing
+    WHERE listing_id = %s AND property_id = %s AND agent_id = %s"""
+
+DUPLICATE_SQL = """
+    SELECT viewing_id FROM agency_listings.viewing
+    WHERE listing_id = %s AND viewing_date = %s AND lower(btrim(buyer_name)) = lower(%s)
+    LIMIT 1"""
+
+VIEWING_COUNT_SQL = "SELECT count(*) FROM agency_listings.viewing"
+
+# Saved as Completed: the form records a viewing that took place (duration and offer are known).
+# staff_comment and internal_followup_code stay NULL.
+INSERT_VIEWING_SQL = """
+    INSERT INTO agency_listings.viewing
+        (viewing_id, listing_id, buyer_name, viewing_date, duration_minutes, offer_made,
+         offered_price, viewing_status)
+    SELECT coalesce(max(viewing_id), 0) + 1, %s, %s, %s, %s, %s, %s, 'Completed'
+    FROM agency_listings.viewing
+    RETURNING viewing_id, listing_id, viewing_date, duration_minutes, offer_made, offered_price,
+              viewing_status"""
+
+# Friendly text for the table's CHECK constraints (sql/01_agency_listings.sql), in case a value
+# gets past the form's own checks.
+CONSTRAINT_MESSAGES = {
+    "viewing_buyer_nonblank": "Enter the buyer's name.",
+    "viewing_duration_positive": "Duration must be above 0 minutes.",
+    "viewing_offer_price_positive": "The offered price must be above 0.",
+    "viewing_offer_consistent": "An offered price is only allowed when an offer was made.",
+    "viewing_status_valid": "The viewing status is not allowed.",
+}
+
+
+class ViewingRejected(Exception):
+    """The viewing was refused for a reason that is safe to show as it is."""
+
+
+def as_date(value):
+    return pd.Timestamp(value).date() if value is not None else None
+
+
+def validate_viewing(buyer, when, listed_at, duration, offer_made, price, now):
+    # Returns a list of messages; an empty list means the input is valid.
+    errors = []
+    if not buyer:
+        errors.append("Enter the buyer's name.")
+    elif len(buyer) > MAX_BUYER_LENGTH:
+        errors.append(f"The buyer's name can be at most {MAX_BUYER_LENGTH} characters.")
+    if duration is None or duration <= 0:
+        errors.append("Duration must be above 0 minutes.")
+    elif duration > MAX_DURATION_MINUTES:
+        errors.append(f"Duration can be at most {MAX_DURATION_MINUTES} minutes.")
+    if price is not None and not offer_made:
+        errors.append("An offered price is only allowed when an offer was made: "
+                      "clear the price or tick Offer made.")
+    elif offer_made and price is None:
+        errors.append("Enter the offered price, or untick Offer made.")
+    elif price is not None and price <= 0:
+        errors.append("The offered price must be above 0.")
+    if when > now:
+        errors.append("The viewing cannot be in the future: the form records viewings that "
+                      "took place (saved as Completed).")
+    if listed_at is not None and when.date() < listed_at:
+        errors.append(f"The viewing cannot be before the listing date ({listed_at:%d %b %Y}).")
+    return errors
+
+
+def add_viewing(listing_id, property_id, agent_id, buyer, when, duration, offer_made, price):
+    # One transaction on a connection of its own: COMMIT if every step works, ROLLBACK on any
+    # error, then close. Returns (the new row as a dict, count before, count after).
+    conn = psycopg2.connect(URL, sslmode="require", connect_timeout=10)
+    try:
+        conn.set_session(readonly=False, autocommit=False)  # BEGIN READ WRITE, this connection only
+        with conn, conn.cursor() as cur:
+            cur.execute("SET LOCAL statement_timeout = '10s'")
+            cur.execute("SET LOCAL lock_timeout = '5s'")
+            cur.execute("SELECT pg_advisory_xact_lock(%s, %s)", ADD_VIEWING_LOCK)
+            cur.execute(LISTING_MATCH_SQL, (listing_id, property_id, agent_id))
+            if cur.fetchone() is None:
+                raise ViewingRejected("That listing no longer matches the chosen property and agent. "
+                                      "Press Refresh and choose again. Nothing was added.")
+            cur.execute(DUPLICATE_SQL, (listing_id, when, buyer))
+            duplicate = cur.fetchone()
+            if duplicate:
+                raise ViewingRejected(f"This viewing already exists (viewing {duplicate[0]}: same "
+                                      "listing, buyer, date and time). Nothing was added.")
+            cur.execute(VIEWING_COUNT_SQL)
+            before = cur.fetchone()[0]
+            cur.execute(INSERT_VIEWING_SQL, (listing_id, buyer, when, duration, offer_made, price))
+            columns = [col.name for col in cur.description]
+            row = dict(zip(columns, cur.fetchone()))
+            cur.execute(VIEWING_COUNT_SQL)
+            after = cur.fetchone()[0]
+    finally:
+        conn.close()
+    return row, before, after
+
+
+def write_error_message(e):
+    # Only fixed text, a constraint name or the error type is shown: driver messages can contain
+    # the host or user name.
+    errors = psycopg2.errors
+    if isinstance(e, ViewingRejected):
+        return str(e)
+    if isinstance(e, errors.CheckViolation):
+        return (CONSTRAINT_MESSAGES.get(e.diag.constraint_name, "A CHECK constraint rejected the values.")
+                + " Nothing was added.")
+    if isinstance(e, errors.ForeignKeyViolation):
+        return "The chosen listing no longer exists. Press Refresh and choose again. Nothing was added."
+    if isinstance(e, errors.UniqueViolation):
+        return "Another viewing was saved at the same moment. Nothing was added; submit again."
+    if isinstance(e, (errors.InsufficientPrivilege, errors.ReadOnlySqlTransaction)):
+        return "The app's database role is not allowed to add viewings. Nothing was added."
+    if isinstance(e, (errors.QueryCanceled, errors.LockNotAvailable)):
+        return "Supabase is busy. Nothing was added; submit again in a moment."
+    if isinstance(e, psycopg2.OperationalError):
+        return "Could not reach Supabase. Press Refresh to check whether the viewing was added."
+    return f"Could not add the viewing ({type(e).__name__}). Nothing was added."
+
+
+def show_add_viewing():
+    added = st.session_state.pop("added_viewing", None)
+    if added:
+        st.success(f"Viewing {added['row']['viewing_id']} added. agency_listings.viewing now has "
+                   f"{added['after']} rows (was {added['before']}).")
+        st.dataframe(pd.DataFrame([added["row"]]), hide_index=True, width="stretch",
+                     alt="The viewing that was just added")
+
+    listings = run_query(LISTINGS_SQL)
+    if listings.empty:
+        st.info("There are no listings to add a viewing to.")
+        return
+
+    # Property and agent dropdowns sit outside the form, so the agent list follows the property.
+    properties = listings.drop_duplicates("property_id")
+    property_labels = {int(r.property_id): f"{r.address}, {r.city}" for r in properties.itertuples()}
+    left, right = st.columns(2)
+    property_id = left.selectbox("Property", list(property_labels), format_func=property_labels.get,
+                                 key="add_viewing_property")
+    choices = listings[listings["property_id"] == property_id].drop_duplicates("agent_id")
+    agent_labels = {int(r.agent_id): r.agent_name for r in choices.itertuples()}
+    agent_id = right.selectbox("Agent", list(agent_labels), format_func=agent_labels.get,
+                               key=f"add_viewing_agent_{property_id}",
+                               help="Only agents with a listing for this property.")
+    listing = choices[choices["agent_id"] == agent_id].iloc[0]  # Active and newest first
+    listing_id = int(listing["listing_id"])
+    listed_at = as_date(listing["listed_at"])
+    st.caption(f"Listing {listing_id} · {listing['status']} · asking {float(listing['asking_price']):,.0f} BHD"
+               f" · listed {listed_at:%d %b %Y}")
+
+    # Defaults: today in Bahrain, the current time rounded down to 15 minutes. The widgets have
+    # keys, so these moving defaults never reset what the user typed.
+    now = dt.datetime.now(BAHRAIN).replace(tzinfo=None, second=0, microsecond=0)
+    with st.form("add_viewing"):
+        buyer = st.text_input("Buyer name", max_chars=MAX_BUYER_LENGTH, key="add_viewing_buyer",
+                              help="Stored in the database; buyer names are not shown on this page.")
+        c1, c2, c3 = st.columns(3)
+        day = c1.date_input("Date", value=now.date(), max_value=now.date(), format="DD/MM/YYYY",
+                            key="add_viewing_date")
+        at = c2.time_input("Time", value=dt.time(now.hour, now.minute // 15 * 15),
+                           step=dt.timedelta(minutes=15), key="add_viewing_time")
+        duration = c3.number_input("Duration (minutes)", value=30, step=5,
+                                   max_value=MAX_DURATION_MINUTES, key="add_viewing_duration",
+                                   help="Must be above 0.")
+        offer_made = st.checkbox("Offer made", key="add_viewing_offer")
+        price = st.number_input("Offered price (BHD)", value=None, min_value=0.0, max_value=MAX_PRICE,
+                                step=1000.0, format="%.2f", key="add_viewing_price",
+                                placeholder="Only when an offer was made")
+        submitted = st.form_submit_button("Add viewing", type="primary")
+    if not submitted:
+        return
+
+    buyer = " ".join(buyer.split())  # trim and collapse spaces
+    when = dt.datetime.combine(day, at)
+    errors = validate_viewing(buyer, when, listed_at, duration, offer_made, price, now)
+    if errors:
+        st.error("The viewing was not added:\n\n" + "\n".join(f"- {e}" for e in errors))
+        return
+    offered = Decimal(f"{price:.2f}") if price is not None else None
+    try:
+        with st.spinner("Saving the viewing..."):
+            row, before, after = add_viewing(listing_id, int(property_id), int(agent_id), buyer, when,
+                                             int(duration), bool(offer_made), offered)
+    except Exception as e:
+        st.error(write_error_message(e))
+        return
+    run_query.clear()  # every section above reads Supabase again and shows the new row
+    st.session_state["added_viewing"] = {"row": row, "before": before, "after": after}
+    st.rerun()
+
+
+st.subheader("Add a viewing")
+st.caption(
+    "Records one completed viewing in agency_listings.viewing: the only write on this page, a "
+    "single parameterized INSERT on a separate connection. Duration must be above 0, and a price "
+    "is allowed only when an offer was made. Sync now (Warehouse page) copies new viewings to "
+    "Databricks."
+)
+run_section(show_add_viewing)
