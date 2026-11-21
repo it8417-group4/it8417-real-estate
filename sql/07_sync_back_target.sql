@@ -6,12 +6,21 @@ SET LOCAL statement_timeout = '30s';
 SET LOCAL search_path = pg_catalog;
 SELECT pg_advisory_xact_lock(hashtext('it8417:S1:agency_listings'));
 
--- Create the target once, then refuse any incompatible pre-existing relation.
+-- Create the target or upgrade its original rating check. Refuse other schema drift.
 DO $flow4_contract$
 DECLARE
     target_oid oid := to_regclass('agency_listings.property_interest_summary');
     actual_columns text[];
     actual_constraints text[];
+    original_rating_check CONSTANT text :=
+        'CHECK (comment_count = 0 AND avg_rating IS NULL OR comment_count > 0 AND avg_rating IS NOT NULL AND avg_rating >= 1::numeric AND avg_rating <= 5::numeric)';
+    approved_rating_check CONSTANT text :=
+        'CHECK (comment_count >= 0 AND (avg_rating IS NULL OR comment_count > 0 AND avg_rating >= 1::numeric AND avg_rating <= 5::numeric))';
+    unchanged_constraints CONSTANT text[] := ARRAY[
+        'CHECK (favorites_count >= 0)',
+        'PRIMARY KEY (property_id)',
+        'FOREIGN KEY (property_id) REFERENCES agency_listings.property(property_id) ON DELETE RESTRICT'
+    ];
 BEGIN
     IF target_oid IS NULL THEN
         CREATE TABLE agency_listings.property_interest_summary (
@@ -24,8 +33,8 @@ BEGIN
             CONSTRAINT property_interest_summary_property_id_fkey FOREIGN KEY (property_id)
                 REFERENCES agency_listings.property (property_id) ON DELETE RESTRICT,
             CONSTRAINT property_interest_summary_comment_rating_valid CHECK (
-                (comment_count = 0 AND avg_rating IS NULL)
-                OR (comment_count > 0 AND avg_rating IS NOT NULL AND avg_rating BETWEEN 1 AND 5)
+                comment_count >= 0
+                AND (avg_rating IS NULL OR (comment_count > 0 AND avg_rating BETWEEN 1 AND 5))
             ),
             CONSTRAINT property_interest_summary_favorites_nonnegative CHECK (favorites_count >= 0)
         );
@@ -61,24 +70,40 @@ BEGIN
         RAISE EXCEPTION 'Flow 4 target columns differ from the migration. Review before changing the table';
     END IF;
 
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_class WHERE oid = target_oid AND relrowsecurity AND NOT relforcerowsecurity
+    ) THEN
+        RAISE EXCEPTION 'Flow 4 target has unexpected row-level security settings';
+    END IF;
+
     SELECT array_agg(pg_get_constraintdef(oid, true) ORDER BY conname)
     INTO actual_constraints
     FROM pg_constraint WHERE conrelid = target_oid
         AND contype IN ('c', 'p', 'f', 'u', 'x');
 
-    IF actual_constraints IS DISTINCT FROM ARRAY[
-        'CHECK (comment_count = 0 AND avg_rating IS NULL OR comment_count > 0 AND avg_rating IS NOT NULL AND avg_rating >= 1::numeric AND avg_rating <= 5::numeric)',
-        'CHECK (favorites_count >= 0)',
-        'PRIMARY KEY (property_id)',
-        'FOREIGN KEY (property_id) REFERENCES agency_listings.property(property_id) ON DELETE RESTRICT'
-    ] THEN
-        RAISE EXCEPTION 'Flow 4 target constraints differ from the migration. Review before changing the table';
+    IF actual_constraints = array_prepend(original_rating_check, unchanged_constraints)
+        AND EXISTS (
+            SELECT 1 FROM pg_constraint
+            WHERE conrelid = target_oid AND conname = 'property_interest_summary_comment_rating_valid'
+                AND pg_get_constraintdef(oid, true) = original_rating_check
+        )
+    THEN
+        -- Replace the check atomically and let PostgreSQL validate every existing summary.
+        ALTER TABLE agency_listings.property_interest_summary
+            DROP CONSTRAINT property_interest_summary_comment_rating_valid,
+            ADD CONSTRAINT property_interest_summary_comment_rating_valid CHECK (
+                comment_count >= 0
+                AND (avg_rating IS NULL OR (comment_count > 0 AND avg_rating BETWEEN 1 AND 5))
+            );
+
+        SELECT array_agg(pg_get_constraintdef(oid, true) ORDER BY conname)
+        INTO actual_constraints
+        FROM pg_constraint WHERE conrelid = target_oid
+            AND contype IN ('c', 'p', 'f', 'u', 'x');
     END IF;
 
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_class WHERE oid = target_oid AND relrowsecurity AND NOT relforcerowsecurity
-    ) THEN
-        RAISE EXCEPTION 'Flow 4 target has unexpected row-level security settings';
+    IF actual_constraints IS DISTINCT FROM array_prepend(approved_rating_check, unchanged_constraints) THEN
+        RAISE EXCEPTION 'Flow 4 target constraints differ from the migration. Review before changing the table';
     END IF;
 END
 $flow4_contract$;
