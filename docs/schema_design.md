@@ -632,3 +632,141 @@ The report outline, sync-back target, Operational page, pipeline diagram and
 end-of-week report are separate assignments and are outside this 17 November
 change. Posting verified Supabase counts to the group remains pending; no team
 message has been sent by this work.
+
+## 7. Week 2 Task 2: CRUD scripts and views (22 November 2026)
+
+Owner: Ammar (S1). Scope: Week 2 Work Package, page 4, Task 2 "CRUD scripts and
+2 non-trivial views". Definition of done: the scripts run top to bottom without
+errors and leave row counts unchanged; at least 2 views exist in Supabase, each
+using joins plus aggregation (or a subquery or window function).
+
+| File | What it does |
+|---|---|
+| `sql/04_crud_agency.sql` | INSERT, SELECT, UPDATE and DELETE on `agent`, `property`, `listing` and `viewing` |
+| `sql/05_crud_franchise.sql` | INSERT, SELECT, UPDATE and DELETE on `realtor`, `unit`, `prospect` and `showing` |
+| `sql/06_views.sql` | `agency_listings.v_listing_activity` (21 Nov) and `agency_listings.v_monthly_viewing_comparison` (22 Nov) |
+
+### CRUD scripts
+
+Both scripts work the same way, so the seed data can never change:
+
+1. `BEGIN ISOLATION LEVEL REPEATABLE READ`: one transaction with one snapshot, so
+   a teammate's insert made at the same moment cannot disturb the count checks.
+2. Baseline: the row counts go into a temporary table (`crud_baseline`, dropped
+   with the transaction). The script stops if a real row already uses a demo ID.
+3. Create: one row per table, parents first, because of the foreign keys. The
+   demo IDs are agency 9101 / 9001 / 9501 / 9401-9402 and franchise 9201 / 9002 /
+   9601 / 9301-9302. The seed uses none of them, and every demo row says DEMO.
+4. Read: a join plus aggregation on the new rows. Agency: listing, property and
+   agent, with viewings and offers counted. Franchise: unit and showings. The realtor
+   is found only by matching the text in `unit.agent_name`, because that schema
+   has no foreign key there.
+5. Update: the scheduled viewing/showing is completed with an offer, the listing
+   or unit is sold, and the prospect becomes Interested.
+6. Constraints still apply. A `DO` block tries an update that breaks a CHECK
+   (`viewing_offer_consistent`, `showing_status_valid`) and expects the error.
+   A second block tries to delete a parent that still has children and expects
+   the `ON DELETE RESTRICT` error. PostgreSQL 17 (Supabase) reports it as
+   `foreign_key_violation`, PostgreSQL 18 as `restrict_violation`; both are
+   accepted.
+7. Delete: children before parents, then a check that every count equals the
+   baseline again.
+8. `ROLLBACK`, then a final `SELECT` that shows the real row counts and
+   `demo_rows_left = 0`.
+
+Every step has a `DO` check that raises an error with a clear message if the
+result is not exactly as expected. A failed check stops the script, and
+PostgreSQL discards the whole transaction. In the Supabase SQL Editor, only the
+last result (the after-ROLLBACK table) is shown. `psql -f` prints every step.
+The editor warns that the script has destructive operations and creates a table
+without RLS. **Run without RLS** is the right answer: the deletes touch only demo
+rows inside the rolled-back transaction, and `crud_baseline` is a temporary table.
+
+### Views
+
+Both views use `security_invoker = true` and get no grants: whoever queries a
+view needs SELECT on its base tables, so a view never exposes more than the
+tables do. Contact details and internal notes are left out.
+
+**`agency_listings.v_listing_activity`** (unchanged since 21 Nov, shown on the
+Operational page). One row per listing: `listing JOIN property JOIN agent LEFT
+JOIN viewing`, then `GROUP BY` with `count`, `count(*) FILTER (WHERE offer_made)`
+and `max`. The LEFT JOIN keeps listings that have no viewings.
+
+**`agency_listings.v_monthly_viewing_comparison`** (cross-schema). One row per
+calendar month, with columns:
+
+- `agency_viewings` and `franchise_showings`, and `volume_gap` (agency minus franchise)
+- offers on each side
+- distinct properties viewed and distinct units shown
+- running totals on each side
+
+How it works:
+
+- `agency_month` (CTE): `viewing JOIN listing` aggregated per
+  `date_trunc('month', viewing_date)`. The listing gives the property ID.
+- `franchise_showing` (CTE with a subquery): reads the TEXT columns of `showing`
+  without changing them. The date rules are the day-first rules of S2's staging
+  contract (section 8):
+  - `YYYY-MM-DD` is kept as it is.
+  - `DD/MM/YYYY` and `DD-MM-YYYY` are reordered to `YYYY-MM-DD`.
+  - `DD Mon YYYY` is read by its month name.
+  - `pg_input_is_valid()` turns any other text into NULL instead of an error.
+  - `Y`, `YES`, `TRUE`, `T` and `1` count as an offer.
+- `franchise_month` (CTE): aggregates the franchise showings per month.
+- `FULL OUTER JOIN` on the month keeps a month that only one office has.
+  `coalesce(..., 0)` fills the missing side.
+- `sum(...) OVER (ORDER BY month)` is a window function that gives the running
+  totals.
+
+The counts are raw source events. The three agency business duplicates
+(4001/4002, 4007/4008, 4010/4011) are counted here; only S2's staging layer
+removes them. A franchise date that cannot be read would appear in a row with an
+empty month, so no showing is silently lost.
+
+Result on the current data (159 source rows, 22 Nov 2026):
+
+| Month | Agency viewings | Franchise showings | Gap | Agency offers | Franchise offers | Properties viewed | Units shown | Running agency | Running franchise |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2026-08 | 5 | 5 | 0 | 4 | 5 | 3 | 5 | 5 | 5 |
+| 2026-09 | 7 | 10 | -3 | 2 | 7 | 7 | 10 | 12 | 15 |
+| 2026-10 | 12 | 14 | -2 | 7 | 4 | 11 | 14 | 24 | 29 |
+| 2026-11 | 6 | 1 | 5 | 1 | 0 | 6 | 1 | 30 | 30 |
+
+### Verification
+
+Local tests used a PGlite replica built from `sql/01`, `02`, `03_seed_expand`
+and `07`. Its eight table fingerprints are identical to production, and 28/28
+checks passed:
+
+- `06_views.sql` runs twice.
+- The file's `v_listing_activity` gives the same `pg_get_viewdef` hash as production.
+- Both views sum to the source tables. `v_listing_activity` matches a
+  correlated-subquery oracle, and the monthly view matches an independent
+  `to_date()` oracle.
+- The monthly view gives the same result under four DateStyle settings, and
+  impossible dates (`31/02/2026`, `garbage`) give a NULL month, not an error.
+- Each CRUD script runs twice with all eight fingerprints unchanged.
+- The demo-ID guard and the step checks really fire.
+- `sql/03_verify_operational.sql` gives the same result as before Task 2.
+
+The verifier's one existing failure, `schema.agency_table_count` (observed 5,
+expected 4), dates from 18 November: `property_interest_summary` (Flow 4) is a
+fifth base table in `agency_listings`. Views are not base tables, so Task 2 does
+not change that check.
+
+Production (Supabase SQL Editor, 22 Nov 2026, 00:03-00:17 Bahrain time). Each
+script was pasted only after its SHA-256 matched the repo file:
+
+- Both CRUD scripts finished without error. After ROLLBACK the counts were agent
+  15, property 18, listing 18, viewing 30, realtor 15, unit 18, prospect 15 and
+  showing 30, with `demo_rows_left = 0` everywhere. The first run of the agency
+  script stopped at the expected-FK-error block, because PostgreSQL 17 reports a
+  RESTRICT violation as 23503. Nothing was kept, and the block now accepts both codes.
+- Only the new view was created. `v_listing_activity` was not re-run, and its
+  definition hash is unchanged. The new view's definition hash equals the local
+  build of this file. Neither view has grants: `anon`, `authenticated` and
+  `service_role` have no SELECT.
+- Before/after fingerprints of the eight source tables (159 rows) and S4's 18
+  `property_interest_summary` rows are identical, and so are the 47 constraints.
+  There are no triggers, policies or open transactions.
