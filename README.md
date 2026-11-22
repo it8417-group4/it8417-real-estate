@@ -123,10 +123,10 @@ Run the numbered scripts in `mongodb/`, starting with `python mongodb/01_import.
 **Owner**
 Mohammed Mahmood (S4)
 
-**TODO**
-- Network Access: keep the Streamlit Cloud app and each team member's IP allowed (S5's machine was added on 18 Nov; the Home health check now passes).
-- Build the Buyer Interest dashboard page.
-- Tidy the duplicate script numbers in `mongodb/` (two 02, 03 and 04 scripts).
+**Status — Completed**
+- Network Access: Configured according to the team's 17 November decision for Streamlit Cloud connectivity.
+- Buyer Interest Dashboard: Implemented in `app/pages/4_Buyer_Interest.py`, with MongoDB comments, ratings, and favorites.
+- MongoDB scripts: Duplicate files removed and `03_add_favorite.py` renamed to `08_add_favorite.py`. Changes documented in `docs/decisions.md`.
 
 ---
 
@@ -140,8 +140,7 @@ The integration front end in `app/`. Every page reads its secrets from Streamlit
 | Home | `app/Home.py` | Live health check of all four databases (status, row count, response time) | Mohammed Sami (S5) |
 | Data Quality | `app/pages/2_Data_Quality.py` | ETL logs from Databricks: rows in/out per step, excluded columns, DQ tests | Ahmed (S2) |
 | Warehouse | `app/pages/3_Warehouse.py` | Last sync time and the **Sync now** button | Sama (S3) |
-| Buyer Interest | TBC | MongoDB favourites and comments | Mohammed Mahmood (S4) |
-| Semantic Search | `app/pages/5_Semantic_Search.py` | Search by meaning with price and agent from `agency_listings` | Mohammed Sami (S5) |
+| Buyer Interest | `app/pages/4_Buyer_Interest.py` | MongoDB favourites, buyer comments, ratings and comment submission | Mohammed Mahmood (S4) || Semantic Search | `app/pages/5_Semantic_Search.py` | Search by meaning with price and agent from `agency_listings` | Mohammed Sami (S5) |
 
 **How the tutor gets in**
 Open the live dashboard URL above. It is a private app: viewers must be invited, and the group account has access. App settings and secrets are managed at https://share.streamlit.io with the group account.
@@ -208,7 +207,7 @@ requirements.txt  Python packages for the dashboard (S5)
 | Ammar (S1) | Operational database (Supabase PostgreSQL) | `sql/`, `docs/schema_design.md`, `docs/erd_operational_v0.png`, `docs/generate_operational_erd.py`, `docs/task3_*` | – |
 | Ahmed (S2) | ETL: extraction, bronze and staging | `databricks/01_pull_spike.py`, `databricks/02_*`, `etl/`, `docs/data_path.md`, `docs/staging_contract.md`, `docs/report_notes_s2.md` | Data Quality |
 | Sama (S3) | Gold star schema, Databricks job, Sync now | `databricks/sync_test_job.py`, gold notebook (TBC), `docs/star_v0.md`, `docs/sync_now.md` | Warehouse |
-| Mohammed Mahmood (S4) | MongoDB Atlas, project coordination | `mongodb/`, `docs/mongo_model.md`, `docs/decisions.md`, `docs/keep_awake.md`, `docs/week1_coordination.md` | Buyer Interest (TBC) |
+| Mohammed Mahmood (S4) | MongoDB Atlas, project coordination | `mongodb/`, `docs/mongo_model.md`, `docs/decisions.md`, `docs/keep_awake.md`, `docs/week1_coordination.md` | Buyer Interest |
 | Mohammed Sami (S5) | pgvector, dashboard integration, GitHub | `vector/`, `app/Home.py`, `app/pages/5_Semantic_Search.py`, `.streamlit/secrets.toml.example`, `requirements.txt`, `README.md`, `docs/embedding_decision.md` | Home, Semantic Search |
 
 ## Running locally

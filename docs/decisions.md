@@ -23,3 +23,15 @@
 | 2026-11-22 | Ammar (S1) | Week 2 Task 2: CRUD demos [sql/04_crud_agency.sql](../sql/04_crud_agency.sql) and [sql/05_crud_franchise.sql](../sql/05_crud_franchise.sql) run INSERT/SELECT/UPDATE/DELETE on all eight source tables in one REPEATABLE READ transaction that ends with ROLLBACK, using reserved DEMO IDs (9001-9601) and a check after every step. Second view `agency_listings.v_monthly_viewing_comparison` ([sql/06_views.sql](../sql/06_views.sql)) compares viewings and showings per month across both schemas; created in production, `security_invoker = true`, no grants. [Details](schema_design.md#7-week-2-task-2-crud-scripts-and-views-22-november-2026) | Rolling back keeps the seed data and every row count unchanged, as the Week 2 definition of done requires. `v_listing_activity` already meets the view criteria and is reused, not replaced. The new view reads franchise text dates with S2's day-first rules and never changes them. Before/after fingerprints of the 159 source rows and S4's 18 summary rows are identical. | Ammar (S1) |
 | 22 Nov 2026 | Sama (S3) | fact_viewing includes viewing_status; offer rate is calculated over Completed viewings only | 3 of 57 viewings are Scheduled/Cancelled and have offer_made = false, not NULL | fact_viewing, analytical queries | eda2f3b (S3: add viewing_status to fact_viewing, finalise star_schema.md, log decisions)
 | 2026-11-22 | Sama (S3) | Confirmed Ahmed's (S2) staging contract (docs/staging_contract.md); gold built and verified on it | fact_viewing = stg_viewing = 57, no NULL dimension keys | Ahmed (S2), Sama (S3) |
+## Week 3 — MongoDB Script Cleanup (S4)
+
+Date: 22 November 2026
+Owner: Mohammed Mahmood (S4)
+
+- Removed `mongodb/02_extensions.py` because it was identical to `mongodb/02_extend.py`.
+- Removed `mongodb/04_inspection_reports.py` because it was identical to `mongodb/03_inspection_reports.py`.
+- Renamed `mongodb/03_add_favorite.py` to `mongodb/08_add_favorite.py` to avoid duplicate numbering.
+- Kept `mongodb/01_import.py` and `mongodb/07_sync_back.py` unchanged.
+- Verified that no active code references the old filenames.
+
+Reason: Ensure unique script numbering while preserving working MongoDB functionality.
