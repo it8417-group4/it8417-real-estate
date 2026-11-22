@@ -1,16 +1,39 @@
-# Sync now test build (Week 1)
+# Sync now
 
 ## What it does
-When you click the button, it triggers a Databricks job that adds the current time to the log table. Once the job finishes, the page reads the latest timestamp again and shows the old time, new time, and how long the whole process took.
-## How it works
-The page keeps checking because the run-now request only tells it that the job started, not whether it finished successfully. So it asks Databricks for the job status every few seconds, waits until it succeeds, then shows the updated time and stops after 180 seconds if the job takes too long.
+Clicking Sync now starts the real Databricks job `sama_sync_now`, which runs three tasks in order: bronze (extract from Supabase), staging (clean and reconcile) and gold (star schema). Before the click, the page shows four numbers as "Now": total rows in the 8 bronze source tables, rows in stg_viewing, rows in fact_viewing, and the time of the last run. After the job finishes, it reads the same four numbers again and shows them next to the old ones as Before and After.
 
-## Results
-- Job duration in Databricks: 13 s
-- Click-to-done time on the page: 14 s
-- Before: 2026-10-31T15:50:26Z, After: 2026-10-31T16:04:56Z
+## How it works
+1. The page reads the "before" numbers with one SQL query through the Databricks SQL statements API.
+2. The click sets a flag in st.session_state that greys out the button, so a second run cannot start while one is active.
+3. trigger_job() calls the Jobs API run-now endpoint with the job ID. It only returns a run_id, not the result.
+4. wait_for_run() calls runs/get with that run_id every 3 seconds until the life-cycle state is TERMINATED, SKIPPED or INTERNAL_ERROR, or until 600 seconds have passed.
+5. If the result state is SUCCESS, the page reads the four numbers again and shows the Before/After table and the time taken.
+6. A finally block always switches the flag off, so the button never stays locked.
+
+## The two API calls
+- POST /api/2.1/jobs/run-now with the job ID. Returns a run_id.
+- GET /api/2.1/jobs/runs/get with the run_id. Returns the life-cycle state and the result state.
+The counts are read with a third call, POST /api/2.0/sql/statements, which sends the counts query to the SQL warehouse.
+
+## Where the token and job ID live
+Only in .streamlit/secrets.toml locally (git-ignored) and in the Streamlit Cloud Secrets. They are never in the code or in the repo. The Databricks token expires about 28 Feb 2027.
+
+## Run duration
+- First run of the job from the Jobs UI: 6 min 21 s in total (bronze 4 m 52 s, staging 1 m 10 s, gold 17 s).
+- Run started from the page: 224 s click-to-done. The last run time moved from 2026-11-21T22:00:03Z to 2026-11-21T22:55:41Z. The counts stayed at 159 / 57 / 57 because no new data was added before the click.
+- The 600 s timeout is longer than both runs.
+
+## What happens on failure
+- If the job ends in any state other than SUCCESS, the page shows "Job ended with: <state>".
+- If the run takes longer than 600 s, the page shows "Job ended with: TIMEOUT". The job keeps running in Databricks, only the page stops waiting.
+- If an API call or the counts query fails, the page shows "Sync failed: <error type>" and does not crash.
+- In every case the button is unlocked again.
+
+## Refresh strategy
+Full reload on demand. Every run rebuilds bronze, staging and gold from scratch (CREATE OR REPLACE), triggered only by the button. This fits our data because the whole source is about 159 rows, so a full reload takes minutes and needs no change tracking. Limits: every run repeats all the work, it uses part of the Free Edition daily compute quota, the surrogate keys are rebuilt each time, and there is no history of earlier states.
 
 ## Things to know
-- Databricks times are UTC; Bahrain is UTC+3
-- Free Edition: one 2XS warehouse and a daily compute quota, so do not run the job in a loop
-- Token and settings live only in .streamlit/secrets.toml (git-ignored); token expires about 28 Feb 2027 (120 days)
+- Databricks times are UTC; Bahrain is UTC+3.
+- Free Edition: one 2XS warehouse and a daily compute quota, so never run the job in a loop.
+- The old Week 1 test job (sama_sync_test_job) is no longer used by the page.
