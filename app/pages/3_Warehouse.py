@@ -1,6 +1,7 @@
 import time
 import requests
 import streamlit as st
+import pandas as pd
 
 st.title("Warehouse")
 
@@ -37,6 +38,31 @@ def run_query(sql):
     if state != "SUCCEEDED":
         raise RuntimeError(f"query state: {state}")
     return body["result"]["data_array"][0]
+
+OFFICE_SQL = """
+SELECT o.office_name,
+       count(*) AS viewings,
+       sum(CASE WHEN f.offer_made THEN 1 ELSE 0 END) AS offers
+FROM real_estate.gold.fact_viewing f
+JOIN real_estate.gold.dim_office o ON o.office_key = f.office_key
+GROUP BY o.office_name
+ORDER BY o.office_name
+"""
+
+
+def run_query_all(sql):
+    resp = requests.post(
+        f"{cfg['host']}/api/2.0/sql/statements",
+        headers={"Authorization": f"Bearer {cfg['token']}"},
+        json={"warehouse_id": cfg["warehouse_id"], "statement": sql, "wait_timeout": "30s"},
+        timeout=60,
+    )
+    resp.raise_for_status()
+    body = resp.json()
+    state = body["status"]["state"]
+    if state != "SUCCEEDED":
+        raise RuntimeError(f"query state: {state}")
+    return body["result"]["data_array"]
 
 
 def trigger_job():
@@ -124,3 +150,12 @@ if res:
     else:
         st.error(f"Sync failed: {res[1]}")
 
+st.subheader("Viewings by office")
+choice = st.selectbox("Office", ["combined", "agency", "franchise"])
+rows = run_query_all(OFFICE_SQL)
+data = [{"office": r[0], "viewings": int(r[1]), "offers": int(r[2])} for r in rows]
+if choice != "combined":
+    data = [d for d in data if d["office"] == choice]
+df = pd.DataFrame(data).set_index("office")
+st.bar_chart(df["viewings"])
+st.table(df)
