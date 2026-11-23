@@ -51,3 +51,60 @@ dim_property: property_key (PK, surrogate key), canonical_property_id (business 
 dim_agent: agent_key (PK, surrogate key), canonical_agent_id (business key from staging), agent_name, email, phone, office_name, license_number, name_only, in_both_offices. Source: stg_agent, 26 rows.
 
 Surrogate keys: property_key and agent_key are the warehouse's own counters (1, 2, 3...). They are rebuilt on every full reload, which is fine because the fact table is rebuilt in the same run. The real IDs (canonical_property_id, canonical_agent_id) stay in the dimension tables, so every row can be traced back to Supabase.
+
+## ERD
+```mermaid
+erDiagram
+    dim_date ||--o{ fact_viewing : date_key
+    dim_office ||--o{ fact_viewing : office_key
+    dim_property ||--o{ fact_viewing : property_key
+    dim_agent ||--o{ fact_viewing : agent_key
+
+    fact_viewing["fact_viewing (one row per viewing/showing)"] {
+        string source_office "agency or franchise"
+        bigint source_id "original viewing or showing ID"
+        int date_key FK
+        int office_key FK
+        int property_key FK
+        int agent_key FK
+        int duration_minutes
+        boolean offer_made
+        decimal offered_price "buyer offer; agency only"
+        decimal price_at_viewing "asking price"
+        string viewing_status
+    }
+    dim_property {
+        int property_key PK
+        bigint canonical_property_id UK
+        string address
+        string city
+        string property_type
+        int bedrooms
+        decimal area_sqm
+        decimal asking_price
+        int construction_year
+        boolean in_both_offices
+    }
+    dim_agent {
+        int agent_key PK
+        bigint canonical_agent_id UK
+        string agent_name
+        string email
+        string phone
+        string office_name
+        string license_number
+        boolean name_only
+        boolean in_both_offices
+    }
+    dim_office {
+        int office_key PK
+        string office_name "2 rows"
+    }
+    dim_date {
+        int date_key PK
+        date full_date
+        int year
+        int month
+        string weekday_name
+       }
+```
