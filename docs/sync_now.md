@@ -24,6 +24,29 @@ Only in .streamlit/secrets.toml locally (git-ignored) and in the Streamlit Cloud
 - Run started from the page: 224 s click-to-done. The last run time moved from 2026-11-21T22:00:03Z to 2026-11-21T22:55:41Z. The counts stayed at 159 / 57 / 57 because no new data was added before the click.
 - The 600 s timeout is longer than both runs.
 
+## Reference run
+Reference run of the job sama_sync_now on Mon 23 Nov 2026, started manually from the Databricks Jobs UI. Run ID: 1053638527435998. Started 11:18 PM, ended 11:22 PM (Bahrain time). Total duration: 3 min 56 s (bronze 2 m 3 s, staging 1 m 30 s, gold 22.4 s). All three tasks succeeded. Counts were taken afterwards with databricks/05_layer_counts.sql. Every row count in the report quotes this run.
+
+| Layer | Table | Rows |
+|---|---|---|
+| bronze | agency_listings__agent | 15 |
+| bronze | agency_listings__listing | 18 |
+| bronze | agency_listings__property | 18 |
+| bronze | agency_listings__viewing | 30 |
+| bronze | franchise_office__prospect | 15 |
+| bronze | franchise_office__realtor | 15 |
+| bronze | franchise_office__showing | 30 |
+| bronze | franchise_office__unit | 18 |
+| bronze | total of the 8 tables | 159 |
+| staging | stg_property | 30 |
+| staging | stg_agent | 26 |
+| staging | stg_viewing | 57 |
+| gold | fact_viewing | 57 |
+| gold | dim_property | 30 |
+| gold | dim_agent | 26 |
+| gold | dim_office | 2 |
+| gold | dim_date | 93 |
+
 ## What happens on failure
 - If the job ends in any state other than SUCCESS, the page shows "Job ended with: <state>".
 - If the run takes longer than 600 s, the page shows "Job ended with: TIMEOUT". The job keeps running in Databricks, only the page stops waiting.
