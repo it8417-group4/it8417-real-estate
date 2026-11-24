@@ -34,13 +34,17 @@ def show(value):
 
 
 def print_table(results):
-    header = f"{'rank':>4}  {'similarity':>10}  {'property_id':>11}  {'address':<36}  {'city':<8}  {'bedrooms':>8}  {'price':>10}  agent"
+    # Address and city columns are as wide as their longest value, so rows stay aligned.
+    addr_w = max([len("address")] + [len(r["address"]) for r in results])
+    city_w = max([len("city")] + [len(r["city"]) for r in results])
+    header = (f"{'rank':>4}  {'similarity':>10}  {'property_id':>11}  {'address':<{addr_w}}  "
+              f"{'city':<{city_w}}  {'bedrooms':>8}  {'price':>10}  agent")
     print(header)
     print("-" * len(header))
     for rank, r in enumerate(results, start=1):
         price = "-" if r["price"] is None else f"{r['price']:,.0f}"
-        print(f"{rank:>4}  {r['similarity']:>10.4f}  {r['property_id']:>11}  {r['address']:<36}  "
-              f"{r['city']:<8}  {show(r['bedrooms']):>8}  {price:>10}  {show(r['agent'])}")
+        print(f"{rank:>4}  {r['similarity']:>10.4f}  {r['property_id']:>11}  {r['address']:<{addr_w}}  "
+              f"{r['city']:<{city_w}}  {show(r['bedrooms']):>8}  {price:>10}  {show(r['agent'])}")
 
 
 def main():
