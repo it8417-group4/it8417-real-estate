@@ -10,7 +10,17 @@ Databricks **pulls** both Supabase schemas over JDBC through the session pooler 
 extra tokens are needed ([data path](../data_path.md)). `databricks/02_extract_bronze.py` copies all 8 operational
 tables unchanged into `real_estate.bronze` as `<schema>__<table>`, plus two lineage columns (`_source`,
 `_ingested_at`). First run: 41 source rows = 41 bronze rows (8/8 tables), with the counts appended to
-`bronze.etl_load_log` ([Week 1 notes](../report_notes_s2.md), Figure S2-0: [s2_extract_log.png](../img/s2_extract_log.png)).
+`bronze.etl_load_log` (Figure S2-0: [s2_extract_log.png](../img/s2_extract_log.png), "Extraction log, row counts
+per table, Supabase vs bronze").
+
+- **Pull vs push.** Free Edition restricts outbound internet, so both options were tested in a one-hour time-box:
+  *pull* (JDBC read from Supabase) and *push* (a script exports Parquet to a Unity Catalog volume). A TCP test from
+  serverless compute to the session pooler (port 5432) succeeded and a JDBC read of a scratch table landed 5 of 5
+  rows. Pull was chosen: no intermediate files, volume uploads or extra tokens, and Sync now only triggers the job.
+- **Bronze is a faithful raw copy:** no types changed, no rows filtered. The `<schema>__<table>` names let both
+  sources share one bronze schema without name clashes.
+- **On demand, not scheduled:** each run overwrites bronze; it is triggered by Sync now rather than a schedule to
+  stay inside the Free Edition compute quota.
 
 ## Week 2 (16–22 Nov 2026)
 
@@ -122,7 +132,7 @@ the cleansing counters listed in contract section 10 (`missing_price`, `unparsed
 - Canonical IDs assume the source ID ranges do not overlap (properties 1xxx / units 2xxx, agents 1xx / realtors 2xx).
 - Agency `price_at_viewing` is the listing's current asking price, not a snapshot taken at the viewing.
 - Franchise showings have a date only: `viewing_ts` is NULL for them and same-day duplicates cannot be proved.
-- The contract is still **proposed**: Sama's (S3) confirmation is pending.
+- The contract was **confirmed** by Sama (S3) on 22 Nov 2026.
 
 ### Figures
 

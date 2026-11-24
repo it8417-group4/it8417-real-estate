@@ -2,7 +2,7 @@
 
 Owner: Ahmed (S2) · Confirms: Sama (S3) · Week 2, Task 1 · Proposed Tue 17 Nov 2026
 
-**Status: PROPOSED, waiting for Sama's OK (due Wed 18 Nov).**
+**Status: CONFIRMED by Sama (S3) on 2026-11-22.**
 Change rule: after Sama's OK, the names in this contract and the canonical ID rule change only
 with her confirmation (section 15).
 
@@ -349,4 +349,4 @@ notebook paths and the canonical ID rule change only with her confirmation (one 
 chat), logged in `docs/decisions.md`. Cleansing details that change no name and no type stay S2's
 decision.
 
-Confirmed by Sama (S3): ☐ · date: ________
+Confirmed by Sama (S3): ☑ · date: 2026-11-22

@@ -92,7 +92,7 @@ Sign in to the group's Databricks Free Edition workspace https://dbc-4dcc7087-09
 **Named objects**
 - Catalog `real_estate` with schemas `bronze`, `staging`, `gold` (`databricks/00_setup_catalog.sql`)
 - Bronze: `bronze.<schema>__<table>` for all 8 source tables, e.g. `bronze.agency_listings__property`, `bronze.franchise_office__unit`; load log `bronze.etl_load_log`
-- Staging (proposed in `docs/staging_contract.md`): `stg_property`, `stg_agent`, `stg_viewing`, `map_property`, `map_agent`, `excluded_columns`, `etl_step_log`, `dq_checks`
+- Staging (contract `docs/staging_contract.md`, confirmed by Sama (S3) on 22 Nov 2026): `stg_property`, `stg_agent`, `stg_viewing`, `map_property`, `map_agent`, `excluded_columns`, `etl_step_log`, `dq_checks`
 - Gold: `fact_viewing`, `dim_property`, `dim_agent`, `dim_office`, `dim_date` (owner: Sama, S3), see `docs/star_schema.md`; layer counts in `databricks/05_layer_counts.sql`; the old test table `gold.sync_test_log` is no longer used by the page
 - Job: `sama_sync_now`, tasks `bronze` → `staging` → `gold`, about 4 minutes per run (reference run of 23 Nov 2026: 3 min 56 s, see `docs/sync_now.md`) (owner: Sama, S3)
 
@@ -104,10 +104,11 @@ Sign in to the group's Databricks Free Edition workspace https://dbc-4dcc7087-09
 **Owner**
 Ahmed (S2): bronze and staging · Sama (S3): gold, job and Sync now
 
-**TODO**
-- Staging contract confirmed by Sama (22 Nov 2026); staging notebook pushed (S2).
-- Move the Supabase password into a Databricks secret scope (scope and key names in `docs/data_path.md`).
-- Re-run bronze after the expanded seed (bronze has 5 properties, Supabase 18).
+**Bronze and staging facts (S2)**
+- Supabase password: Databricks secret scope `real_estate`, key `supabase_password`, read with `dbutils.secrets.get` (names only; the value is not in the repo)
+- Bronze: 159 rows, Supabase = bronze on 8/8 tables
+- Staging: `stg_property` 30, `stg_agent` 26, `stg_viewing` 57, `map_property` 36, `map_agent` 30, `excluded_columns` 16
+- Notebooks in the workspace: `/Users/it8417.group4@gmail.com/02_extract_bronze` and `/Users/it8417.group4@gmail.com/02_staging`
 
 ---
 
@@ -223,7 +224,7 @@ Each student commits from their own GitHub account, so the commit history shows 
 | Student | GitHub | Role | Folders / files | Dashboard page(s) |
 |---|---|---|---|---|
 | Ammar (S1) | `3mmarz` | Operational database (Supabase PostgreSQL), report editor | `sql/`, `app/pages/1_Operational.py`, `docs/schema_design.md`, `docs/erd_operational_v0.png`, `docs/generate_operational_erd.py`, `docs/pipeline_flows_v0.md`, `docs/report_outline.md`, `docs/task3_*` | Operational |
-| Ahmed (S2) | `Ahmed-bh04` | ETL: extraction, bronze and staging | `databricks/01_pull_spike.py`, `databricks/02_*`, `etl/`, `app/pages/2_Data_Quality.py`, `docs/data_path.md`, `docs/staging_contract.md`, `docs/report_notes_s2.md` | Data Quality |
+| Ahmed (S2) | `Ahmed-bh04` | ETL: extraction, bronze and staging | `databricks/01_pull_spike.py`, `databricks/02_*`, `etl/`, `app/pages/2_Data_Quality.py`, `docs/data_path.md`, `docs/staging_contract.md` | Data Quality |
 | Sama (S3) | `samanassar30-collab` | Gold star schema, Databricks job, Sync now | `databricks/03_gold_star.py`, `databricks/job_sync_now.json`, `databricks/04_analytical_queries.sql`, `databricks/05_layer_counts.sql`, `app/pages/3_Warehouse.py`, `docs/star_schema.md`, `docs/erd_warehouse.png`, `docs/sync_now.md` | Warehouse |
 | Mohammed Mahmood (S4) | `mohd22731` | MongoDB Atlas, project coordination | `mongodb/`, `app/pages/4_Buyer_Interest.py`, `docs/mongo_model.md`, `docs/decisions.md`, `docs/keep_awake.md`, `docs/week1_coordination.md` | Buyer Interest |
 | Mohammed Sami (S5) | `NotHemo` | pgvector, Streamlit deployment, README and GitHub | `vector/`, `app/Home.py`, `app/pages/5_Semantic_Search.py`, `.streamlit/secrets.toml.example`, `.devcontainer/`, `.gitignore`, `requirements.txt`, `README.md`, `docs/embedding_decision.md` | Home, Semantic Search |
