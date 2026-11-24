@@ -247,7 +247,10 @@ week2_metrics(check_name,observed,expected) AS (
     UNION ALL SELECT 'week2.original_rows.franchise_office.showing',md5(string_agg(to_jsonb(t)::text,'|' ORDER BY showing_id)),'e6b3f6dbcdf056f81773941d7649b291' FROM franchise_office.showing t WHERE showing_id BETWEEN 3001 AND 3005
 ),
 metrics(check_name,observed,expected) AS (
-    SELECT 'schema.agency_table_count', count(*)::text, '4'
+    -- Week 3: the Flow 4 target property_interest_summary is the fifth agency table; a named
+    -- set still fails on a missing or an extra base table.
+    SELECT 'schema.agency_base_tables', coalesce(string_agg(table_name::text, ',' ORDER BY table_name),''),
+           'agent,listing,property,property_interest_summary,viewing'
     FROM information_schema.tables WHERE table_schema='agency_listings' AND table_type='BASE TABLE'
     UNION ALL SELECT 'schema.franchise_table_count', count(*)::text, '4'
     FROM information_schema.tables WHERE table_schema='franchise_office' AND table_type='BASE TABLE'
@@ -337,3 +340,16 @@ report AS (
     UNION ALL SELECT 5,'fingerprint.franchise_office.showing',md5(string_agg(to_jsonb(t)::text,'|' ORDER BY showing_id)),NULL,NULL FROM franchise_office.showing t
 )
 SELECT check_name,observed,expected,passed FROM report ORDER BY section,check_name;
+
+-- Week 3: per-table row counts (8 source tables, then the Flow 4 target), read-only.
+SELECT schema_name,table_name,rows FROM (
+    SELECT 1 AS ord,'agency_listings' AS schema_name,'agent' AS table_name,count(*) AS rows FROM agency_listings.agent
+    UNION ALL SELECT 2,'agency_listings','property',count(*) FROM agency_listings.property
+    UNION ALL SELECT 3,'agency_listings','listing',count(*) FROM agency_listings.listing
+    UNION ALL SELECT 4,'agency_listings','viewing',count(*) FROM agency_listings.viewing
+    UNION ALL SELECT 5,'franchise_office','realtor',count(*) FROM franchise_office.realtor
+    UNION ALL SELECT 6,'franchise_office','unit',count(*) FROM franchise_office.unit
+    UNION ALL SELECT 7,'franchise_office','prospect',count(*) FROM franchise_office.prospect
+    UNION ALL SELECT 8,'franchise_office','showing',count(*) FROM franchise_office.showing
+    UNION ALL SELECT 9,'agency_listings','property_interest_summary',count(*) FROM agency_listings.property_interest_summary
+) c ORDER BY ord;
