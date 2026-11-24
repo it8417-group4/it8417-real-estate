@@ -1,5 +1,5 @@
 # S1 Week 3 fact pack (Ammar)
-Generated: 24 Nov 2026 12:58 (Bahrain, UTC+3) from main at 6c95171 (counts refreshed in FP-3)
+Generated: 25 Nov 2026 00:50 (Bahrain, UTC+3) from main at 4519c36 (Figure 25 draft in FP-12, FP-7 refreshed)
 
 Source tags: [live DB] = read-only query on Supabase, 24 Nov 2026 12:42 Bahrain; [repo <path>] = file on main at d453fd3; [git] = git history on origin/main; [Team Trail] = read 24 Nov 2026 12:48; [package 22 Nov] = Week 3 work package figures not re-checked. VERIFY = not confirmed yet.
 
@@ -106,8 +106,8 @@ Counted at 24 Nov 2026 12:55:50 Bahrain with sql/03_verify_operational.sql, 99/9
 | w2-s1-t7 | "Add a viewing" form | Done | done 22 Nov, commit 10732e7 |
 | w2-s1-t8 | Report notes and Week 2 Report PDF | Done | 24 Nov: notes on main (c1503d8), Week 2 PDF posted in the team group |
 | w3-s1-t1 | Set up the shared report document | Done (23 Nov 23:29) | document created 23 Nov, edit access for the five |
-| w3-s1-t2 | Final operational row counts | To do, due 24 Nov | none |
-| w3-s1-t3 | Final pipeline diagram (flows 1–7) | To do, due 26 Nov, waiting on the reference run | none |
+| w3-s1-t2 | Final operational row counts | Done (24 Nov 13:07) | schema_design.md 8 tables, total 159, verifier 99/99, commits 4a87a67, 1b969f9, 4184ab2, counts posted 13:05 |
+| w3-s1-t3 | Final pipeline diagram (flows 1–7) | To do, due 26 Nov; the three tasks it waits on are Done (w3-s3-t1, w3-s3-t3, w3-s4-t1) | none |
 | w3-s1-t4 | Write 1 Objective and scope | To do, due 26 Nov | none |
 | w3-s1-t5 | Write 2.1 Operational PostgreSQL | To do, due 26 Nov | none |
 | w3-s1-t6 | Write 6.2 Operational page | To do, due 27 Nov | none |
@@ -166,10 +166,11 @@ Counted at 24 Nov 2026 12:55:50 Bahrain with sql/03_verify_operational.sql, 99/9
 | figure | file | captured | caption |
 |---|---|---|---|
 | Operational ERD v0 | docs/erd_operational_v0.png | Week 1 | VERIFY figure number in the report [repo] |
-| Pipeline diagram v0 (flows 1–7) | docs/pipeline_flows_v0.md | 22 Nov 2026 (5cbe0a0) | VERIFY, final version follows in w3-s1-t3 [repo] |
+| Pipeline diagram (flows 1–7) | docs/pipeline_flows.md (renamed from docs/pipeline_flows_v0.md on 25 Nov) | 22 Nov 2026 (5cbe0a0) | final version follows in w3-s1-t3 [repo] |
+| Figure 25 draft: data pipeline, flows 1–7 | docs/report_notes/img/S1_2026-11-25_fig25_pipeline_draft.png | 25 Nov 2026, exported from docs/pipeline_flows.md | Figure 25. Data pipeline across PostgreSQL, Databricks, MongoDB, pgvector and Streamlit (flows 1–7) (captured 25 Nov 2026). Draft [repo] |
 | Operational page on Streamlit Cloud | docs/report_notes/img/S1_2026-11-21_operational_page_cloud.png | 21 Nov 2026 | Week 2 notes screenshot [repo] |
 | Cross-schema view in Supabase | docs/report_notes/img/S1_2026-11-22_cross_schema_view_supabase.png | 22 Nov 2026 | Week 2 notes screenshot [repo] |
-| Week 3 Figures 25, 29 and 30 | not produced yet | – | VERIFY |
+| Week 3 Figures 29 and 30; Figure 25 final | not produced yet | – | VERIFY |
 
 ## FP-13 Operational page facts [repo app/pages/1_Operational.py]
 - Schema toggle: segmented control "Schema" with options agency_listings, franchise_office and "Side by side"; default agency_listings [repo app/pages/1_Operational.py]

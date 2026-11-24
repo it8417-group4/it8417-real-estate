@@ -2,6 +2,7 @@
 
 Shared Week 2 Task 6, written by Ammar (S1) on 22 November 2026 from `main` at `08406d8`.
 The job references were checked again on `main` at `10732e7`, after Sama's job export.
+Status 25 Nov 2026: final names; runs not yet recorded; final version on Thu 26 Nov.
 The seven flows are the brief's section 5. Object names come from the code and docs in this
 repository. A name that is not final yet is marked **TBC**, with its owner.
 
@@ -172,5 +173,5 @@ The job name and path are now final, so the diagram no longer marks them TBC.
 | Sync now runs the real job, with before/after row counts | Sama (S3) | In code since `f181c41`; still open: a successful run from the page |
 | Viewings-by-office chart and office filter from `gold.fact_viewing` and `gold.dim_office` | Sama (S3) | `app/pages/3_Warehouse.py` |
 | `[databricks]` secrets on Streamlit Cloud | Mohammed Sami (S5), deploy task | Home check for Databricks is green on the deployed app |
-| `property_interest_summary` shown in the app | Week 3 plan, page owner TBC | A page reads `agency_listings.property_interest_summary` |
+| `property_interest_summary` shown in the app | Ammar (S1) | Decided 22 Nov (Week 3 package): the totals stay out of the app; Figure 27 and the integration test are the evidence. |
 | "Add a viewing" form (simulated new transaction) | Ammar (S1), stretch: form done 22 Nov (Week 2 Task 7) | `app/pages/1_Operational.py` inserts into `agency_listings.viewing`; still open: the Week 3 demo where Sync now raises the `fact_viewing` count by one |
