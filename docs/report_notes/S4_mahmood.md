@@ -170,3 +170,12 @@ The following evidence should be included in the final report:
 I completed and tested the Week 2 MongoDB integration work, including the optional Flow 4 sync-back. The final implementation demonstrates bidirectional data integration between PostgreSQL and MongoDB, with a working Streamlit dashboard for buyer-interest information.
 
 All implementation files were committed and pushed to the team's GitHub `main` branch.
+## 2.3 MongoDB Database Design and Justification
+
+MongoDB Atlas serves as the project's NoSQL database for buyer engagement, complementing operational PostgreSQL. The `real_estate.property_interest` collection holds one document per agency property, with MongoDB `_id` equal to PostgreSQL `property_id`. This maintains consistent identifiers across both databases. The import script (`mongodb/01_import.py`) reads property addresses and asking prices, including properties without listings. Bulk upserts update imported fields using `$set`, preserving existing buyer data and preventing duplicate property documents.
+
+Buyer interactions are embedded within each property document. The `buyer_comments` array stores buyer names, comments, ratings and timestamps, while `favorites` maintains a numerical counter. This design enables efficient property-level retrieval without additional joins, although growing comment arrays could eventually require a different approach.
+
+The separate `inspection_reports` collection supports multiple inspections per property. Each report includes inspection details and a `property_id` reference to the corresponding property document. Unlike PostgreSQL foreign keys, MongoDB does not automatically enforce this relationship.
+
+Two indexes support common queries. The `favorites_desc_id_asc` compound index enables the top-five favourites ranking. Testing examined five index keys and zero documents. The `property_id_1` index on inspection reports reduced documents examined from 11 to 2 during the tested lookup. These results reflect the project's small demonstration dataset.
