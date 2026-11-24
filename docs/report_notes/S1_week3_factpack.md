@@ -1,5 +1,5 @@
 # S1 Week 3 fact pack (Ammar)
-Generated: 25 Nov 2026 00:50 (Bahrain, UTC+3) from main at 4519c36 (Figure 25 draft in FP-12, FP-7 refreshed)
+Generated: 25 Nov 2026 01:20 (Bahrain, UTC+3) from main at 5dd94bb (Figure 25 final in FP-12; FP-4 live test and FP-11 refreshed)
 
 Source tags: [live DB] = read-only query on Supabase, 24 Nov 2026 12:42 Bahrain; [repo <path>] = file on main at d453fd3; [git] = git history on origin/main; [Team Trail] = read 24 Nov 2026 12:48; [package 22 Nov] = Week 3 work package figures not re-checked. VERIFY = not confirmed yet.
 
@@ -55,7 +55,8 @@ Counted at 24 Nov 2026 12:55:50 Bahrain with sql/03_verify_operational.sql, 99/9
 - Gold: fact_viewing 57, dim_property 30, dim_agent 26, dim_office 2, dim_date 93 [repo docs/sync_now.md]
 - map_property 36, map_agent 30, excluded_columns 16 [package 22 Nov] VERIFY (not in the reference-run table)
 - Cross-check with FP-3: bronze equals the live source count on every one of the 8 tables (159 = 159) [live DB] [repo docs/sync_now.md]
-- Live Sync now test on the cloud URL: not recorded yet (w3-s3-t3 To do) [Team Trail] VERIFY
+- Live Sync now test on the cloud URL (Warehouse page, Sama (S3)): before 24 Nov 23:37 Bahrain = bronze 159, stg_viewing 57, fact_viewing 57, last run 2026-11-23T20:20:40Z [repo docs/report_notes/img/S3_2026-11-24_fig32_before.png]; "Job finished in 218s"; after = bronze 160, stg_viewing 58, fact_viewing 58, last run 2026-11-24T21:09:54Z (25 Nov 00:09 Bahrain) [repo docs/report_notes/img/S3_2026-11-25_fig33_after.png]; Viewings by office chart [repo docs/report_notes/img/S3_2026-11-25_fig34_agency.png, S3_2026-11-25_fig34_combined.png]; w3-s3-t3 Done 25 Nov 00:25 [Team Trail]
+- The +1 is viewing 4031 (listing 508, viewing_date 24 Nov 2026 23:15, 31 min, no offer, Completed), added through the Add a viewing form before the test; live source total 160, agency_listings.viewing 31 at 25 Nov 00:47 [live DB]. Table 2 keeps the reference-run and 24 Nov 12:55 counts (159); the test row is reported separately (team rule 9)
 
 ## FP-5 Other roles' named objects [repo docs]
 - Databricks: catalog real_estate; schemas bronze, staging, gold [repo databricks/00_setup_catalog.sql]
@@ -155,22 +156,23 @@ Counted at 24 Nov 2026 12:55:50 Bahrain with sql/03_verify_operational.sql, 99/9
 ## FP-11 Teammate deliveries I depend on
 | item | owner | expected | status | evidence path |
 |---|---|---|---|---|
-| Reference run on the expanded seed | Sama (S3) | Tue 24 Nov | run done 23 Nov; Team Trail task w3-s3-t1 still To do | docs/sync_now.md [repo] [Team Trail] |
-| Warehouse ERD (Figure 24) | Sama (S3) | Tue 24 Nov | file present; w3-s3-t2 To do | docs/erd_warehouse.png [repo] [Team Trail] |
-| Live Sync now test on the cloud URL | Sama (S3) | Wed 25 Nov | not recorded; w3-s3-t3 To do | VERIFY [Team Trail] |
-| Bronze and staging counts from the reference run | Ahmed (S2) | Tue 24 Nov | w3-s2-t2 To do | [Team Trail] |
+| Reference run on the expanded seed | Sama (S3) | Tue 24 Nov | run done 23 Nov; w3-s3-t1 Done 24 Nov 14:26 | docs/sync_now.md [repo] [Team Trail] |
+| Warehouse ERD (Figure 24) | Sama (S3) | Tue 24 Nov | w3-s3-t2 Done 24 Nov 14:26 | docs/erd_warehouse.png [repo] [Team Trail] |
+| Live Sync now test on the cloud URL | Sama (S3) | Wed 25 Nov | done 24–25 Nov (159→160, 57→58, 57→58, 218 s); w3-s3-t3 Done 25 Nov 00:25 | docs/report_notes/img/S3_2026-11-24_fig32_before.png, S3_2026-11-25_fig33_after.png (commit 4519c36) [repo] [Team Trail] |
+| Bronze and staging counts from the reference run | Ahmed (S2) | Tue 24 Nov | w3-s2-t2 Done 24 Nov 21:36 | docs/report_notes/S2_ahmed.md (commit e8add25) [repo] [Team Trail] |
 | Databricks secrets on Streamlit Cloud | Mohammed Sami (S5) | Tue 24 Nov | w3-s5-t1 Done 22 Nov | [Team Trail] |
-| End-to-end integration test of flows 1–7 | Mohammed Mahmood (S4) | Sat 28 Nov | w3-s4-t3 To do | [Team Trail] |
+| End-to-end integration test of flows 1–7 | Mohammed Mahmood (S4) | Sat 28 Nov | w3-s4-t3 To do; docs/integration_test.md not on main yet | [Team Trail] [repo] |
+| MongoDB script renames | Mohammed Mahmood (S4) | Tue 24 Nov | done 22 Nov: 02_extensions.py and 04_inspection_reports.py removed (duplicates), 03_add_favorite.py renamed 08_add_favorite.py; w3-s4-t1 Done | docs/decisions.md "Week 3 — MongoDB Script Cleanup (S4)", git ls-files mongodb/ [repo] [Team Trail] |
 
 ## FP-12 My figures
 | figure | file | captured | caption |
 |---|---|---|---|
 | Operational ERD v0 | docs/erd_operational_v0.png | Week 1 | VERIFY figure number in the report [repo] |
-| Pipeline diagram (flows 1–7) | docs/pipeline_flows.md (renamed from docs/pipeline_flows_v0.md on 25 Nov) | 22 Nov 2026 (5cbe0a0) | final version follows in w3-s1-t3 [repo] |
-| Figure 25 draft: data pipeline, flows 1–7 | docs/report_notes/img/S1_2026-11-25_fig25_pipeline_draft.png | 25 Nov 2026, exported from docs/pipeline_flows.md | Figure 25. Data pipeline across PostgreSQL, Databricks, MongoDB, pgvector and Streamlit (flows 1–7) (captured 25 Nov 2026). Draft [repo] |
+| Pipeline diagram (flows 1–7) | docs/pipeline_flows.md (renamed from docs/pipeline_flows_v0.md on 25 Nov) | final 25 Nov 2026 | all seven flows solid (dated run records in the repo); only the Data Quality page arrow in the flow 7 detail stays dashed (no cloud screenshot) [repo] |
+| Figure 25 final: data pipeline, flows 1–7 | docs/report_notes/img/S1_2026-11-25_fig25_pipeline.png (6000 × 1804 px; replaces the draft of 5dd94bb) | 25 Nov 2026, exported from docs/pipeline_flows.md | Figure 25. Data pipeline across PostgreSQL, Databricks, MongoDB, pgvector and Streamlit (flows 1–7) (captured 25 Nov 2026). [repo] |
 | Operational page on Streamlit Cloud | docs/report_notes/img/S1_2026-11-21_operational_page_cloud.png | 21 Nov 2026 | Week 2 notes screenshot [repo] |
 | Cross-schema view in Supabase | docs/report_notes/img/S1_2026-11-22_cross_schema_view_supabase.png | 22 Nov 2026 | Week 2 notes screenshot [repo] |
-| Week 3 Figures 29 and 30; Figure 25 final | not produced yet | – | VERIFY |
+| Week 3 Figures 29 and 30 | not produced yet | – | VERIFY |
 
 ## FP-13 Operational page facts [repo app/pages/1_Operational.py]
 - Schema toggle: segmented control "Schema" with options agency_listings, franchise_office and "Side by side"; default agency_listings [repo app/pages/1_Operational.py]
