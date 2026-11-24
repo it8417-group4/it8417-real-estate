@@ -24,6 +24,7 @@
 | 22 Nov 2026 | Sama (S3) | fact_viewing includes viewing_status; offer rate is calculated over Completed viewings only | 3 of 57 viewings are Scheduled/Cancelled and have offer_made = false, not NULL | fact_viewing, analytical queries | eda2f3b (S3: add viewing_status to fact_viewing, finalise star_schema.md, log decisions)
 | 2026-11-22 | Sama (S3) | Confirmed Ahmed's (S2) staging contract (docs/staging_contract.md); gold built and verified on it | fact_viewing = stg_viewing = 57, no NULL dimension keys | Ahmed (S2), Sama (S3) |
 | 23 Nov 2026 | Ammar (S1) | Shared report document in Word for the web (OneDrive, Polytechnic Microsoft account), edit access for the five members only | Keeps the template's .docx layout, fields and captions exactly; comments with @mentions reach each owner; exports straight to PDF | All five (report writing); Task 7 export |
+| 24 Nov 2026 | Ammar (S1) | docs/report_notes/S1_week3_factpack.md lists the verified named objects, counts and links used for report writing and the consistency pass | One checked, dated source stops names and counts drifting between sections | All report owners |
 ## Week 3 — MongoDB Script Cleanup (S4)
 
 Date: 22 November 2026
