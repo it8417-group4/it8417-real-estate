@@ -155,3 +155,36 @@ view): 30 rows, one per step and table.
 
 **Next dependency:** Sama (S3) confirms the contract and adds the bronze and staging notebooks to the job
 (bronze → staging → gold, task parameter `run_id = {{job.run_id}}`).
+
+## Reference run (23 Nov, job sama_sync_now)
+
+These counts go unchanged into Table 3 of the report. Job `sama_sync_now`, run **1053638527435998**, 23 Nov 2026
+20:18–20:22 UTC, bronze → staging → gold all SUCCESS. The job does not pass the task parameter
+`run_id = {{job.run_id}}` yet, so the log tables record this run as `manual-1ddabedb-90c0-4d97-8412-3f24ef3f4886`
+(matched by time: bronze 20:18:48 UTC, staging 20:20:40 UTC).
+
+| Source table | Supabase | Bronze |
+|---|---|---|
+| agency_listings.agent | 15 | 15 |
+| agency_listings.listing | 18 | 18 |
+| agency_listings.property | 18 | 18 |
+| agency_listings.viewing | 30 | 30 |
+| franchise_office.prospect | 15 | 15 |
+| franchise_office.realtor | 15 | 15 |
+| franchise_office.showing | 30 | 30 |
+| franchise_office.unit | 18 | 18 |
+| **Total** | **159** | **159** (8/8 match) |
+
+| Step | Table(s) | Rows in → out |
+|---|---|---|
+| `bronze_load` | 8 bronze tables | 159 → 159 |
+| `typing` | 8 source tables | 159 → 159 |
+| `cleansing` | 8 source tables | 159 → 159 |
+| `dedup` | `stg_property` / `stg_agent` / `stg_viewing` | 36 → 30 / 30 → 26 / 60 → 57 |
+| `reconciliation` | `stg_property` / `stg_agent` / `stg_viewing` | 30 → 30 / 26 → 26 / 57 → 57 |
+
+- **Staging tables:** `stg_property` 30, `stg_agent` 26, `stg_viewing` 57; `map_property` 36, `map_agent` 30;
+  `excluded_columns` 16.
+- **Checks (`staging.dq_checks`):** 14 run, 0 failed (8 × `duplicate_pk`, 5 orphan checks, `unresolved_viewing`).
+- **Compared with the 18 Nov run (`manual-f469bcc7…`):** no difference in any of the 30 step rows or the counts
+  above. No viewings had been added through the "Add a viewing" form yet (agency viewings still 30).
