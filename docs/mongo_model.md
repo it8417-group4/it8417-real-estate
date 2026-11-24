@@ -161,3 +161,66 @@ a forced collection scan and an indexed lookup.
 
 The index already existed, so no duplicate index
 was created.
+## 3. MongoDB Import Code Walkthrough (Flow 2)
+
+**Script:** `mongodb/01_import.py`
+**Owner:** Mohammed Mahmood (S4)
+
+### Step 1 — Connect to PostgreSQL
+
+The script loads `DATABASE_URL` and `MONGODB_URI` from
+the git-ignored `.env` file.
+
+`read_properties()` uses psycopg2 to connect to
+Supabase PostgreSQL with SSL enabled.
+
+### Step 2 — Extract Property Data
+
+`PROPERTY_SQL` reads `property_id`, `address`, and
+`asking_price` from the agency_listings schema.
+
+A LEFT JOIN includes properties without listings.
+DISTINCT ON selects one listing per property,
+prioritising Active listings and then the most recent.
+
+### Step 3 — Prepare MongoDB Documents
+
+`to_upsert()` converts each PostgreSQL property ID
+to an integer and uses it as MongoDB `_id`.
+
+It converts the asking price to float for display.
+Missing prices are stored as null.
+
+It also adds an `imported_at` UTC timestamp.
+
+### Step 4 — Import Without Duplicates
+
+`main()` uses MongoDB `bulk_write()` with UpdateOne
+operations and `upsert=True`.
+
+Existing properties are updated using `$set`.
+New properties are inserted when their IDs do not exist.
+
+Only address, price, and imported_at are updated.
+Existing buyer_comments and favorites are preserved.
+
+### Step 5 — Verify the Import
+
+The script prints the PostgreSQL property count,
+inserted, modified, and unchanged document counts.
+
+It checks how many MongoDB documents match the
+imported property IDs and compares this number
+with the PostgreSQL property count.
+
+### Viva Explanation
+
+The import moves agency property data from PostgreSQL
+to MongoDB while preserving original property IDs.
+
+The upsert approach prevents duplicate property
+documents, and `$set` protects buyer comments and
+favorites during re-imports.
+
+Running the import again updates imported_at, but
+does not create duplicate property documents.
