@@ -2,13 +2,13 @@
 
 Two real estate offices (an agency and a franchise) keep their own listings, agents and viewings, with duplicates and dirty data between them (brief Appendix H).
 We integrate them across four databases: **Supabase PostgreSQL** (operational source), **Databricks** (bronze → staging → gold warehouse), **MongoDB Atlas** (buyer interest documents) and **pgvector** (semantic search over property descriptions).
-A **Streamlit dashboard** shows live health checks for all four databases, data quality, the warehouse with a "Sync now" button, and semantic search.
+A **Streamlit dashboard** shows live health checks for all four databases, both operational schemas side by side with an add-a-viewing form, data quality, the warehouse with a "Sync now" button, buyer interest from MongoDB, and semantic search.
 
 ## Quick links
 
 - Repository: https://github.com/it8417-group4/it8417-real-estate
 - Live dashboard: https://it8417-real-estate-aeur5nczrkxyow4fs4wxs7.streamlit.app
-  (Private app: viewers must be invited; the group account has access.)
+  (Private app: sign in with the group account; steps under [Streamlit dashboard](#streamlit-dashboard).)
 
 ## Marker access
 
@@ -60,21 +60,24 @@ Same Supabase project as above (SQL Editor). The search itself is on the dashboa
 **Named objects**
 - Extension `vector`, installed in schema `extensions`
 - Table `vector_store.property_embeddings` (`property_id` → `agency_listings.property`, `description`, `description_hash`, `embedding vector(1536)`, `model`, `embedded_at`)
-- Index `property_embeddings_embedding_hnsw_idx` (HNSW, `vector_cosine_ops`)
-- Model decision: `docs/embedding_decision.md`
+- Index `property_embeddings_embedding_hnsw_idx` (HNSW, `vector_cosine_ops`, matching the `<=>` cosine distance used by the search)
+- Search module: `vector/semantic_search.py` (one SQL statement: nearest k by cosine distance, then the property, its most recent listing and that listing's agent from `agency_listings`)
+- Decisions: model in `docs/embedding_decision.md`; HNSW index in `docs/decisions.md` (24 Nov 2026)
 
 **How to run it**
 - Embed new or changed descriptions (re-runnable; unchanged rows are skipped by hash): `python vector/01_embed_properties.py`
 - Search from the command line: `python vector/02_search.py "3-bedroom near the beach with a garden"`
 - Both read `SUPABASE_POOLER_URL` and `GEMINI_API_KEY` from `.streamlit/secrets.toml`.
+- Check in the SQL Editor (expected: 18 rows, 1536 dimensions, norm 1.0):
+  `SELECT count(*), min(vector_dims(embedding)), round(min(vector_norm(embedding))::numeric, 4), round(max(vector_norm(embedding))::numeric, 4) FROM vector_store.property_embeddings;`
 
 **Owner**
 Mohammed Sami (S5)
 
-**TODO**
-- Remove embeddings whose property description becomes NULL (currently kept).
-- Re-run `01_embed_properties.py` after every seed change (18/18 rows today).
-- Add the HNSW index decision to `docs/decisions.md`.
+**Status**
+- 18 of 18 `agency_listings.property` descriptions embedded (24 Nov 2026).
+- Embeddings are refreshed by running `01_embed_properties.py`; Sync now does not re-embed. Run it after any description is added or changed.
+- Known limitation: an embedding is kept if its property's description later becomes NULL.
 
 ---
 
@@ -143,12 +146,19 @@ The integration front end in `app/`. Every page reads its secrets from Streamlit
 | Page | File | What it shows | Owner |
 |---|---|---|---|
 | Home | `app/Home.py` | Live health check of all four databases (status, row count, response time) | Mohammed Sami (S5) |
+| Operational | `app/pages/1_Operational.py` | Both operational schemas live from Supabase with a two-schema comparison toggle, the `v_listing_activity` view, and an add-a-viewing form | Ammar (S1) |
 | Data Quality | `app/pages/2_Data_Quality.py` | ETL logs from Databricks: rows in/out per step, excluded columns, DQ tests | Ahmed (S2) |
 | Warehouse | `app/pages/3_Warehouse.py` | **Sync now** button with before/after row counts, and a viewings-by-office chart with an office filter | Sama (S3) |
-| Buyer Interest | `app/pages/4_Buyer_Interest.py` | MongoDB favourites, buyer comments, ratings and comment submission | Mohammed Mahmood (S4) || Semantic Search | `app/pages/5_Semantic_Search.py` | Search by meaning with price and agent from `agency_listings` | Mohammed Sami (S5) |
+| Buyer Interest | `app/pages/4_Buyer_Interest.py` | MongoDB favourites, buyer comments, ratings and comment submission | Mohammed Mahmood (S4) |
+| Semantic Search | `app/pages/5_Semantic_Search.py` | Search by meaning with price and agent from `agency_listings` | Mohammed Sami (S5) |
 
 **How the tutor gets in**
-Open the live dashboard URL above. It is a private app: viewers must be invited, and the group account has access. App settings and secrets are managed at https://share.streamlit.io with the group account.
+The app is private (decision in `docs/decisions.md`, 24 Nov 2026), so it needs a Streamlit sign-in:
+1. Open https://it8417-real-estate-aeur5nczrkxyow4fs4wxs7.streamlit.app. Streamlit shows its sign-in page instead of the app.
+2. Sign in to Streamlit Community Cloud with the group account `it8417.group4@gmail.com`.
+3. The app opens on **Home**. The other five pages are in the sidebar.
+
+If the app has been idle for 12 hours, Streamlit shows that it has gone to sleep: press the button to wake it and wait about a minute. On Home, the Databricks check can take up to a minute while the SQL warehouse starts.
 
 **Named objects**
 - Secret key names: `.streamlit/secrets.toml.example` (`SUPABASE_POOLER_URL`, `MONGODB_URI`, `GEMINI_API_KEY`, `[databricks]` `host`, `http_path`, `warehouse_id`, `token`, `job_id`)
@@ -160,10 +170,9 @@ See [Running locally](#running-locally).
 **Owner**
 Mohammed Sami (S5), with each page owned by the student listed above.
 
-**TODO**
-- Check the secrets in the Cloud app settings match the group vault.
-- Fill in `[databricks] job_id` once the real job exists.
-- Invite the tutor as a viewer of the private app (or confirm they use the group account).
+**Status**
+- All secret keys, including `[databricks]` with the `job_id` of `sama_sync_now`, are set in the Cloud app settings (24 Nov 2026).
+- Cloud check on 24 Nov 2026, signed in as the group account: Home shows four green checks and all six app files load.
 
 ---
 
@@ -173,7 +182,7 @@ Mohammed Sami (S5), with each page owned by the student listed above.
 All code, SQL, notebook sources and design documents. No secrets.
 
 **How the tutor gets in**
-https://github.com/it8417-group4/it8417-real-estate (organisation `it8417-group4`). Commit history shows each student's own work.
+The repository is private. Sign in to https://github.com with the group account (it owns the organisation `it8417-group4`) and open https://github.com/it8417-group4/it8417-real-estate. Commit history shows each student's own work; GitHub usernames are in [Team and ownership](#team-and-ownership).
 
 **Named objects**
 - Repository `it8417-group4/it8417-real-estate`, default branch `main`
@@ -185,15 +194,17 @@ https://github.com/it8417-group4/it8417-real-estate (organisation `it8417-group4
 **Owner**
 Mohammed Sami (S5)
 
-**TODO**
-- Confirm the repository visibility and tutor access (public, or invite the tutor).
-- Tag the final submission commit.
+**Status**
+- Visibility: private, owned by the group account's organisation.
+- Commits per student: `git shortlog -sn --no-merges main`.
+- The submission commit will be tagged in Week 5.
 
 ---
 
 ## Repo layout
 
 ```
+.devcontainer/  dev container for GitHub Codespaces (S5)
 .streamlit/   secrets.toml.example: secret key names only (S5)
 app/          Streamlit dashboard: Home.py (S5), pages/ (one page per owner, see table above)
 databricks/   catalog setup, bronze/staging notebooks (S2), Sync now job and gold (S3)
@@ -205,15 +216,19 @@ vector/       pgvector embedding, semantic search module and spikes (S5)
 requirements.txt  Python packages for the dashboard (S5)
 ```
 
-## Ownership
+## Team and ownership
 
-| Student | Role | Folders / files | Dashboard page(s) |
-|---|---|---|---|
-| Ammar (S1) | Operational database (Supabase PostgreSQL) | `sql/`, `docs/schema_design.md`, `docs/erd_operational_v0.png`, `docs/generate_operational_erd.py`, `docs/task3_*` | – |
-| Ahmed (S2) | ETL: extraction, bronze and staging | `databricks/01_pull_spike.py`, `databricks/02_*`, `etl/`, `docs/data_path.md`, `docs/staging_contract.md`, `docs/report_notes_s2.md` | Data Quality |
-| Sama (S3) | Gold star schema, Databricks job, Sync now | `databricks/03_gold_star.py`, `databricks/job_sync_now.json`, `databricks/04_analytical_queries.sql`, `databricks/05_layer_counts.sql`, `app/pages/3_Warehouse.py`, `docs/star_schema.md`, `docs/sync_now.md` | Warehouse |
-| Mohammed Mahmood (S4) | MongoDB Atlas, project coordination | `mongodb/`, `docs/mongo_model.md`, `docs/decisions.md`, `docs/keep_awake.md`, `docs/week1_coordination.md` | Buyer Interest |
-| Mohammed Sami (S5) | pgvector, dashboard integration, GitHub | `vector/`, `app/Home.py`, `app/pages/5_Semantic_Search.py`, `.streamlit/secrets.toml.example`, `requirements.txt`, `README.md`, `docs/embedding_decision.md` | Home, Semantic Search |
+Each student commits from their own GitHub account, so the commit history shows who built what.
+
+| Student | GitHub | Role | Folders / files | Dashboard page(s) |
+|---|---|---|---|---|
+| Ammar (S1) | `3mmarz` | Operational database (Supabase PostgreSQL), report editor | `sql/`, `app/pages/1_Operational.py`, `docs/schema_design.md`, `docs/erd_operational_v0.png`, `docs/generate_operational_erd.py`, `docs/pipeline_flows_v0.md`, `docs/report_outline.md`, `docs/task3_*` | Operational |
+| Ahmed (S2) | `Ahmed-bh04` | ETL: extraction, bronze and staging | `databricks/01_pull_spike.py`, `databricks/02_*`, `etl/`, `app/pages/2_Data_Quality.py`, `docs/data_path.md`, `docs/staging_contract.md`, `docs/report_notes_s2.md` | Data Quality |
+| Sama (S3) | `samanassar30-collab` | Gold star schema, Databricks job, Sync now | `databricks/03_gold_star.py`, `databricks/job_sync_now.json`, `databricks/04_analytical_queries.sql`, `databricks/05_layer_counts.sql`, `app/pages/3_Warehouse.py`, `docs/star_schema.md`, `docs/erd_warehouse.png`, `docs/sync_now.md` | Warehouse |
+| Mohammed Mahmood (S4) | `mohd22731` | MongoDB Atlas, project coordination | `mongodb/`, `app/pages/4_Buyer_Interest.py`, `docs/mongo_model.md`, `docs/decisions.md`, `docs/keep_awake.md`, `docs/week1_coordination.md` | Buyer Interest |
+| Mohammed Sami (S5) | `NotHemo` | pgvector, Streamlit deployment, README and GitHub | `vector/`, `app/Home.py`, `app/pages/5_Semantic_Search.py`, `.streamlit/secrets.toml.example`, `.devcontainer/`, `.gitignore`, `requirements.txt`, `README.md`, `docs/embedding_decision.md` | Home, Semantic Search |
+
+Each student's report notes and screenshots are in `docs/report_notes/` (`S1_ammar.md` … `S5_sami.md`, images in `img/`). `docs/decisions.md` is the team's decision log (kept by Mohammed Mahmood, S4); each student adds their own rows.
 
 ## Running locally
 
