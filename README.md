@@ -26,20 +26,26 @@ The operational source data: two normalised schemas with deliberate cross-schema
 Sign in at https://supabase.com/dashboard with the group account and open the project: ref `wydljapyvksttaylmzfj`, region `eu-north-1`, connection via the session pooler. Use the Table Editor or SQL Editor.
 
 **Named objects**
-- Schema `agency_listings`: `agent`, `property`, `listing`, `viewing`
+- Schema `agency_listings`: `agent`, `property`, `listing`, `viewing`, plus the Flow 4 target `property_interest_summary` (written by the MongoDB sync-back, not a source table)
+- Views: `agency_listings.v_listing_activity` and `agency_listings.v_monthly_viewing_comparison` (both `security_invoker`)
 - Schema `franchise_office`: `realtor`, `unit`, `prospect`, `showing`
 - Connection used by Databricks, the dashboard and scripts: the **session pooler** (IPv4); see `docs/data_path.md`
 - Design and ERD: `docs/schema_design.md`, `docs/erd_operational_v0.png`
 
 **How to run it**
-Run in the Supabase SQL Editor, in order: `sql/01_agency_listings.sql`, `sql/02_franchise_office.sql`, then `sql/03_verify_operational.sql` to check counts and constraints. The scripts are non-destructive and safe to re-run.
+Scripts in `sql/`: `01_agency_listings.sql` and `02_franchise_office.sql` (schemas and Week 1 seed), `03_seed_expand.sql` (Week 2 seed to 159 rows), `03_verify_operational.sql` (read-only checks and per-table counts), `04_crud_agency.sql` and `05_crud_franchise.sql` (CRUD demos that roll back), `06_views.sql` (the two views), `07_sync_back_target.sql` (Flow 4 target). Run them in the Supabase SQL Editor in that order; 01, 02 and 03 are non-destructive and safe to re-run.
+
+Verifier from a terminal (every non-empty `passed` value must be `t`):
+
+```bash
+psql "<SUPABASE_POOLER_URL>" -f sql/03_verify_operational.sql
+```
 
 **Owner**
 Ammar (S1)
 
-**TODO**
-- Document the expanded seed (18 agency properties today) in `docs/schema_design.md`.
-- Confirm the final row counts per table for the report.
+**Row counts**
+159 rows in the 8 source tables on 24 Nov 2026 (agent 15, property 18, listing 18, viewing 30; realtor 15, unit 18, prospect 15, showing 30), plus 18 in `property_interest_summary`. Counted with `sql/03_verify_operational.sql` (99/99 checks passed); the table and the expanded seed are in `docs/schema_design.md`, sections 6 and 8.
 
 ---
 
