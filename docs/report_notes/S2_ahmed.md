@@ -1,8 +1,9 @@
 # Report notes · S2 (Ahmed) · ETL pipeline documentation
 
 Report section 3 · Week 1 and Week 2 · updated 19 Nov 2026. Table, column, step and check names follow
-[docs/staging_contract.md](../staging_contract.md). Counts come from the latest run in Databricks:
-run `manual-f469bcc7-7e90-4d79-ba31-e05ad18e37c5`, 18 Nov 2026 (bronze 10:18 UTC, staging 10:34 UTC).
+[docs/staging_contract.md](../staging_contract.md). Counts come from the reference run: job `sama_sync_now`,
+run 1053638527435998, 23 Nov 2026 20:18 UTC (see [Reference run](#reference-run-23-nov-job-sama_sync_now)).
+They are identical to the 18 Nov manual run `manual-f469bcc7-7e90-4d79-ba31-e05ad18e37c5`.
 
 ## Week 1 recap (30 Oct 2026)
 
