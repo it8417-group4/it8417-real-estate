@@ -770,3 +770,27 @@ script was pasted only after its SHA-256 matched the repo file:
 - Before/after fingerprints of the eight source tables (159 rows) and S4's 18
   `property_interest_summary` rows are identical, and so are the 47 constraints.
   There are no triggers, policies or open transactions.
+
+## 8. Week 3 Task 2: final operational row counts (24 November 2026)
+
+### Final operational row counts
+
+Counted 24 Nov 2026 12:55 (Bahrain, UTC+3) with sql/03_verify_operational.sql, 99/99 assertions passed, main at 6c95171. Table 2 of the report quotes these numbers; they are the operational side of the reference run of sama_sync_now on Tue 24 Nov.
+
+| Schema | Table | Rows | Notes |
+|---|---|---|---|
+| agency_listings | agent | 15 | same as 17 Nov |
+| agency_listings | property | 18 | same as 17 Nov |
+| agency_listings | listing | 18 | same as 17 Nov |
+| agency_listings | viewing | 30 | 30 seed rows; no form viewings since 17 Nov |
+| franchise_office | realtor | 15 | same as 17 Nov |
+| franchise_office | unit | 18 | same as 17 Nov |
+| franchise_office | prospect | 15 | same as 17 Nov |
+| franchise_office | showing | 30 | same as 17 Nov |
+| **Total (8 source tables)** | | **159** | equals the 17 Nov total |
+
+agency_listings.property_interest_summary (Flow 4 target, not a source table): 18 rows.
+
+The verifier's table check now expects the five agency_listings base tables by name
+(agent, listing, property, property_interest_summary, viewing), and the script ends
+with a read-only per-table count of the 8 source tables and the Flow 4 target.

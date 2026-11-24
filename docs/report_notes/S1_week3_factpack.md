@@ -1,5 +1,5 @@
 # S1 Week 3 fact pack (Ammar)
-Generated: 24 Nov 2026 12:55 (Bahrain, UTC+3) from main at d453fd3
+Generated: 24 Nov 2026 12:58 (Bahrain, UTC+3) from main at 6c95171 (counts refreshed in FP-3)
 
 Source tags: [live DB] = read-only query on Supabase, 24 Nov 2026 12:42 Bahrain; [repo <path>] = file on main at d453fd3; [git] = git history on origin/main; [Team Trail] = read 24 Nov 2026 12:48; [package 22 Nov] = Week 3 work package figures not re-checked. VERIFY = not confirmed yet.
 
@@ -28,19 +28,19 @@ Columns (name type, NOT NULL marked NN):
 - Scripts: sql/01_agency_listings.sql, 02_franchise_office.sql, 03_seed_expand.sql, 03_verify_operational.sql, 04_crud_agency.sql, 05_crud_franchise.sql, 06_views.sql, 07_sync_back_target.sql [repo sql/]
 
 ## FP-3 Operational row counts
-Counted at 24 Nov 2026 12:42:13 Bahrain with exact count(*) in one read-only transaction [live DB]. Method by verifier (N/N passed): VERIFY, recorded in the Tuesday count step.
+Counted at 24 Nov 2026 12:55:50 Bahrain with sql/03_verify_operational.sql, 99/99 assertions passed, in one read-only transaction that was rolled back; main at 6c95171 [live DB] [repo docs/schema_design.md section 8]. An earlier exact count(*) at 12:42:13 gave the same numbers [live DB].
 
 | table | rows | counted at |
 |---|---|---|
-| agency_listings.agent | 15 | 24 Nov 12:42 |
-| agency_listings.property | 18 | 24 Nov 12:42 |
-| agency_listings.listing | 18 | 24 Nov 12:42 |
-| agency_listings.viewing | 30 | 24 Nov 12:42 |
-| franchise_office.realtor | 15 | 24 Nov 12:42 |
-| franchise_office.unit | 18 | 24 Nov 12:42 |
-| franchise_office.prospect | 15 | 24 Nov 12:42 |
-| franchise_office.showing | 30 | 24 Nov 12:42 |
-| **Total, 8 source tables** | **159** | 24 Nov 12:42 |
+| agency_listings.agent | 15 | 24 Nov 12:55 |
+| agency_listings.property | 18 | 24 Nov 12:55 |
+| agency_listings.listing | 18 | 24 Nov 12:55 |
+| agency_listings.viewing | 30 | 24 Nov 12:55 |
+| franchise_office.realtor | 15 | 24 Nov 12:55 |
+| franchise_office.unit | 18 | 24 Nov 12:55 |
+| franchise_office.prospect | 15 | 24 Nov 12:55 |
+| franchise_office.showing | 30 | 24 Nov 12:55 |
+| **Total, 8 source tables** | **159** | 24 Nov 12:55 |
 
 - Same as the 17 Nov expanded seed total of 159 [live DB] [repo docs/week2_seed_validation.md]
 - Viewings added since 17 Nov through the form: none; max(viewing_id) = 4030, count 30 [live DB]
