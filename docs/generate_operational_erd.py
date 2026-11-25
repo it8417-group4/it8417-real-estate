@@ -1,8 +1,9 @@
-"""Regenerate the operational ERD from the two implemented CREATE TABLE scripts.
+"""Regenerate the operational ERD from the implemented CREATE TABLE scripts.
 
 Run from any directory: python docs/generate_operational_erd.py
 Requires Pillow. No database connection, credentials, network or AI image service.
-The parser deliberately fails if the expected eight-table/five-FK contract changes.
+The parser deliberately fails if the expected nine-table/six-FK contract changes.
+Week 3: adds the Flow 4 target agency_listings.property_interest_summary (sql/07).
 """
 
 from __future__ import annotations
@@ -16,11 +17,13 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "docs" / "erd_operational_v0.png"
-SOURCES = [ROOT / "sql" / "01_agency_listings.sql", ROOT / "sql" / "02_franchise_office.sql"]
+SOURCES = [ROOT / "sql" / "01_agency_listings.sql", ROOT / "sql" / "02_franchise_office.sql",
+           ROOT / "sql" / "07_sync_back_target.sql"]
 EXPECTED = {
     "agency_listings.agent", "agency_listings.property", "agency_listings.listing",
     "agency_listings.viewing", "franchise_office.realtor", "franchise_office.unit",
     "franchise_office.prospect", "franchise_office.showing",
+    "agency_listings.property_interest_summary",
 }
 DROP = {
     "agent": {"internal_notes", "desk_extension"},
@@ -55,8 +58,8 @@ def statements(text: str) -> list[str]:
 
 def parse_tables() -> dict:
     tables = {}
-    create = re.compile(r"CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+(\w+\.\w+)\s*\(", re.I)
-    datatype = re.compile(r"(BIGINT|TEXT|INTEGER|NUMERIC\(\d+,\d+\)|TIMESTAMP WITHOUT TIME ZONE|DATE|BOOLEAN)\b", re.I)
+    create = re.compile(r"CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(\w+\.\w+)\s*\(", re.I)
+    datatype = re.compile(r"(BIGINT|TEXT|INTEGER|NUMERIC\(\d+,\d+\)|NUMERIC(?!\()|TIMESTAMPTZ|TIMESTAMP WITHOUT TIME ZONE|DATE|BOOLEAN)\b", re.I)
     for source in SOURCES:
         text = source.read_text(encoding="utf-8")
         for match in create.finditer(text):
@@ -94,11 +97,11 @@ def parse_tables() -> dict:
             foreign = re.findall(r"FOREIGN\s+KEY\s*\(\s*(\w+)\s*\)\s+REFERENCES\s+(\w+\.\w+)\s*\(\s*(\w+)\s*\)", body, re.I)
             tables[match[1]] = {"columns": columns, "pk": primary, "unique": unique, "fk": foreign}
     assert set(tables) == EXPECTED, f"Unexpected tables: {set(tables) ^ EXPECTED}"
-    assert sum(len(t["pk"]) for t in tables.values()) == 8
-    assert sum(len(t["fk"]) for t in tables.values()) == 5
+    assert sum(len(t["pk"]) for t in tables.values()) == 9
+    assert sum(len(t["fk"]) for t in tables.values()) == 6
     for name, table in tables.items():
         names = {c["name"] for c in table["columns"]}
-        assert DROP[name.split(".")[1]] <= names
+        assert DROP.get(name.split(".")[1], set()) <= names
         for child, parent, pk in table["fk"]:
             assert child in names and pk in tables[parent]["pk"]
     assert not tables["franchise_office.unit"]["fk"]
@@ -118,22 +121,23 @@ def font(size: int, bold: bool = False):
 
 
 def generate(tables: dict) -> None:
-    width, height = 3440, 2090
+    width, height = 3440, 2370
     canvas = Image.new("RGB", (width, height), "#f4f7fb")
     draw = ImageDraw.Draw(canvas)
     title, subtitle, heading, body, small = font(58, True), font(28), font(32, True), font(25), font(24)
     badge = font(21, True)
     ink, muted, blue, teal = "#172c46", "#53657b", "#2455a0", "#087e8b"
     draw.text((70, 38), "Operational PostgreSQL ERD", font=title, fill=ink)
-    draw.text((73, 112), "IT8417 / Appendix H - Real Estate Listings / S1 Ammar / 8 tables / 8 primary keys / 5 foreign keys", font=subtitle, fill=muted)
+    draw.text((73, 112), "IT8417 / Appendix H - Real Estate Listings / S1 Ammar / 9 tables / 9 primary keys / 6 foreign keys", font=subtitle, fill=muted)
 
-    panel_y, panel_h, panel_w, gap = 188, 1722, 1615, 60
+    panel_y, panel_h, panel_w, gap = 188, 2002, 1615, 60
     panels = {"agency_listings": (70, blue), "franchise_office": (70 + panel_w + gap, teal)}
     card_w, row_h, card_header = 690, 43, 88
     top_y, bottom_y = 342, 1110
     layout = {}
     positions = {
-        "agency_listings": [("agent", 0, top_y), ("property", 1, top_y), ("listing", 0, bottom_y), ("viewing", 1, bottom_y)],
+        "agency_listings": [("agent", 0, top_y), ("property", 1, top_y), ("listing", 0, bottom_y), ("viewing", 1, bottom_y),
+                            ("property_interest_summary", 1, 1720)],
         "franchise_office": [("unit", 0, top_y), ("prospect", 1, top_y), ("showing", 0, bottom_y), ("realtor", 1, bottom_y)],
     }
     for schema, (px, color) in panels.items():
@@ -170,6 +174,7 @@ def generate(tables: dict) -> None:
         ("agency_listings.viewing", "listing_id"): "bottom",
         ("franchise_office.showing", "unit_id"): "left",
         ("franchise_office.showing", "prospect_id"): "center",
+        ("agency_listings.property_interest_summary", "property_id"): "right",
     }
     assert {(name, fk[0]) for name, t in tables.items() for fk in t["fk"]} == set(edge_specs)
     for child, table in tables.items():
@@ -184,6 +189,10 @@ def generate(tables: dict) -> None:
                 start, finish = anchor(child, column, "right"), anchor(parent, pk, "left")
                 middle_x = px + 72 + card_w + 57
                 points = [start, (middle_x, start[1]), (middle_x, finish[1]), finish]
+            elif route == "right":
+                start, finish = anchor(child, column, "right"), anchor(parent, pk, "right")
+                gutter_x = px + panel_w - 34
+                points = [start, (gutter_x, start[1]), (gutter_x, finish[1]), finish]
             else:
                 start, finish = anchor(child, column, "left"), anchor(parent, pk, "right")
                 middle_x = px + 72 + card_w + 78
@@ -202,7 +211,7 @@ def generate(tables: dict) -> None:
         for index, column in enumerate(table["columns"]):
             cy = y + card_header + index * row_h
             col = column["name"]
-            is_drop = col in DROP[name]
+            is_drop = col in DROP.get(name, set())
             if is_drop:
                 draw.rectangle((x + 2, cy, x + w - 2, cy + row_h), fill="#f0f3f7")
             elif (name, col) in raw_fields:
@@ -221,22 +230,26 @@ def generate(tables: dict) -> None:
     x, y, w, h = layout["franchise_office.realtor"]
     draw.text((x + 8, y + h + 28), "Independent source directory; no operational FK.", font=small, fill=muted)
     draw.text((x + 8, y + h + 62), "unit.agent_name is reconciled by S2 during ETL.", font=small, fill=muted)
+    x, y, w, h = layout["agency_listings.property_interest_summary"]
+    draw.text((x - 450, y + 20), "Flow 4 target", font=font(30, True), fill=panels["agency_listings"][1])
+    draw.text((x - 450, y + 62), "MongoDB totals synced back", font=small, fill=muted)
+    draw.text((x - 450, y + 96), "per property (sql/07)", font=small, fill=muted)
 
     for schema, (px, color) in panels.items():
         lines = (["agent 1 <- 0..N listing; property 1 <- 0..N listing",
-                  "listing 1 <- 0..N viewing"] if schema == "agency_listings" else
+                  "listing 1 <- 0..N viewing; property 1 <- 0..1 property_interest_summary"] if schema == "agency_listings" else
                  ["unit 1 <- 0..N showing; prospect 0..1 <- 0..N showing",
                   "Raw TEXT formats and the -15 duration fixture are intentional."])
         for i, line in enumerate(lines):
-            draw.text((px + 40, 1818 + i * 37), line, font=small, fill=color)
+            draw.text((px + 40, 2098 + i * 37), line, font=small, fill=color)
 
-    draw.text((74, 1946), "Arrows: child FK -> parent PK     PK: primary key     FK: foreign key     UQ: unique     ?: nullable     *: exclude during ETL", font=small, fill=ink)
-    draw.text((74, 1987), "INT = INTEGER; TIMESTAMP = WITHOUT TIME ZONE (Bahrain local time). No cross-schema foreign keys. Source IDs remain distinct.", font=small, fill=muted)
-    draw.text((74, 2028), "Generated from sql/01_agency_listings.sql and sql/02_franchise_office.sql; compare live catalog with sql/03_verify_operational.sql.", font=small, fill=muted)
+    draw.text((74, 2226), "Arrows: child FK -> parent PK     PK: primary key     FK: foreign key     UQ: unique     ?: nullable     *: exclude during ETL", font=small, fill=ink)
+    draw.text((74, 2267), "INT = INTEGER; TIMESTAMP = WITHOUT TIME ZONE (Bahrain local time); TIMESTAMPTZ = with time zone. No cross-schema foreign keys. Source IDs remain distinct.", font=small, fill=muted)
+    draw.text((74, 2308), "Generated from sql/01_agency_listings.sql, sql/02_franchise_office.sql and sql/07_sync_back_target.sql; compare live catalog with sql/03_verify_operational.sql.", font=small, fill=muted)
     canvas.save(OUTPUT, optimize=True)
 
 
 if __name__ == "__main__":
     schema_tables = parse_tables()
     generate(schema_tables)
-    print(f"Created {OUTPUT}: {len(schema_tables)} tables / 8 PK / 5 FK")
+    print(f"Created {OUTPUT}: {len(schema_tables)} tables / 9 PK / 6 FK")

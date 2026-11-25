@@ -30,6 +30,7 @@
 | 24 Nov 2026 | Mohammed Sami (S5) | Index on vector_store.property_embeddings: HNSW with vector_cosine_ops (property_embeddings_embedding_hnsw_idx), default parameters, created by vector/01_embed_properties.py since 17 Nov | Matches the <=> cosine distance used by the search; HNSW needs no training step, so it is valid on a small table and as rows are added, while IVFFlat must be built after loading and rebuilt as data grows. With 18 rows PostgreSQL may still scan the table; the index is for growth | Mohammed Sami (S5) |
 | 25 Nov 2026 | Ammar (S1) | Renamed docs/pipeline_flows_v0.md to docs/pipeline_flows.md with git mv; content finalised on Thu 26 Nov after the recorded runs | One stable path for Figure 25, Table 8 and the README before they cite it; git mv keeps the file history | Mohammed Mahmood (S4), Mohammed Sami (S5) |
 | 25 Nov 2026 | Ammar (S1) | Flow 4 totals (agency_listings.property_interest_summary) stay out of the app; Figure 27 and the integration test are the evidence (Week 3 package decision) | Closes the open item in docs/pipeline_flows.md without adding a feature before the freeze | Mohammed Mahmood (S4) |
+| 25 Nov 2026 | Ammar (S1) | Operational ERD (Figure 23) re-exported from the current schema, including agency_listings.property_interest_summary as the Flow 4 target | The schema changed in Week 2, and section 4 compares the real operational model with the warehouse | Ahmed (S2), Sama (S3) |
 ## Week 3 — MongoDB Script Cleanup (S4)
 
 Date: 22 November 2026

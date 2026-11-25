@@ -1,5 +1,5 @@
 # S1 Week 3 fact pack (Ammar)
-Generated: 25 Nov 2026 01:20 (Bahrain, UTC+3) from main at 5dd94bb (Figure 25 final in FP-12; FP-4 live test and FP-11 refreshed)
+Generated: 25 Nov 2026 22:45 (Bahrain, UTC+3) from main at 408d14a (Figure 23 in FP-12; index names in FP-5)
 
 Source tags: [live DB] = read-only query on Supabase, 24 Nov 2026 12:42 Bahrain; [repo <path>] = file on main at d453fd3; [git] = git history on origin/main; [Team Trail] = read 24 Nov 2026 12:48; [package 22 Nov] = Week 3 work package figures not re-checked. VERIFY = not confirmed yet.
 
@@ -63,10 +63,10 @@ Counted at 24 Nov 2026 12:55:50 Bahrain with sql/03_verify_operational.sql, 99/9
 - Databricks tables: bronze.etl_load_log and the 8 bronze source copies; staging.stg_property, stg_agent, stg_viewing, map_property, map_agent, excluded_columns, etl_step_log, dq_checks; gold.fact_viewing, dim_property, dim_agent, dim_date, dim_office [repo docs/staging_contract.md] [repo docs/star_schema.md]
 - Databricks files: 00_setup_catalog.sql, 01_pull_spike.py, 02_extract_bronze.py, 02_staging.py, 03_gold_star.py, 04_analytical_queries.sql, 05_layer_counts.sql, job_sync_now.json, sync_test_job.py [repo databricks/]
 - Databricks job: sama_sync_now, tasks bronze → staging → gold [repo databricks/job_sync_now.json] [repo docs/sync_now.md]
-- MongoDB: Atlas cluster realestatedb, database real_estate, collections property_interest (_id = PostgreSQL property_id) and inspection_reports; index favorites_desc_id_asc [repo docs/mongo_model.md] [repo docs/decisions.md]
+- MongoDB: Atlas cluster realestatedb, database real_estate, collections property_interest (_id = PostgreSQL property_id) and inspection_reports; index favorites_desc_id_asc on property_interest and property_id_1 on inspection_reports (mongodb/03_inspection_reports.py) [repo docs/mongo_model.md] [repo docs/decisions.md]
 - MongoDB scripts: mongodb/01_import, 02_extend, 03_inspection_reports, 04_crud, 05_aggregations, 06_indexes, 07_sync_back, 08_add_favorite (.py), plus test_*.py [repo mongodb/]
 - MongoDB property_interest documents: 18 [package 22 Nov] VERIFY
-- pgvector: model gemini-embedding-001, 1536 dimensions, L2-normalised, task types RETRIEVAL_DOCUMENT and RETRIEVAL_QUERY; table vector_store.property_embeddings with HNSW cosine index [repo docs/embedding_decision.md] [live DB]
+- pgvector: model gemini-embedding-001, 1536 dimensions, L2-normalised, task types RETRIEVAL_DOCUMENT and RETRIEVAL_QUERY; table vector_store.property_embeddings with HNSW cosine index property_embeddings_embedding_hnsw_idx (vector_cosine_ops; live DB 25 Nov: vector(1536), 18 rows) [repo docs/embedding_decision.md] [live DB]
 - pgvector scripts: vector/01_embed_properties.py, vector/02_search.py, vector/semantic_search.py [repo vector/]
 - Streamlit files: app/Home.py; app/pages/1_Operational.py, 2_Data_Quality.py, 3_Warehouse.py, 4_Buyer_Interest.py, 5_Semantic_Search.py [repo app/]
 - Secret key names (names only): SUPABASE_POOLER_URL, MONGODB_URI, GEMINI_API_KEY; a [databricks] block with host, http_path, warehouse_id, job_id and an access credential entry [repo .streamlit/secrets.toml.example]
@@ -167,7 +167,8 @@ Counted at 24 Nov 2026 12:55:50 Bahrain with sql/03_verify_operational.sql, 99/9
 ## FP-12 My figures
 | figure | file | captured | caption |
 |---|---|---|---|
-| Operational ERD v0 | docs/erd_operational_v0.png | Week 1 | VERIFY figure number in the report [repo] |
+| Operational ERD (repo copy) | docs/erd_operational_v0.png | re-exported 25 Nov 2026 from sql/01, sql/02 and sql/07 (9 tables, 9 PK, 6 FK) | same image as Figure 23 [repo] |
+| Figure 23 | docs/report_notes/img/S1_2026-11-25_fig23_erd_operational.png | 25 Nov 2026, docs/generate_operational_erd.py | Figure 23. Operational ERD: agency_listings and franchise_office (captured 25 Nov 2026). [repo] |
 | Pipeline diagram (flows 1–7) | docs/pipeline_flows.md (renamed from docs/pipeline_flows_v0.md on 25 Nov) | final 25 Nov 2026 | all seven flows solid (dated run records in the repo); only the Data Quality page arrow in the flow 7 detail stays dashed (no cloud screenshot) [repo] |
 | Figure 25 final: data pipeline, flows 1–7 | docs/report_notes/img/S1_2026-11-25_fig25_pipeline.png (6000 × 1804 px; replaces the draft of 5dd94bb) | 25 Nov 2026, exported from docs/pipeline_flows.md | Figure 25. Data pipeline across PostgreSQL, Databricks, MongoDB, pgvector and Streamlit (flows 1–7) (captured 25 Nov 2026). [repo] |
 | Operational page on Streamlit Cloud | docs/report_notes/img/S1_2026-11-21_operational_page_cloud.png | 21 Nov 2026 | Week 2 notes screenshot [repo] |
