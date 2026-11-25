@@ -1,5 +1,5 @@
 # S1 Week 3 fact pack (Ammar)
-Generated: 25 Nov 2026 22:45 (Bahrain, UTC+3) from main at 408d14a (Figure 23 in FP-12; index names in FP-5)
+Generated: 25 Nov 2026 22:45 (Bahrain, UTC+3) from main at 408d14a (Figures 1–3 and 23 in FP-12; index names in FP-5)
 
 Source tags: [live DB] = read-only query on Supabase, 24 Nov 2026 12:42 Bahrain; [repo <path>] = file on main at d453fd3; [git] = git history on origin/main; [Team Trail] = read 24 Nov 2026 12:48; [package 22 Nov] = Week 3 work package figures not re-checked. VERIFY = not confirmed yet.
 
@@ -169,6 +169,9 @@ Counted at 24 Nov 2026 12:55:50 Bahrain with sql/03_verify_operational.sql, 99/9
 |---|---|---|---|
 | Operational ERD (repo copy) | docs/erd_operational_v0.png | re-exported 25 Nov 2026 from sql/01, sql/02 and sql/07 (9 tables, 9 PK, 6 FK) | same image as Figure 23 [repo] |
 | Figure 23 | docs/report_notes/img/S1_2026-11-25_fig23_erd_operational.png | 25 Nov 2026, docs/generate_operational_erd.py | Figure 23. Operational ERD: agency_listings and franchise_office (captured 25 Nov 2026). [repo] |
+| Figure 1 | docs/report_notes/img/S1_2026-11-25_fig01_agency_listings_property.png | 25 Nov 2026, Supabase Table Editor (group account) | Figure 1. The agency_listings schema in Supabase (Table Editor, property table) (captured 25 Nov 2026). [repo] |
+| Figure 2 | docs/report_notes/img/S1_2026-11-25_fig02_franchise_office_unit.png | 25 Nov 2026, Supabase Table Editor (group account) | Figure 2. The franchise_office schema in Supabase: unit stores asking_price and agent_name as text (captured 25 Nov 2026). [repo] |
+| Figure 3 | docs/report_notes/img/S1_2026-11-25_fig03_v_listing_activity.png | 25 Nov 2026, Supabase SQL Editor, SELECT * FROM agency_listings.v_listing_activity LIMIT 10 (10 rows; listing 508 already shows the form viewing of 24 Nov 23:15) | Figure 3. Result of the view agency_listings.v_listing_activity (joins and aggregation) (captured 25 Nov 2026). [repo] |
 | Pipeline diagram (flows 1–7) | docs/pipeline_flows.md (renamed from docs/pipeline_flows_v0.md on 25 Nov) | final 25 Nov 2026 | all seven flows solid (dated run records in the repo); only the Data Quality page arrow in the flow 7 detail stays dashed (no cloud screenshot) [repo] |
 | Figure 25 final: data pipeline, flows 1–7 | docs/report_notes/img/S1_2026-11-25_fig25_pipeline.png (6000 × 1804 px; replaces the draft of 5dd94bb) | 25 Nov 2026, exported from docs/pipeline_flows.md | Figure 25. Data pipeline across PostgreSQL, Databricks, MongoDB, pgvector and Streamlit (flows 1–7) (captured 25 Nov 2026). [repo] |
 | Operational page on Streamlit Cloud | docs/report_notes/img/S1_2026-11-21_operational_page_cloud.png | 21 Nov 2026 | Week 2 notes screenshot [repo] |
