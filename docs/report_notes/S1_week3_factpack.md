@@ -1,5 +1,5 @@
 # S1 Week 3 fact pack (Ammar)
-Generated: 25 Nov 2026 22:45 (Bahrain, UTC+3) from main at 408d14a (Figures 1–3 and 23 in FP-12; index names in FP-5); updated 26 Nov 2026 18:10 (Figure 29 in FP-12, D7–D8 in FP-9, cloud check in FP-13)
+Generated: 25 Nov 2026 22:45 (Bahrain, UTC+3) from main at 408d14a (Figures 1–3 and 23 in FP-12; index names in FP-5); updated 26 Nov 2026 18:10 (Figures 29–30 in FP-12, TEST viewing 4032 in FP-3, D7–D8 in FP-9, cloud check in FP-13)
 
 Source tags: [live DB] = read-only query on Supabase, 24 Nov 2026 12:42 Bahrain; [repo <path>] = file on main at d453fd3; [git] = git history on origin/main; [Team Trail] = read 24 Nov 2026 12:48; [package 22 Nov] = Week 3 work package figures not re-checked. VERIFY = not confirmed yet.
 
@@ -46,6 +46,7 @@ Counted at 24 Nov 2026 12:55:50 Bahrain with sql/03_verify_operational.sql, 99/9
 - Viewings added since 17 Nov through the form: none; max(viewing_id) = 4030, count 30 [live DB]
 - agency_listings.property_interest_summary: 18 rows (Flow 4 target, not a source table) [live DB]
 - TEST rows added later: none at this count (team rule 9: not counted) [live DB]
+- TEST viewing 4032 added 26 Nov 2026 18:04 through the Add a viewing form on the cloud URL for Figure 30 (listing 501, viewing_date 26 Nov 2026 18:00, 35 min, no offer, Completed, buyer name "TEST – Figure 30 26 Nov"); agency_listings.viewing 31 → 32, live source total 160 → 161; not counted in Table 2 (team rule 9); Sync now not pressed for it [live DB]
 
 ## FP-4 Reference run [repo docs/sync_now.md]
 - Job sama_sync_now, run ID 1053638527435998, Mon 23 Nov 2026 11:18–11:22 PM Bahrain, 3 min 56 s; tasks bronze 2 m 3 s, staging 1 m 30 s, gold 22.4 s; all three succeeded [repo docs/sync_now.md]
@@ -179,6 +180,7 @@ Counted at 24 Nov 2026 12:55:50 Bahrain with sql/03_verify_operational.sql, 99/9
 | Operational page on Streamlit Cloud | docs/report_notes/img/S1_2026-11-21_operational_page_cloud.png | 21 Nov 2026 | Week 2 notes screenshot [repo] |
 | Cross-schema view in Supabase | docs/report_notes/img/S1_2026-11-22_cross_schema_view_supabase.png | 22 Nov 2026 | Week 2 notes screenshot [repo] |
 | Figure 29 | docs/report_notes/img/S1_2026-11-26_fig29_schema_toggle.png | 26 Nov 2026 ~18:00, Streamlit Cloud URL with the address bar visible (browser tab strip cropped), Operational page, Schema = "Side by side", tab "Viewing vs showing", page zoom 80%; row counts show viewing 31 / showing 30 | Figure 29. Operational page: two-schema comparison toggle (captured 26 Nov 2026). [repo] |
+| Figure 30 | docs/report_notes/img/S1_2026-11-26_fig30_add_viewing.png | 26 Nov 2026 18:04, Streamlit Cloud URL with the address bar visible in both panels (browser tab strip cropped); (a) the form filled in, (b) "Viewing 4032 added. agency_listings.viewing now has 32 rows (was 31)." and the new row; panels stacked with a 24 px white gap | Figure 30. Simulated new transaction: adding a viewing through the form (captured 26 Nov 2026). [repo] |
 
 ## FP-13 Operational page facts [repo app/pages/1_Operational.py]
 - Schema toggle: segmented control "Schema" with options agency_listings, franchise_office and "Side by side"; default agency_listings [repo app/pages/1_Operational.py]
