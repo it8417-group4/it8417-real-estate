@@ -1,5 +1,5 @@
 # S1 Week 3 fact pack (Ammar)
-Generated: 25 Nov 2026 22:45 (Bahrain, UTC+3) from main at 408d14a (Figures 1–3 and 23 in FP-12; index names in FP-5)
+Generated: 25 Nov 2026 22:45 (Bahrain, UTC+3) from main at 408d14a (Figures 1–3 and 23 in FP-12; index names in FP-5); updated 26 Nov 2026 18:10 (Figure 29 in FP-12, D7–D8 in FP-9, cloud check in FP-13)
 
 Source tags: [live DB] = read-only query on Supabase, 24 Nov 2026 12:42 Bahrain; [repo <path>] = file on main at d453fd3; [git] = git history on origin/main; [Team Trail] = read 24 Nov 2026 12:48; [package 22 Nov] = Week 3 work package figures not re-checked. VERIFY = not confirmed yet.
 
@@ -133,6 +133,8 @@ Counted at 24 Nov 2026 12:55:50 Bahrain with sql/03_verify_operational.sql, 99/9
 | 22 Nov 2026 | CRUD demos sql/04 and sql/05 run on all eight source tables in one transaction and roll back |
 | 23 Nov 2026 | Shared report document in Word for the web, edit access for the five members only |
 | 24 Nov 2026 | This fact pack is the dated source for named objects, counts and links (D2) |
+| 26 Nov 2026 | D7: the add-a-viewing form takes viewing_id = max + 1 under pg_advisory_xact_lock(8417, 7) in one transaction |
+| 26 Nov 2026 | D8: Figure 30 uses its own TEST form submission on the cloud URL (viewing 4032), kept; the live Sync now test used viewing 4031 |
 
 ## FP-10 Verified references (APA 7th, template pattern), all opened on 24 Nov 2026
 | entry | URL | used for |
@@ -176,7 +178,7 @@ Counted at 24 Nov 2026 12:55:50 Bahrain with sql/03_verify_operational.sql, 99/9
 | Figure 25 final: data pipeline, flows 1–7 | docs/report_notes/img/S1_2026-11-25_fig25_pipeline.png (6000 × 1804 px; replaces the draft of 5dd94bb) | 25 Nov 2026, exported from docs/pipeline_flows.md | Figure 25. Data pipeline across PostgreSQL, Databricks, MongoDB, pgvector and Streamlit (flows 1–7) (captured 25 Nov 2026). [repo] |
 | Operational page on Streamlit Cloud | docs/report_notes/img/S1_2026-11-21_operational_page_cloud.png | 21 Nov 2026 | Week 2 notes screenshot [repo] |
 | Cross-schema view in Supabase | docs/report_notes/img/S1_2026-11-22_cross_schema_view_supabase.png | 22 Nov 2026 | Week 2 notes screenshot [repo] |
-| Week 3 Figures 29 and 30 | not produced yet | – | VERIFY |
+| Figure 29 | docs/report_notes/img/S1_2026-11-26_fig29_schema_toggle.png | 26 Nov 2026 ~18:00, Streamlit Cloud URL with the address bar visible (browser tab strip cropped), Operational page, Schema = "Side by side", tab "Viewing vs showing", page zoom 80%; row counts show viewing 31 / showing 30 | Figure 29. Operational page: two-schema comparison toggle (captured 26 Nov 2026). [repo] |
 
 ## FP-13 Operational page facts [repo app/pages/1_Operational.py]
 - Schema toggle: segmented control "Schema" with options agency_listings, franchise_office and "Side by side"; default agency_listings [repo app/pages/1_Operational.py]
@@ -189,3 +191,4 @@ Counted at 24 Nov 2026 12:55:50 Bahrain with sql/03_verify_operational.sql, 99/9
 - Duplicate check: the same listing, date and time and buyer name (case-insensitive) is rejected [repo app/pages/1_Operational.py]
 - ID rule: new viewing_id = coalesce(max(viewing_id), 0) + 1, taken under pg_advisory_xact_lock(8417, 7) inside a READ WRITE transaction with statement_timeout 10 s and lock_timeout 5 s [repo app/pages/1_Operational.py]
 - Success message: "Viewing {id} added. agency_listings.viewing now has {after} rows (was {before})." [repo app/pages/1_Operational.py]
+- Cloud check 26 Nov 2026 ~18:00 Bahrain: the app was awake on the Streamlit Cloud URL; Home showed the Supabase PostgreSQL check green (agency_listings.property: 18 rows); the Operational page loaded live data on the cloud (agency_listings.viewing 31, franchise_office.showing 30) [Streamlit Cloud]
