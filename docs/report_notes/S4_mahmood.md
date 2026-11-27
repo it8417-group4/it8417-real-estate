@@ -170,6 +170,7 @@ The following evidence should be included in the final report:
 I completed and tested the Week 2 MongoDB integration work, including the optional Flow 4 sync-back. The final implementation demonstrates bidirectional data integration between PostgreSQL and MongoDB, with a working Streamlit dashboard for buyer-interest information.
 
 All implementation files were committed and pushed to the team's GitHub `main` branch.
+
 ## 2.3 MongoDB Database Design and Justification
 
 MongoDB Atlas serves as the project's NoSQL database for buyer engagement, complementing operational PostgreSQL. The `real_estate.property_interest` collection holds one document per agency property, with MongoDB `_id` equal to PostgreSQL `property_id`. This maintains consistent identifiers across both databases. The import script (`mongodb/01_import.py`) reads property addresses and asking prices, including properties without listings. Bulk upserts update imported fields using `$set`, preserving existing buyer data and preventing duplicate property documents.
@@ -179,6 +180,7 @@ Buyer interactions are embedded within each property document. The `buyer_commen
 The separate `inspection_reports` collection supports multiple inspections per property. Each report includes inspection details and a `property_id` reference to the corresponding property document. Unlike PostgreSQL foreign keys, MongoDB does not automatically enforce this relationship.
 
 Two indexes support common queries. The `favorites_desc_id_asc` compound index enables the top-five favourites ranking. Testing examined five index keys and zero documents. The `property_id_1` index on inspection reports reduced documents examined from 11 to 2 during the tested lookup. These results reflect the project's small demonstration dataset.
+
 ## 5. Data Pipelines and Integration Scenarios
 
 The Real Estate Listings platform integrates four database technologies: PostgreSQL for operational records, Databricks for analytics, MongoDB Atlas for buyer engagement, and PostgreSQL pgvector for semantic search. Seven integration flows connect these components. The team verified each flow within its documented scope during Weeks 2 and 3, using execution results, database checks and application evidence. Property identifiers are preserved wherever data moves between systems.
@@ -226,6 +228,7 @@ S5 coordinates deployment of the Streamlit application, which connects the four 
 On 24 November, S5 confirmed that Home and all five dashboard pages loaded on Streamlit Community Cloud after the Databricks secrets were configured. The Home Databricks check was green, and the earlier Warehouse configuration error was resolved. S4 separately verified the deployed Buyer Interest interaction on 25 November.
 
 **Integration conclusion and limitations:** Together, these flows demonstrate operational ingestion, analytical refresh, buyer-interest updates, reverse synchronization and semantic retrieval. Evidence is recorded in `docs/integration_test.md` and the relevant team report notes. Some results rely on teammate execution records. The Flow 6 search was demonstrated locally, while Flow 7 confirms cloud page loading rather than complete testing of every dashboard interaction. Additional cloud screenshots remain necessary for the final report.
+
 ## 6.5 Buyer Interest Page
 
 The Buyer Interest page (`app/pages/4_Buyer_Interest.py`) combines PostgreSQL property details with MongoDB Atlas engagement data. Users select a property to view its address, asking price, comments, average rating and favourite count.
