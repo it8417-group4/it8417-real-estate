@@ -60,3 +60,19 @@ Full reload on demand. Every run rebuilds bronze, staging and gold from scratch 
 - Databricks times are UTC; Bahrain is UTC+3.
 - Free Edition: one 2XS warehouse and a daily compute quota, so never run the job in a loop.
 - The old Week 1 test job (sama_sync_test_job) is no longer used by the page.
+
+## Code walkthrough (app/pages/3_Warehouse.py)
+
+The page reads its Databricks settings (host, token, SQL warehouse ID, job ID) from st.secrets, so none of them is in the code or the repo.
+
+**run_query(sql)** sends one SQL statement to the SQL warehouse through the statements API (POST /api/2.0/sql/statements) and returns the first result row. wait_timeout is 30s so the call waits for the warehouse to wake up instead of returning at once. If the state is not SUCCEEDED, it raises an error, so a failed query is never shown as an empty result.
+
+**run_query_all(sql)** is the same call but returns every row. It feeds the viewings-by-office chart.
+
+**trigger_job()** starts the job sama_sync_now with POST /api/2.1/jobs/run-now and returns the run_id. It does not wait: run-now only says the run started, not whether it finished.
+
+**wait_for_run(run_id, timeout=600)** asks GET /api/2.1/jobs/runs/get for the run every 3 seconds. It stops when the life-cycle state is TERMINATED, SKIPPED or INTERNAL_ERROR and returns the result state (SUCCESS if it worked). If 600 seconds pass first, it returns "TIMEOUT". The timeout only stops the page from waiting; the job keeps running in Databricks. 600 s is longer than the measured runs (about 4 to 6 minutes).
+
+**on_sync_click()** is the button callback. It sets running = True in st.session_state, and the button is drawn with disabled=running, so it is greyed out and a second run cannot start while one is active.
+
+**The Sync now flow.** The page first reads the "before" numbers (before the button code, so they are the state before any run). When the button is clicked, it calls trigger_job() and wait_for_run(). If the result is SUCCESS, it reads the numbers again and shows Before and After. If the result is anything else, it shows "Job ended with: <state>". If any call raises an error, it shows "Sync failed: <error type>". A finally block always sets running back to False, so the button never stays locked, and st.rerun() redraws the page. The result is stored in st.session_state so it survives that rerun.
