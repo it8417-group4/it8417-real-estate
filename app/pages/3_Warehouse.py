@@ -26,6 +26,9 @@ LABELS = ["Bronze rows (8 tables)", "stg_viewing", "fact_viewing", "Last run (UT
 
 
 def run_query(sql):
+    """Run one SQL query on the Databricks SQL warehouse (statements API)
+    and return its first result row as a list. Raises an error if the
+    query does not succeed."""
     resp = requests.post(
         f"{cfg['host']}/api/2.0/sql/statements",
         headers={"Authorization": f"Bearer {cfg['token']}"},
@@ -39,6 +42,7 @@ def run_query(sql):
         raise RuntimeError(f"query state: {state}")
     return body["result"]["data_array"][0]
 
+
 OFFICE_SQL = """
 SELECT o.office_name,
        count(*) AS viewings,
@@ -51,6 +55,8 @@ ORDER BY o.office_name
 
 
 def run_query_all(sql):
+    """Same call as run_query, but returns every result row.
+    Used for the viewings-by-office chart."""
     resp = requests.post(
         f"{cfg['host']}/api/2.0/sql/statements",
         headers={"Authorization": f"Bearer {cfg['token']}"},
@@ -66,22 +72,8 @@ def run_query_all(sql):
 
 
 def trigger_job():
-    def wait_for_run(run_id, timeout=600):
-        start = time.time()
-        while time.time() - start < timeout:
-            resp = requests.get(
-                f"{cfg['host']}/api/2.1/jobs/runs/get",
-                headers={"Authorization": f"Bearer {cfg['token']}"},
-                params={"run_id": run_id},
-                timeout=60,
-            )
-            resp.raise_for_status()
-            state = resp.json()["state"]
-            if state["life_cycle_state"] in ("TERMINATED", "SKIPPED", "INTERNAL_ERROR"):
-                return state.get("result_state", state["life_cycle_state"])
-            time.sleep(3)
-        return "TIMEOUT"
-
+    """Start the Databricks job sama_sync_now with the Jobs API run-now call.
+    Returns the run_id only; it does not wait for the job to finish."""
     resp = requests.post(
         f"{cfg['host']}/api/2.1/jobs/run-now",
         headers={"Authorization": f"Bearer {cfg['token']}"},
@@ -91,7 +83,12 @@ def trigger_job():
     resp.raise_for_status()
     return resp.json()["run_id"]
 
-def wait_for_run(run_id, timeout=180):
+
+def wait_for_run(run_id, timeout=600):
+    """Poll the Jobs API runs/get every 3 seconds until the run is
+    TERMINATED, SKIPPED or INTERNAL_ERROR. Returns the result state
+    (e.g. SUCCESS), or "TIMEOUT" after 600 seconds. A timeout only stops
+    the page waiting; the job keeps running in Databricks."""
     start = time.time()
     while time.time() - start < timeout:
         resp = requests.get(
@@ -107,6 +104,7 @@ def wait_for_run(run_id, timeout=180):
         time.sleep(3)
     return "TIMEOUT"
 
+
 with st.spinner("Reading last run time (the warehouse may need to wake up)..."):
     before = run_query(COUNTS_SQL)
 st.table({"": LABELS, "Now": before})
@@ -118,6 +116,8 @@ if "result" not in st.session_state:
 
 
 def on_sync_click():
+    """Button callback: sets the running flag, which greys out the Sync now
+    button so a second run cannot be started during a run."""
     st.session_state.running = True
 
 
