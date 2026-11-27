@@ -179,3 +179,59 @@ Buyer interactions are embedded within each property document. The `buyer_commen
 The separate `inspection_reports` collection supports multiple inspections per property. Each report includes inspection details and a `property_id` reference to the corresponding property document. Unlike PostgreSQL foreign keys, MongoDB does not automatically enforce this relationship.
 
 Two indexes support common queries. The `favorites_desc_id_asc` compound index enables the top-five favourites ranking. Testing examined five index keys and zero documents. The `property_id_1` index on inspection reports reduced documents examined from 11 to 2 during the tested lookup. These results reflect the project's small demonstration dataset.
+## 5. Data Pipelines and Integration Scenarios
+
+The Real Estate Listings platform integrates four database technologies: PostgreSQL for operational records, Databricks for analytics, MongoDB Atlas for buyer engagement, and PostgreSQL pgvector for semantic search. Seven integration flows connect these components. The team verified each flow within its documented scope during Weeks 2 and 3, using execution results, database checks and application evidence. Property identifiers are preserved wherever data moves between systems.
+
+### Flow 1 — PostgreSQL to Databricks
+
+Ahmed (S2) manages extraction and staging, while Sama (S3) manages the gold warehouse and Sync Now workflow. Operational data from eight PostgreSQL tables in `agency_listings` and `franchise_office` is extracted to `real_estate.bronze` using `databricks/02_extract_bronze.py`, then standardized in staging before loading the analytical warehouse.
+
+A user triggers the pipeline through **Sync Now** on the Streamlit Warehouse page (`app/pages/3_Warehouse.py`). Canonical property identifiers and viewing records are retained through transformation. On 24–25 November, Sama tested viewing ID `4031`: bronze records increased from 159 to 160, staging viewings from 57 to 58, and gold `fact_viewing` rows from 57 to 58. The Databricks job completed in 218 seconds, demonstrating the viewing-to-warehouse refresh.
+
+### Flow 2 — PostgreSQL to MongoDB
+
+Mohammed Mahmood (S4) implemented `mongodb/01_import.py`, which manually imports `agency_listings.property` records into MongoDB's `real_estate.property_interest` collection. The PostgreSQL `property_id` becomes MongoDB `_id`, maintaining a consistent identifier.
+
+The script uses upserts to refresh property information while retaining buyer-generated comments and favourites. On 25 November, a repeat import matched all 18 existing documents without inserting duplicates. Property `1001` retained three comments, a 3.33 average rating and three favourites. This verifies that importing updated operational data does not erase engagement information.
+
+### Flow 3 — Buyer Interest in MongoDB
+
+S4 implemented buyer engagement operations through `app/pages/4_Buyer_Interest.py` and MongoDB scripts. Users can submit comments, ratings and favourites through Streamlit. These interactions update the corresponding property document using its existing `_id`, so buyer activity remains connected to the correct PostgreSQL property.
+
+A deployed application test on 25 November used property `1018`. Its favourites increased from one to two, comments increased from zero to one, and its new rating was 5.0. The test comment and additional favourite were subsequently removed, with cleanup verified on 27 November. This confirms successful user interaction and database updates without leaving test data behind.
+
+### Flow 4 — MongoDB to PostgreSQL Sync-back
+
+S4 implemented `mongodb/07_sync_back.py` to transfer aggregated buyer-interest values from MongoDB back into `agency_listings.property_interest_summary`. The script is triggered manually and matches records through `property_id`. It writes comment counts, average ratings, favourite counts and synchronization timestamps without changing the original property or listing tables.
+
+On 27 November, the live sync checked 18 MongoDB properties against 18 PostgreSQL properties, found no invalid property references and successfully synchronized 18 summary records. A subsequent PostgreSQL check confirmed property `1001` had three comments, a 3.33 average rating and three favourites. The transaction committed successfully.
+
+### Flow 5 — PostgreSQL to pgvector
+
+Mohammed Sami (S5) manages embedding generation using `vector/01_embed_properties.py`. The script reads property descriptions from `agency_listings.property` and stores their embeddings in `vector_store.property_embeddings`, linked by the original `property_id`.
+
+The selected model is `gemini-embedding-001`, producing 1536-dimensional, L2-normalized vectors. S5 documented successful normalization checks for all 18 embeddings in Week 2, and the team recorded 18 stored rows on 25 November. The table includes an HNSW cosine index. Generation is manually triggered and avoids unnecessary re-embedding of unchanged descriptions.
+
+### Flow 6 — Semantic Search and Relational Enrichment
+
+S5 implemented semantic retrieval through `vector/semantic_search.py`, `vector/02_search.py` and the Streamlit Semantic Search page. A buyer submits a text query, which is converted into a normalized query embedding. pgvector ranks stored property embeddings by cosine distance, then PostgreSQL joins enrich matching property IDs with structured details, listing prices and agents.
+
+In a documented local test on 17 November, the query **"3-bedroom near the beach with a garden"** returned property `1018` in Diyar Al Muharraq at 76.7% similarity, followed by property `1006` in Amwaj Islands at 71.5%. This demonstrates semantic retrieval with relational enrichment, although the recorded search screenshot was captured locally rather than on Streamlit Cloud.
+
+### Flow 7 — Integrated Streamlit Cloud Platform
+
+S5 coordinates deployment of the Streamlit application, which connects the four database roles through Home, Operational, Data Quality, Warehouse, Buyer Interest and Semantic Search pages. Each page reads the relevant data through its database connection, maintaining the identifiers used by the underlying pipelines.
+
+On 24 November, S5 confirmed that Home and all five dashboard pages loaded on Streamlit Community Cloud after the Databricks secrets were configured. The Home Databricks check was green, and the earlier Warehouse configuration error was resolved. S4 separately verified the deployed Buyer Interest interaction on 25 November.
+
+**Integration conclusion and limitations:** Together, these flows demonstrate operational ingestion, analytical refresh, buyer-interest updates, reverse synchronization and semantic retrieval. Evidence is recorded in `docs/integration_test.md` and the relevant team report notes. Some results rely on teammate execution records. The Flow 6 search was demonstrated locally, while Flow 7 confirms cloud page loading rather than complete testing of every dashboard interaction. Additional cloud screenshots remain necessary for the final report.
+## 6.5 Buyer Interest Page
+
+The Buyer Interest page (`app/pages/4_Buyer_Interest.py`) combines PostgreSQL property details with MongoDB Atlas engagement data. Users select a property to view its address, asking price, comments, average rating and favourite count.
+
+**Favorite** and **Add Buyer Comment** controls update the MongoDB document linked by `property_id`.
+
+In a deployed Streamlit Cloud test on 25 November 2026, property 1018 gained one favourite and one five-star comment. Test changes were removed, with cleanup verified on 27 November.
+
+Database credentials are stored securely in Streamlit secrets.
