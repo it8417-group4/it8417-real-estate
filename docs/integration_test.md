@@ -7,18 +7,19 @@
 
 | Flow | Test | Result | Date | Tester |
 |---|---|---|---|---|
-| 1 | Add viewing and run Sync Now | Not tested | — | — |
+| 1 | Add viewing and run Sync Now | PASS (S3 evidence) | 25 Nov 2026 | Sama (S3) |
 | 2 | Re-run MongoDB property import | PASS | 25 Nov 2026 | Mohammed Mahmood (S4) |
 | 3 | Add buyer comment and favourite | PASS | 25 Nov 2026 | Mohammed Mahmood (S4) |
-| 4 | Run MongoDB to PostgreSQL sync-back | PASS | 27 Nov 2026 | Mohammed Mahmood(S4) |
-| 5 | Verify pgvector property embeddings | Not tested | — | — |
-| 6 | Run semantic property search | Not tested | — | — |
-| 7 | Verify all Streamlit Cloud pages | Not tested | — | — |
+| 4 | Run MongoDB to PostgreSQL sync-back | PASS | 27 Nov 2026 | Mohammed Mahmoud (S4) |
+| 5 | Verify pgvector property embeddings | PASS (S5 evidence) | 25 Nov 2026 | Mohammed Sami (S5) |
+| 6 | Run semantic property search | PASS (S5 evidence) | 17 Nov 2026 | Mohammed Sami (S5) |
+| 7 | Verify all Streamlit Cloud pages | PASS (S5 page-load evidence) | 24 Nov 2026 | Mohammed Sami (S5) |
 
 ## Evidence and Notes
-
-Results will be recorded after testing.
-Flow 1's live Sync Now test requires coordination with Sama (S3).
+Flows 1–7 have recorded PASS results within their tested scopes.
+Flows 1, 5, 6 and 7 use teammates' documented evidence.
+Flow 6 was verified locally; Flow 7 verified cloud page loading.
+Not every dashboard interaction was tested end-to-end.
 ### Flow 2 — PostgreSQL to MongoDB
 
 **Date:** 25 November 2026
@@ -66,3 +67,134 @@ dashboard successfully updated MongoDB Atlas.
 - Property 1018 comments restored to 0.
 - Test comment successfully removed.
 - No remaining test data.
+
+### Flow 4 — MongoDB to PostgreSQL Sync-back
+
+**Date:** 27 November 2026
+**Tester:** Mohammed Mahmood (S4)
+**Result:** PASS
+
+- Script: `mongodb/07_sync_back.py`
+- MongoDB properties: 18
+- PostgreSQL properties: 18
+- Invalid property references: 0
+- Summary rows synchronized: 18
+- Transaction committed successfully.
+
+**Post-sync verification:**
+
+| Property ID | Comments | Average Rating | Favorites |
+|---|---:|---:|---:|
+| 1001 | 3 | 3.33 | 3 |
+| 1018 | 0 | NULL | 1 |
+
+PostgreSQL synchronization timestamps were updated
+on 27 November 2026.
+
+**Conclusion:** Buyer-interest summaries were
+successfully synchronized from MongoDB Atlas to
+PostgreSQL without modifying the original
+property or listing tables.
+### Flow 1 — PostgreSQL to Databricks Sync Now
+
+**Date:** 24–25 November 2026
+**Tester:** Sama (S3)
+**Result:** PASS (verified from teammate evidence)
+
+- Test viewing ID: 4031
+- Bronze records: 159 → 160
+- Staging viewings: 57 → 58
+- Gold fact_viewing: 57 → 58
+- Databricks job completed in 218 seconds.
+- Warehouse chart evidence recorded.
+
+**Evidence:**
+- `docs/report_notes/img/S3_2026-11-24_fig32_before.png`
+- `docs/report_notes/img/S3_2026-11-25_fig33_after.png`
+- `docs/report_notes/img/S3_2026-11-25_fig34_agency.png`
+
+**Conclusion:** The live Sync Now test successfully
+refreshed the Databricks warehouse after a new
+PostgreSQL viewing was added.
+
+Source: `docs/report_notes/S1_week3_factpack.md`.
+### Flow 5 — PostgreSQL to pgvector Embeddings
+
+**Result:** PASS (verified from teammate evidence)
+**Owner:** Mohammed Sami (S5)
+
+- Source: `agency_listings.property.description`
+- Target: `vector_store.property_embeddings`
+- Script: `vector/01_embed_properties.py`
+- Model: `gemini-embedding-001`
+- Dimensions: 1536
+- Stored embeddings: 18/18 properties
+- L2 normalization: 18/18 verified in Week 2
+- Index: `property_embeddings_embedding_hnsw_idx`
+- Live database count recorded on 25 November 2026.
+
+**Evidence:**
+- `docs/report_notes/S5_sami.md`
+- `docs/report_notes/S1_week3_factpack.md`
+
+**Conclusion:** The documented embedding process
+successfully populated pgvector using the original
+PostgreSQL property IDs.
+
+This result uses S5's recorded tests and the team's
+live database evidence, not a new S4 execution.
+### Flow 6 — pgvector Semantic Search
+
+**Date:** 17 November 2026
+**Tester:** Mohammed Sami (S5)
+**Result:** PASS (verified from teammate evidence)
+
+- Scripts: `vector/semantic_search.py` and `vector/02_search.py`
+- Dashboard: `app/pages/5_Semantic_Search.py`
+- Query: "3-bedroom near the beach with a garden"
+- Results returned with similarity scores and property details.
+
+**Example results:**
+
+| Property ID | Location | Similarity |
+|---|---|---:|
+| 1018 | Diyar Al Muharraq | 76.7% |
+| 1006 | Amwaj Islands | 71.5% |
+| 1013 | Isa Town | 71.5% |
+
+**Evidence:**
+- `docs/report_notes/S5_sami.md`
+- `docs/img/s5_semantic_search_v1.png`
+
+**Conclusion:** The local semantic search test successfully
+retrieved similar properties from pgvector and enriched
+the results with PostgreSQL property information.
+
+This result uses S5's recorded evidence, not a new
+S4 execution or a live Streamlit Cloud test.
+### Flow 7 — Streamlit Cloud Integration
+
+**Date:** 24 November 2026
+**Tester:** Mohammed Sami (S5)
+**Result:** PASS (page loading, verified from teammate evidence)
+
+- Platform: Streamlit Community Cloud
+- Home and all five dashboard pages loaded successfully.
+- Supabase PostgreSQL connected successfully.
+- Databricks Cloud secrets were configured.
+- Home's Databricks check turned green.
+- Earlier Warehouse page KeyError was resolved.
+- Buyer Interest interactions were separately tested
+  by S4 on 25 November 2026.
+
+**Evidence:**
+- `docs/report_notes/S5_sami.md`
+- `docs/report_notes/S1_week3_factpack.md`
+
+**Limitation:** Successful page loading does not prove
+that every interactive feature was tested. Additional
+cloud screenshots are still required for some pages.
+
+**Conclusion:** The deployed Streamlit application
+successfully loaded Home and all five role pages
+after the Databricks configuration issue was fixed.
