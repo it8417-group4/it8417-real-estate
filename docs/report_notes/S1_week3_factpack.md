@@ -1,5 +1,5 @@
 # S1 Week 3 fact pack (Ammar)
-Generated: 25 Nov 2026 22:45 (Bahrain, UTC+3) from main at 408d14a (Figures 1–3 and 23 in FP-12; index names in FP-5); updated 26 Nov 2026 18:10 (Figures 29–30 in FP-12, TEST viewing 4032 in FP-3, D7–D8 in FP-9, cloud check in FP-13)
+Generated: 25 Nov 2026 22:45 (Bahrain, UTC+3) from main at 408d14a (Figures 1–3 and 23 in FP-12; index names in FP-5); updated 26 Nov 2026 18:10 (Figures 29–30 in FP-12, TEST viewing 4032 in FP-3, D7–D8 in FP-9, cloud check in FP-13); refreshed 28 Nov 2026 23:00 for the Saturday consistency pass from main at 491ec9e (FP-4 re-read from docs/sync_now.md, FP-11 integration results from docs/integration_test.md)
 
 Source tags: [live DB] = read-only query on Supabase, 24 Nov 2026 12:42 Bahrain; [repo <path>] = file on main at d453fd3; [git] = git history on origin/main; [Team Trail] = read 24 Nov 2026 12:48; [package 22 Nov] = Week 3 work package figures not re-checked. VERIFY = not confirmed yet.
 
@@ -55,6 +55,7 @@ Counted at 24 Nov 2026 12:55:50 Bahrain with sql/03_verify_operational.sql, 99/9
 - Staging: stg_property 30, stg_agent 26, stg_viewing 57 [repo docs/sync_now.md]
 - Gold: fact_viewing 57, dim_property 30, dim_agent 26, dim_office 2, dim_date 93 [repo docs/sync_now.md]
 - map_property 36, map_agent 30, excluded_columns 16 [package 22 Nov] VERIFY (not in the reference-run table)
+- Re-read 28 Nov 2026 at 491ec9e: the reference-run table in docs/sync_now.md is unchanged (bronze 159, stg_viewing 57, fact_viewing 57, run ID 1053638527435998); Sama added a code walkthrough only (commit 491ec9e) [repo docs/sync_now.md]
 - Cross-check with FP-3: bronze equals the live source count on every one of the 8 tables (159 = 159) [live DB] [repo docs/sync_now.md]
 - Live Sync now test on the cloud URL (Warehouse page, Sama (S3)): before 24 Nov 23:37 Bahrain = bronze 159, stg_viewing 57, fact_viewing 57, last run 2026-11-23T20:20:40Z [repo docs/report_notes/img/S3_2026-11-24_fig32_before.png]; "Job finished in 218s"; after = bronze 160, stg_viewing 58, fact_viewing 58, last run 2026-11-24T21:09:54Z (25 Nov 00:09 Bahrain) [repo docs/report_notes/img/S3_2026-11-25_fig33_after.png]; Viewings by office chart [repo docs/report_notes/img/S3_2026-11-25_fig34_agency.png, S3_2026-11-25_fig34_combined.png]; w3-s3-t3 Done 25 Nov 00:25 [Team Trail]
 - The +1 is viewing 4031 (listing 508, viewing_date 24 Nov 2026 23:15, 31 min, no offer, Completed), added through the Add a viewing form before the test; live source total 160, agency_listings.viewing 31 at 25 Nov 00:47 [live DB]. Table 2 keeps the reference-run and 24 Nov 12:55 counts (159); the test row is reported separately (team rule 9)
@@ -164,7 +165,7 @@ Counted at 24 Nov 2026 12:55:50 Bahrain with sql/03_verify_operational.sql, 99/9
 | Live Sync now test on the cloud URL | Sama (S3) | Wed 25 Nov | done 24–25 Nov (159→160, 57→58, 57→58, 218 s); w3-s3-t3 Done 25 Nov 00:25 | docs/report_notes/img/S3_2026-11-24_fig32_before.png, S3_2026-11-25_fig33_after.png (commit 4519c36) [repo] [Team Trail] |
 | Bronze and staging counts from the reference run | Ahmed (S2) | Tue 24 Nov | w3-s2-t2 Done 24 Nov 21:36 | docs/report_notes/S2_ahmed.md (commit e8add25) [repo] [Team Trail] |
 | Databricks secrets on Streamlit Cloud | Mohammed Sami (S5) | Tue 24 Nov | w3-s5-t1 Done 22 Nov | [Team Trail] |
-| End-to-end integration test of flows 1–7 | Mohammed Mahmood (S4) | Sat 28 Nov | w3-s4-t3 To do; docs/integration_test.md not on main yet | [Team Trail] [repo] |
+| End-to-end integration test of flows 1–7 | Mohammed Mahmood (S4) | Sat 28 Nov | on main 27 Nov 12:49 (commits f3f667a, 3eda7fe): all 7 flows PASS within their tested scopes. Flow 1 PASS 25 Nov (Sama, S3 evidence); flow 2 PASS 25 Nov, flow 3 PASS 25 Nov, flow 4 PASS 27 Nov (Mohammed Mahmood); flow 5 PASS 25 Nov, flow 6 PASS 17 Nov, flow 7 PASS 24 Nov (Mohammed Sami, S5 evidence); Team Trail status not re-read | docs/integration_test.md [repo] |
 | MongoDB script renames | Mohammed Mahmood (S4) | Tue 24 Nov | done 22 Nov: 02_extensions.py and 04_inspection_reports.py removed (duplicates), 03_add_favorite.py renamed 08_add_favorite.py; w3-s4-t1 Done | docs/decisions.md "Week 3 — MongoDB Script Cleanup (S4)", git ls-files mongodb/ [repo] [Team Trail] |
 
 ## FP-12 My figures
