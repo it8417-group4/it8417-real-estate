@@ -24,3 +24,10 @@
 - 2026-11-23 | Ahmed (S2) | Streamlit app awake; Home page 4/4 green: Supabase 18 rows, Databricks 18, MongoDB Atlas 18, pgvector 18
 - 2026-11-27 | S2 Ahmed | 4/4 green (Supabase 1540 ms, Databricks 9229 ms, Mongo 2503 ms, pgvector 1345 ms) | done (Thu check run on Fri)
 - 2026-11-29 | S2 Ahmed | 4/4 green (Supabase 1572 ms, Databricks 10654 ms, Mongo 2485 ms, pgvector 1335 ms) | done
+
+## Weeks 4–5 rota
+
+- 2026-12-02 (Wed) | S2 Ahmed | planned
+- 2026-12-05 (Sat) | S2 Ahmed | planned
+- 2026-12-08 (Tue) | S2 Ahmed | planned
+- 2026-12-11 (Fri) | S2 Ahmed | planned
