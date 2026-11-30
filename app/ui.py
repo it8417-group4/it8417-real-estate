@@ -1,10 +1,14 @@
-"""Fresh Palm design system: shared helpers for the Streamlit pages.
+"""Ink and Vermilion design system: shared helpers for the Streamlit pages.
 
-.streamlit/config.toml already gives every page the colours, the green sidebar
-and the two Google fonts (Fraunces for headings, IBM Plex Sans for body text).
-This module adds what the config cannot do. Every helper is optional: a page
-that does not call them keeps working as before. Palette, rules and chart plan:
-docs/design.md.
+.streamlit/config.toml gives every page the light theme (the default), the
+optional dark theme and the two Google fonts (Fraunces for headings, IBM Plex
+Sans for body text). This module adds what the config cannot do. Every helper
+is optional: a page that does not call them keeps working as before.
+
+Colours that differ between light and dark are written as CSS light-dark(), so
+the browser picks the right one for the active theme without a rerun. Chart
+colours come from the active theme as well. Palette, contrast checks and chart
+plan: docs/design.md.
 
     from ui import apply_theme, page_header, kpi_card
 
@@ -17,70 +21,167 @@ from html import escape
 
 import streamlit as st
 
-# --- Palette (60-30-10) --------------------------------------------------------
-BACKGROUND = "#FFF8EF"     # 60%: page background
-GREEN = "#1E6B5C"          # 30%: sidebar, body text, dark KPI card
-PEACH = "#FF9B71"          # 10%: accent, only on the most important element
-CARD = "#FFFFFF"           # cards
-TEXT_ON_PEACH = "#13302A"
-TEXT_ON_GREEN = "#FFF8EF"
-MUTED = "#3F6B61"          # eyebrow lines, notes, axis labels
-BORDER = "#EFE3D3"
-GRID = "#F7EEE2"
-STATUS_OK = "#1E8A4C"
-STATUS_FAILED = "#BD4043"  # Streamlit's own red (as in st.error): never peach for errors
+# --- Palette (60-30-10: background, structure, accent) ---------------------------
+ACCENT = "#DC6045"          # only on the most important element, in both themes
+ACCENT_HOVER = "#E3806A"    # lighter on hover: a darker hover would drop below 4.5:1
+TEXT_ON_ACCENT = "#131922"
+STRUCTURE = "#2B333E"       # sidebar and the dark KPI card, in both themes
+TEXT_ON_STRUCTURE = "#FFFFFF"
+HIGHLIGHT = ACCENT          # chart: only the top or most important item
 
-# --- Chart colours -------------------------------------------------------------
-HIGHLIGHT = PEACH          # only the top or most important item
-MAIN_SERIES = GREEN
-OTHER_BARS = "#A8CBC2"
-SECOND_SERIES = "#6FA89A"  # franchise office
+LIGHT = {  # the default theme
+    "background": "#EFF1F4", "card": "#FFFFFF", "text": "#131922", "muted": "#616770",
+    "border": "#D2D4D9", "grid": "#E3E6EA", "main_series": "#2B333E", "second_series": "#B1B5BA",
+    "other_bars": "#797E85", "ok": "#18794E", "failed": "#A61B29",
+}
+DARK = {
+    "background": "#171C23", "card": "#2B333E", "text": "#E3E7ED", "muted": "#9DA3AA",
+    "border": "#616872", "grid": "#3D4652", "main_series": "#E3E7ED", "second_series": "#AEB6C0",
+    "other_bars": "#7C8795", "ok": "#5BC88F", "failed": "#FF9AA2",
+}
+# Order of chartCategoricalColors in config.toml (the same in both themes).
+SERIES_ROLES = ("main series", "second series", "other bars")
 
 HEADING_FONT = "Fraunces, serif"
 BODY_FONT = "IBM Plex Sans, sans-serif"
 
+
+def _both(name):
+    # One CSS value for both themes; the browser picks the light or dark colour.
+    return f"light-dark({LIGHT[name]}, {DARK[name]})"
+
+
 _CSS = f"""
 <style>
-/* Sidebar: the selected page in peach with dark text. The other pages in full
-   cream, because Streamlit dims them to 75% (only 4.2:1 on the green). */
-[data-testid="stSidebarNavLink"] * {{ color: {TEXT_ON_GREEN} !important; }}
+/* Sidebar (the same in both themes): the selected page in the accent with dark
+   text. The other pages in full white, because Streamlit dims them to 75%. */
+[data-testid="stSidebarNavLink"] * {{ color: {TEXT_ON_STRUCTURE} !important; }}
 [data-testid="stSidebarNavLink"][aria-current="page"],
-[data-testid="stSidebarNavLink"][aria-current="page"]:hover {{ background: {PEACH} !important; }}
-[data-testid="stSidebarNavLink"][aria-current="page"] * {{ color: {TEXT_ON_PEACH} !important; }}
+[data-testid="stSidebarNavLink"][aria-current="page"]:hover {{ background: {ACCENT} !important; }}
+[data-testid="stSidebarNavLink"][aria-current="page"] * {{ color: {TEXT_ON_ACCENT} !important; }}
 
-/* Main buttons: dark text on peach (white on peach is only 2.1:1). */
+/* Main buttons: dark text on the accent, and a lighter accent on hover. */
 button[data-testid^="stBaseButton-primary"],
-button[data-testid^="stBaseButton-primary"] * {{ color: {TEXT_ON_PEACH} !important; }}
+button[data-testid^="stBaseButton-primary"] * {{ color: {TEXT_ON_ACCENT} !important; }}
+button[data-testid^="stBaseButton-primary"]:hover,
+button[data-testid^="stBaseButton-primary"]:active {{
+    background: {ACCENT_HOVER} !important;
+    border-color: {ACCENT_HOVER} !important;
+}}
 
-/* Selected tab: green label (peach text on the background is only 2.0:1). */
+/* The accent is never text (only 3.2:1 on the light background): other buttons
+   keep their text colour on hover, and the selected tab and slider values use
+   the body text colour. The accent line under the selected tab stays. */
+button[data-testid^="stBaseButton-secondary"]:hover,
+button[data-testid^="stBaseButton-secondary"]:hover *,
 [data-testid="stTab"][aria-selected="true"],
-[data-testid="stTab"][aria-selected="true"] * {{ color: {GREEN} !important; }}
+[data-testid="stTab"][aria-selected="true"] *,
+[data-testid="stSliderThumbValue"] {{ color: {_both("text")} !important; }}
 
-/* Cards: card() containers and forms are white with 12px corners. */
-[class*="st-key-fp-card-"],
+/* Chart text (every Altair and st.bar_chart chart) in the muted grey, because
+   Streamlit's axis grey is only 3.7:1 on white; a quiet grid. */
+.vega-embed .role-axis-label text, .vega-embed .role-axis-title text,
+.vega-embed .role-legend-label text, .vega-embed .role-legend-title text {{
+    fill: {_both("muted")} !important;
+}}
+.vega-embed .role-axis-grid path, .vega-embed .role-axis-grid line {{ stroke: {_both("grid")} !important; }}
+
+/* Cards: card() containers have the card colour and 12px corners. Forms get the
+   same border and corners but keep their background, so inputs stay visible. */
+[class*="st-key-ui-card-"] {{ background: {_both("card")}; }}
+[class*="st-key-ui-card-"],
 [data-testid="stForm"] {{
-    background: {CARD};
-    border-color: {BORDER} !important;
+    border-color: {_both("border")} !important;
     border-radius: 12px !important;
 }}
+
+/* Light/Dark toggle in structure colours, at the top left of the sidebar (in the
+   header row, beside the collapse arrow). Without :has() it stays under the menu. */
+[data-testid="stElementContainer"]:has(#ui-theme-toggle) {{ position: static; }}
+.ui-theme-toggle {{
+    position: absolute; top: 16px; left: 20px; z-index: 1;
+    display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .8rem;
+    border: 1px solid {DARK["muted"]}; border-radius: 999px; background: transparent;
+    color: {TEXT_ON_STRUCTURE}; font: 500 .85rem/1.2 {BODY_FONT}; cursor: pointer;
+}}
+.ui-theme-toggle:hover {{ background: rgba(255, 255, 255, .12); }}
+.ui-theme-toggle:focus-visible {{ outline: 2px solid {TEXT_ON_STRUCTURE}; outline-offset: 2px; }}
+.ui-theme-toggle[hidden] {{ display: none; }}
+.ui-theme-toggle svg {{ width: 1rem; height: 1rem; }}
 </style>
+"""
+
+_SUN = ('<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" '
+        'stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/>'
+        '<path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2'
+        'M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>')
+_MOON = ('<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" '
+         'stroke-width="2" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3'
+         'a7 7 0 0 0 9.8 9.8z"/></svg>')
+# The script text must not contain "<" before a letter or "/", or Streamlit's HTML
+# sanitiser drops the whole script, so the icons go in with "<" written as <.
+_SUN_JS, _MOON_JS = (icon.replace("<", "\\u003c") for icon in (_SUN, _MOON))
+
+# The button stays hidden unless the script finds Streamlit's theme setting and
+# can change it. If anything fails, the app menu (top right) still switches themes.
+_TOGGLE = f"""
+<button type="button" class="ui-theme-toggle" id="ui-theme-toggle" hidden></button>
+<script>
+(() => {{
+  const button = document.getElementById("ui-theme-toggle");
+  if (!button) return;
+  try {{
+    // Streamlit 1.66 keeps the theme choice ("System", "Light" or "Dark") in
+    // localStorage, one key per page path. Re-check this after a Streamlit upgrade.
+    const key = (path) => "stActiveTheme-" + path + "-v2";
+    const here = window.location.pathname;
+    const saved = JSON.parse(localStorage.getItem(key(here)));
+    if (!["System", "Light", "Dark"].includes(saved)) return;
+    const app = document.querySelector('[data-testid="stApp"]');
+    const target = getComputedStyle(app).colorScheme === "dark" ? "Light" : "Dark";
+    const icon = target === "Light" ? `{_SUN_JS}` : `{_MOON_JS}`;
+    button.innerHTML = icon + "\\u003cspan>" + target + "\\u003c/span>";
+    button.setAttribute("aria-label", "Switch to " + target.toLowerCase() + " mode");
+    button.title = button.getAttribute("aria-label");
+    button.onclick = () => {{
+      try {{
+        // Save the choice for every page, so a reload anywhere keeps it.
+        const paths = new Set([here]);
+        document.querySelectorAll('[data-testid="stSidebarNavLink"]')
+          .forEach((link) => paths.add(new URL(link.href).pathname));
+        paths.forEach((path) => localStorage.setItem(key(path), JSON.stringify(target)));
+        if (JSON.parse(localStorage.getItem(key(here))) === target) window.location.reload();
+      }} catch (error) {{
+        button.hidden = true;
+      }}
+    }};
+    button.hidden = false;
+  }} catch (error) {{
+    button.hidden = true;
+  }}
+}})();
+</script>
 """
 
 
 def apply_theme():
-    """Add the Fresh Palm CSS that config.toml cannot express. Call it at the
-    top of a page, after st.set_page_config. The CSS goes in once per run, so a
-    second call in the same run does nothing. The fonts and the sidebar colour
-    come from config.toml, which this Streamlit version supports."""
+    """Add the CSS that config.toml cannot express and the Light/Dark toggle at
+    the top of the sidebar. Call it at the top of a page, after
+    st.set_page_config. Both go in once per run, so a second call in the same
+    run does nothing."""
     ctx = _run_context()
     run = getattr(ctx, "cursors", None)  # Streamlit makes a new one for every run
-    if run is not None and getattr(ctx, "_fresh_palm_run", None) is run:
+    if run is not None and getattr(ctx, "_ui_theme_run", None) is run:
         return
     try:
-        ctx._fresh_palm_run = run
+        ctx._ui_theme_run = run
     except AttributeError:  # no run context: just add the CSS
         pass
     st.html(_CSS)
+    try:
+        st.sidebar.html(_TOGGLE, unsafe_allow_javascript=True)
+    except Exception:  # a Streamlit without this option: no toggle, the app menu still works
+        pass
 
 
 def _run_context():
@@ -97,41 +198,45 @@ def page_header(eyebrow, title):
     """A small muted line above a big Fraunces title that asks a question,
     for example page_header("Warehouse", "Are viewings growing each month?")."""
     st.html(
-        f'<p style="margin:0 0 .25rem; color:{MUTED}; font-family:{BODY_FONT}; '
+        f'<p style="margin:0 0 .25rem; color:{_both("muted")}; font-family:{BODY_FONT}; '
         f'font-size:.8rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase;">'
         f"{escape(str(eyebrow))}</p>"
-        f'<h1 style="margin:0; padding:0; color:{GREEN}; font-family:{HEADING_FONT}; '
+        f'<h1 style="margin:0; padding:0; color:inherit; font-family:{HEADING_FONT}; '
         f'font-size:clamp(1.75rem, 1.2rem + 2vw, 2.5rem); font-weight:600; line-height:1.15;">'
         f"{escape(str(title))}</h1>"
     )
 
 
 def card(question):
-    """A white card with 12px corners for one chart or table. Its heading states
-    the question the content answers. Use it as a with block:
+    """A card with 12px corners for one chart or table. Its heading states the
+    question the content answers. Use it as a with block:
 
         with card("Which agents convert best?"):
             st.altair_chart(chart_layout(chart))
 
     The question also names the card, so use each question once per page."""
-    key = "fp-card-" + re.sub(r"[^a-z0-9]+", "-", str(question).lower()).strip("-")
+    key = "ui-card-" + re.sub(r"[^a-z0-9]+", "-", str(question).lower()).strip("-")
     box = st.container(border=True, key=key)
     box.subheader(question, anchor=False)
     return box
 
 
 def kpi_card(label, value, note="", dark=False):
-    """One KPI as a card: white, or dark green with light text when dark=True.
-    Put three or four in a row with st.columns."""
+    """One KPI as a card. dark=True is the highlighted card: filled #2B333E with
+    white text in light mode, and a 2px accent border in dark mode. Put three or
+    four in a row with st.columns; both kinds have the same outer size."""
     if dark:
-        background, border, value_colour, small_colour = GREEN, GREEN, TEXT_ON_GREEN, TEXT_ON_GREEN
+        box = f"background:{STRUCTURE}; border:2px solid light-dark({STRUCTURE}, {ACCENT}); padding:1rem 1.25rem;"
+        value_colour = small_colour = TEXT_ON_STRUCTURE
     else:
-        background, border, value_colour, small_colour = CARD, BORDER, GREEN, MUTED
+        box = (f"background:{_both('card')}; border:1px solid {_both('border')}; "
+               "padding:calc(1rem + 1px) calc(1.25rem + 1px);")
+        value_colour = f"light-dark({LIGHT['text']}, {TEXT_ON_STRUCTURE})"
+        small_colour = _both("muted")
     small = f"margin:.25rem 0 0; color:{small_colour}; font-family:{BODY_FONT}; font-size:.85rem;"
     note_html = f'<p style="{small}">{escape(str(note))}</p>' if note else ""
     st.html(
-        f'<div style="background:{background}; border:1px solid {border}; border-radius:12px; '
-        f'padding:1rem 1.25rem;">'
+        f'<div style="{box} border-radius:12px;">'
         f'<p style="{small} margin-top:0; font-weight:500;">{escape(str(label))}</p>'
         f'<p style="margin:.25rem 0 0; color:{value_colour}; font-family:{HEADING_FONT}; '
         f'font-size:2rem; font-weight:600; line-height:1.2;">{escape(str(value))}</p>'
@@ -140,40 +245,45 @@ def kpi_card(label, value, note="", dark=False):
 
 
 def chart_layout(chart):
-    """Return an Altair chart in the Fresh Palm style: transparent background,
-    IBM Plex Sans, axes in #3F6B61, a light grid, the legend at the bottom and
-    no title inside the chart (the card heading asks the question).
+    """Return an Altair chart in the Ink and Vermilion style: transparent
+    background, IBM Plex Sans, the legend at the bottom and no title inside the
+    chart (the card heading asks the question). Axis, grid and series colours
+    come from the active theme, so the chart follows light and dark.
 
     Call it last: st.altair_chart(chart_layout(chart)). Altair cannot layer or
     concatenate a chart after this step."""
     untitled = chart.copy(deep=False)
     untitled.title = _altair().Undefined
-    guide = {"labelColor": MUTED, "titleColor": MUTED, "labelFont": BODY_FONT,
-             "titleFont": BODY_FONT, "titleFontWeight": 500}
+    guide = {"labelFont": BODY_FONT, "titleFont": BODY_FONT, "titleFontWeight": 500}
     return (
         untitled.configure(background="transparent", font=BODY_FONT)
-        .configure_axis(domainColor=MUTED, tickColor=MUTED, gridColor=GRID, **guide)
+        .configure_axis(**guide)
         .configure_legend(orient="bottom", **guide)
         .configure_view(stroke=None)
     )
 
 
-def highlight(field, value):
-    """Altair colour for a bar chart: peach for the one item where field equals
-    value, pale green for the rest. Example:
-    alt.Chart(df).mark_bar().encode(x="agent:N", y="offer_rate:Q", color=highlight("agent", best))"""
+def highlight(chart, field, value):
+    """Return a bar chart with the one bar where field equals value in the
+    accent, and the other bars in the active theme's grey (light #797E85,
+    dark #7C8795). Use it on the bars before adding a text layer, for example
+    st.altair_chart(chart_layout(highlight(bars, "agent", best_agent)))."""
     alt = _altair()
-    return alt.when(alt.datum[field] == value).then(alt.value(HIGHLIGHT)).otherwise(alt.value(OTHER_BARS))
+    others = alt.Color("_bar_role:N", scale=alt.Scale(domain=list(SERIES_ROLES)), legend=None)
+    return chart.transform_calculate(_bar_role="'other bars'").encode(
+        color=alt.when(alt.datum[field] == value).then(alt.value(HIGHLIGHT)).otherwise(others)
+    )
 
 
 def status_dot(ok):
-    """HTML for a small round dot in front of a health check: green when ok,
-    red when not. Use it inside st.html or st.markdown(..., unsafe_allow_html=True)."""
-    colour, state = (STATUS_OK, "OK") if ok else (STATUS_FAILED, "Failed")
+    """HTML for a health check's status: a green tick when ok and a red cross
+    when not, so the state never depends on colour alone. Use it inside st.html
+    or st.markdown(..., unsafe_allow_html=True)."""
+    colour, symbol, state = (_both("ok"), "&#10003;", "OK") if ok else (_both("failed"), "&#10005;", "Failed")
     return (
         f'<span role="img" aria-label="{state}" title="{state}" style="display:inline-block; '
-        f"width:.625rem; height:.625rem; border-radius:50%; background:{colour}; "
-        f'vertical-align:middle; margin-right:.375rem;"></span>'
+        f"min-width:1em; margin-right:.375rem; color:{colour}; font-weight:700; "
+        f'text-align:center;">{symbol}</span>'
     )
 
 
