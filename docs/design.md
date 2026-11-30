@@ -14,7 +14,8 @@ Owners: Ammar (S1), Ahmed (S2), Sama (S3), Mahmood (S4), Sami (S5).
 
 - Streamlit first opens the app in the visitor's system setting: light on a computer in light mode, dark on one in dark mode.
 - The **Light / Dark** button at the top of the sidebar (added by `apply_theme()`) switches the mode on every page and keeps the choice after a reload. The app menu (top right) can switch too.
-- The button writes Streamlit's own theme setting in the browser (`stActiveTheme-<page path>-v2` in localStorage). This setting is internal to Streamlit 1.66, so **re-check the button after any Streamlit upgrade**. If the setting is missing or cannot be written, the button stays hidden and the app menu still works.
+- The button picks Light or Dark through Streamlit's own theme items in the ⋮ app menu, so the theme changes in place with **no reload** and the page keeps its layout and state. It also saves the choice for the other pages, and changes nothing else in the browser.
+- It relies on the menu's internal names in Streamlit 1.66, so **re-check the button after any Streamlit upgrade**. If it cannot find the theme items, the button hides itself and the app menu still works.
 - **All report screenshots use the same mode (light by default), so the figures look consistent.** Pick Light with the button before capturing.
 
 ## Palette
@@ -76,6 +77,8 @@ Rules:
 Both load from Google Fonts through `theme.font` and `theme.headingFont` in `config.toml`, so pages need no font code.
 
 ## Page layout
+
+All pages use `layout="wide"` (`st.set_page_config(..., layout="wide")` at the top of each page, before `apply_theme()`), so the content width never depends on which page you came from.
 
 1. Sidebar in the structure colour with the page list and the Light / Dark button at the top. User pages first, then an **Admin** section with Data quality. Sidebar sections need `st.navigation`, so they come with the Task 3 restyle; today the sidebar lists `app/pages/` in file order.
 2. A question as the title, with a small muted line above it: `page_header("Warehouse", "Are viewings growing each month?")`.
