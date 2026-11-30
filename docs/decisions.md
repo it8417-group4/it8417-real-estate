@@ -33,6 +33,7 @@
 | 25 Nov 2026 | Ammar (S1) | Operational ERD (Figure 23) re-exported from the current schema, including agency_listings.property_interest_summary as the Flow 4 target | The schema changed in Week 2, and section 4 compares the real operational model with the warehouse | Ahmed (S2), Sama (S3) |
 | 26 Nov 2026 | Ammar (S1) | The add-a-viewing form sets viewing_id to max + 1 inside one transaction that holds a transaction-level advisory lock (SELECT pg_advisory_xact_lock(8417, 7)) | The seed uses explicit BIGINT IDs without a sequence; the lock stops two submissions taking the same ID; fine for a single-user demo, not a scalable key strategy | Sama (S3), Ahmed (S2) |
 | 26 Nov 2026 | Ammar (S1) | Figure 30 uses its own form submission on the cloud URL (viewing 4032, buyer name "TEST – Figure 30 26 Nov"), kept in agency_listings.viewing; Sama's live Sync now test had already used viewing 4031 on 24 Nov | The figure must show the real success message and the new row count; Table 2 keeps the 24 Nov snapshot (159), test rows are reported apart (team rule 9), and nothing is deleted in production | Sama (S3), Mohammed Mahmood (S4) |
+| 30 Nov 2026 | Ahmed (S2) | Design system 'Fresh Palm' (#FFF8EF / #1E6B5C / #FF9B71, Fraunces + IBM Plex Sans) and user-facing chart plan in [docs/design.md](design.md) | Following tutor feedback (charts must help website users) | All page owners |
 ## Week 3 — MongoDB Script Cleanup (S4)
 
 Date: 22 November 2026
