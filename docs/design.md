@@ -80,7 +80,7 @@ Both load from Google Fonts through `theme.font` and `theme.headingFont` in `con
 
 All pages use `layout="wide"` (`st.set_page_config(..., layout="wide")` at the top of each page, before `apply_theme()`), so the content width never depends on which page you came from.
 
-1. Sidebar in the structure colour with the page list and the Light / Dark button at the top. User pages first, then an **Admin** section with Data quality. Sidebar sections need `st.navigation`, so they come with the Task 3 restyle; today the sidebar lists `app/pages/` in file order.
+1. Sidebar in the structure colour with the page list and the Light / Dark button at the top. No sidebar groups and no `st.navigation`: `Home.py` stays the entry page and the sidebar lists `app/pages/` in file order. Data Quality comes last in the menu with an admin title, for example `page_header("Admin", "Data quality")`. Today its file is `2_Data_Quality.py`, so it moves to the end only when the file gets the highest number.
 2. A question as the title, with a small muted line above it: `page_header("Warehouse", "Are viewings growing each month?")`.
 3. A row of 3–4 KPI cards: `kpi_card(label, value, note)` in `st.columns`. `dark=True` gives the highlighted card: filled `#2B333E` in light mode, a 2px accent border in dark mode, the same size either way.
 4. Charts in two-column cards: `st.columns(2)`, one `card(question)` per chart.
@@ -94,6 +94,7 @@ All pages use `layout="wide"` (`st.set_page_config(..., layout="wide")` at the t
 4. Values appear as labels or in a table next to the chart: the light second series is only 2.1:1 on white, so colour never carries a number alone.
 5. No ETL statistics on user pages. They go to Data quality.
 6. Charts follow the active mode: series colours come from `config.toml`, chart text and grid from `apply_theme()`. Never write a colour into a chart except through `highlight()`.
+7. Every section backed by gold is cached (`st.cache_data`) and shows its own error message if its query fails, so the rest of the page still loads while the warehouse starts.
 
 ## Using app/ui.py
 
@@ -130,10 +131,10 @@ with left:
 
 | Page (owner) | Chart or element | Question in the card title | Data source | Query OK by | Status |
 |---|---|---|---|---|---|
-| Home (Sami) | KPI cards: properties, viewings, offer rate (Completed only), average price per m² | — | gold `dim_property`, `fact_viewing` | Sama | needs owner OK |
-| Home (Sami) | Viewings by weekday | When do buyers come to view? | gold `fact_viewing` + `dim_date` (`weekday_name`) | Sama | needs owner OK |
-| Home (Sami) | Top 5 properties by favourites | Which properties are buyers watching? | MongoDB `property_interest` (`favorites`) | Mahmood | needs owner OK |
-| Home (Sami) | The four health checks stay, small, at the bottom (Figure 28) | — | Supabase, Databricks, MongoDB, pgvector (as now) | Sami | needs owner OK |
+| Home (Sami) | KPI cards: "Properties: 30 · both offices (gold)", viewings, offer rate (Completed only), median price per m² with the note "25 of 30 properties have price and area" | — | gold `dim_property`, `fact_viewing` | Sama | needs owner OK (median price per m² needs Sama's OK) |
+| Home (Sami) | Viewings by weekday, Completed viewings only, weekdays in calendar order | When do buyers come to view? | gold `fact_viewing` + `dim_date` (`weekday_name`); the live page includes test viewings, while the report counts stay on the 23 Nov reference run | Sama | needs owner OK |
+| Home (Sami) | Top 5 properties by favourites + comments, only properties with at least 1 | Which properties are buyers watching? | MongoDB `property_interest` (`favorites`, `buyer_comments`) | Mahmood | needs Mahmood's decision |
+| Home (Sami) | The four health checks stay, small, at the bottom (Figure 28); the Supabase check is labelled "agency_listings · 18 rows" | — | Supabase, Databricks, MongoDB, pgvector (as now) | Sami | needs owner OK |
 | Operational (Ammar) | Schema toggle, two tables, add-a-viewing form | — | Supabase (as now) | Ammar | restyle only, no data change |
 | Warehouse (Sama) | Sync now, last run and layer counts stay (Figures 32–33) | — | Databricks job and layer counts (as now) | Sama | needs owner OK |
 | Warehouse (Sama) | Office filter (Figure 34) | — | gold `dim_office` | Sama | needs owner OK |
@@ -142,10 +143,10 @@ with left:
 | Warehouse (Sama) | Agent table: viewings and offer rate | Which agents convert best? | gold `fact_viewing` + `dim_agent` | Sama | needs owner OK |
 | Warehouse (Sama) | Homes with 3 or more Completed viewings and no offer | Which homes get viewed but no offer? | gold `fact_viewing` + `dim_property` | Sama | needs owner OK |
 | Warehouse (Sama) | Offered ÷ asking price (%) by property type, agency only | How close do offers get to the asking price? | gold `fact_viewing` (`offered_price`, `price_at_viewing`) + `dim_property`; agency only, because `offered_price` is agency-only | Sama | needs owner OK |
-| Warehouse (Sama) | Average price per m² by property type or city | What does a m² cost? | gold `dim_property` (`asking_price`, `area_sqm`, `property_type`, `city`) | Sama | needs owner OK; only if Sama confirms the columns (`star_schema.md` lists them) |
+| Warehouse (Sama) | Median price per m² by property type | What does a m² cost? | gold `dim_property` (`asking_price`, `area_sqm`, `property_type`) | Sama | needs Sama's OK |
 | Buyer Interest (Mahmood) | Favourites and comments per property | Which homes are most loved? | MongoDB `property_interest` (`favorites`, `buyer_comments`) | Mahmood | needs owner OK |
 | Buyer Interest (Mahmood) | Average rating per property | Which homes do buyers rate highest? | MongoDB `property_interest` (`buyer_comments.rating`) | Mahmood | needs owner OK |
 | Buyer Interest (Mahmood) | Property panel: PostgreSQL fields next to MongoDB fields (Figure 35) | — | Supabase `agency_listings` + MongoDB `property_interest` (as now) | Mahmood | needs owner OK |
 | Buyer Interest (Mahmood) | Comment form and favourite button stay (Figure 36) | — | MongoDB `property_interest` (as now) | Mahmood | needs owner OK |
-| Semantic Search (Sami) | Restyle only, after the MiniLM change: big search box, example queries, result cards with score, address, price and agent (Figure 37) | — | pgvector + `agency_listings` (as now) | Sami | restyle only, no data change |
+| Semantic Search (Sami) | Big search box, example queries, result cards with score, address, price and agent (Figure 37) | — | pgvector + `agency_listings` | Sami | data change (MiniLM, by Tue 1 Dec 20:00), then restyle |
 | Data Quality (Ahmed, admin) | Before/after counts per step, excluded columns and `dq_checks` results as tables; the ETL charts move here (Figure 31) | — | Databricks `staging.etl_step_log`, `staging.excluded_columns`, `staging.dq_checks`, `bronze.etl_load_log` | Ahmed | own page |
