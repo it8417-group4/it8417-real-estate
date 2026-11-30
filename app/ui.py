@@ -108,6 +108,8 @@ button[data-testid^="stBaseButton-secondary"]:hover *,
 .ui-theme-toggle:focus-visible {{ outline: 2px solid {TEXT_ON_STRUCTURE}; outline-offset: 2px; }}
 .ui-theme-toggle[hidden] {{ display: none; }}
 .ui-theme-toggle svg {{ width: 1rem; height: 1rem; }}
+/* The toggle opens the app menu for a moment to pick the theme; keep it out of sight. */
+.ui-theme-switching [data-testid="stMainMenuPopover"] {{ visibility: hidden; }}
 </style>
 """
 
@@ -122,39 +124,73 @@ _MOON = ('<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="curren
 # sanitiser drops the whole script, so the icons go in with "<" written as <.
 _SUN_JS, _MOON_JS = (icon.replace("<", "\\u003c") for icon in (_SUN, _MOON))
 
-# The button stays hidden unless the script finds Streamlit's theme setting and
-# can change it. If anything fails, the app menu (top right) still switches themes.
+# The button picks Light or Dark in Streamlit's own app menu (top right), so the
+# theme changes in place with no reload. A reload would drop the settings Streamlit
+# keeps only in memory, such as "Wide mode". The button stays hidden unless it finds
+# the menu, and hides itself if a switch fails; the app menu still works either way.
+# The script uses no "<" at all (see above), so comparisons are written with ">".
 _TOGGLE = f"""
 <button type="button" class="ui-theme-toggle" id="ui-theme-toggle" hidden></button>
 <script>
 (() => {{
   const button = document.getElementById("ui-theme-toggle");
   if (!button) return;
-  try {{
-    // Streamlit 1.66 keeps the theme choice ("System", "Light" or "Dark") in
-    // localStorage, one key per page path. Re-check this after a Streamlit upgrade.
-    const key = (path) => "stActiveTheme-" + path + "-v2";
-    const here = window.location.pathname;
-    const saved = JSON.parse(localStorage.getItem(key(here)));
-    if (!["System", "Light", "Dark"].includes(saved)) return;
-    const app = document.querySelector('[data-testid="stApp"]');
-    const target = getComputedStyle(app).colorScheme === "dark" ? "Light" : "Dark";
+  const root = document.documentElement;
+  const app = document.querySelector('[data-testid="stApp"]');
+  // Streamlit 1.66 names. Re-check these after a Streamlit upgrade.
+  const menuButton = () => document.querySelector('[data-testid="stMainMenuButton"]');
+  const menuOpen = () => document.querySelector('[data-testid="stMainMenuPopover"]');
+  const menuItem = (name) => document.querySelector('[data-testid="stMainMenuItem-theme-' + name + '"]');
+  const key = (path) => "stActiveTheme-" + path + "-v2";
+  const mode = () => (getComputedStyle(app).colorScheme === "dark" ? "Dark" : "Light");
+  const waitFor = async (check) => {{
+    const end = Date.now() + 2000;
+    while (end > Date.now()) {{
+      if (check()) return true;
+      await new Promise((done) => setTimeout(done, 25));
+    }}
+    return false;
+  }};
+  const show = () => {{
+    const target = mode() === "Dark" ? "Light" : "Dark";
     const icon = target === "Light" ? `{_SUN_JS}` : `{_MOON_JS}`;
     button.innerHTML = icon + "\\u003cspan>" + target + "\\u003c/span>";
     button.setAttribute("aria-label", "Switch to " + target.toLowerCase() + " mode");
     button.title = button.getAttribute("aria-label");
-    button.onclick = () => {{
+    return target;
+  }};
+  let busy = false;
+  button.onclick = async () => {{
+    if (busy) return;
+    busy = true;
+    const target = mode() === "Dark" ? "Light" : "Dark";
+    root.classList.add("ui-theme-switching");
+    try {{
+      if (!menuItem(target)) menuButton().click();
+      if (!(await waitFor(() => menuItem(target)))) throw new Error("theme item not found");
+      menuItem(target).click();
+      if (!(await waitFor(() => mode() === target))) throw new Error("theme did not change");
       try {{
-        // Save the choice for every page, so a reload anywhere keeps it.
-        const paths = new Set([here]);
-        document.querySelectorAll('[data-testid="stSidebarNavLink"]')
-          .forEach((link) => paths.add(new URL(link.href).pathname));
-        paths.forEach((path) => localStorage.setItem(key(path), JSON.stringify(target)));
-        if (JSON.parse(localStorage.getItem(key(here))) === target) window.location.reload();
-      }} catch (error) {{
-        button.hidden = true;
-      }}
-    }};
+        // Streamlit saves the theme for this page only; save it (and nothing else)
+        // for the other pages too, so a reload anywhere keeps it.
+        document.querySelectorAll('[data-testid="stSidebarNavLink"]').forEach((link) => {{
+          localStorage.setItem(key(new URL(link.href).pathname), JSON.stringify(target));
+        }});
+      }} catch (error) {{}}
+      show();
+    }} catch (error) {{
+      button.hidden = true;
+    }} finally {{
+      if (menuOpen() && menuButton()) menuButton().click();
+      await waitFor(() => !menuOpen());  // keep it hidden until it has fully closed
+      root.classList.remove("ui-theme-switching");
+      busy = false;
+      if (!button.hidden) button.focus();
+    }}
+  }};
+  try {{
+    if (!app || !menuButton()) return;
+    show();
     button.hidden = false;
   }} catch (error) {{
     button.hidden = true;
