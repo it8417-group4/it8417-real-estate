@@ -775,7 +775,7 @@ script was pasted only after its SHA-256 matched the repo file:
 
 ### Final operational row counts
 
-Counted 24 Nov 2026 12:55 (Bahrain, UTC+3) with sql/03_verify_operational.sql, 99/99 assertions passed, main at 6c95171. Table 2 of the report quotes these numbers; they are the operational side of the reference run of sama_sync_now on Tue 24 Nov.
+Counted 24 Nov 2026 12:55 (Bahrain, UTC+3) with sql/03_verify_operational.sql, 99/99 assertions passed, main at 6c95171. Table 2 of the report quotes these numbers; they are the operational side of the reference run of sama_sync_now on Mon 23 Nov 2026 (run 1053638527435998).
 
 | Schema | Table | Rows | Notes |
 |---|---|---|---|
