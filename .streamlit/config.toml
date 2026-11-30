@@ -1,20 +1,38 @@
-# Fresh Palm theme. Palette, rules and chart plan: docs/design.md.
+# Ink and Vermilion theme. Palette, contrast checks and chart plan: docs/design.md.
 # 60-30-10: background 60%, structure (sidebar) 30%, accent 10%.
+# Light is the main mode and dark is optional. Streamlit first follows the
+# visitor's system setting; the Light/Dark button at the top of the sidebar
+# (app/ui.py) or the app menu switches it and remembers the choice.
 
 [theme]
 base = "light"
-backgroundColor = "#FFF8EF"           # background, 60%
-secondaryBackgroundColor = "#FFFFFF"  # cards and inputs
-primaryColor = "#FF9B71"              # accent, 10%: selected item, main buttons, top item in a chart
-textColor = "#1E6B5C"
 # Google Fonts, written as "<family>:<stylesheet URL>". Streamlit adds a sans-serif
 # fallback itself; the heading font names its serif fallback before the colon.
 font = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"
 headingFont = "Fraunces, serif:https://fonts.googleapis.com/css2?family=Fraunces:wght@600&display=swap"
 headingFontWeights = 600
-# Series colours for st.bar_chart and Altair: main series, second series (franchise), other bars.
-chartCategoricalColors = ["#1E6B5C", "#6FA89A", "#A8CBC2"]
 
-[theme.sidebar]
-backgroundColor = "#1E6B5C"  # structure, 30%
-textColor = "#FFF8EF"
+[theme.light]
+backgroundColor = "#EFF1F4"           # background, 60%
+secondaryBackgroundColor = "#FFFFFF"  # cards and inputs
+primaryColor = "#DC6045"              # accent, 10%: selected item, main buttons, top item in a chart
+textColor = "#131922"
+redTextColor = "#A61B29"              # error text (st.error): never the accent
+# Series colours for st.bar_chart and Altair: main series, second series (franchise), other bars.
+chartCategoricalColors = ["#2B333E", "#B1B5BA", "#797E85"]
+
+[theme.light.sidebar]
+backgroundColor = "#2B333E"  # structure, 30%
+textColor = "#FFFFFF"
+
+[theme.dark]
+backgroundColor = "#171C23"
+secondaryBackgroundColor = "#2B333E"  # cards and inputs
+primaryColor = "#DC6045"
+textColor = "#E3E7ED"
+redTextColor = "#FF9AA2"
+chartCategoricalColors = ["#E3E7ED", "#AEB6C0", "#7C8795"]
+
+[theme.dark.sidebar]
+backgroundColor = "#2B333E"
+textColor = "#FFFFFF"
