@@ -98,7 +98,7 @@ Sign in to the group's Databricks Free Edition workspace https://dbc-4dcc7087-09
 
 **How to run it**
 1. Run `databricks/00_setup_catalog.sql` once in the SQL Editor.
-2. Import and run `databricks/02_extract_bronze.py` (bronze), `databricks/02_staging.py` (staging) and `databricks/03_gold_star.py` (gold), or run the whole job `sama_sync_now`.
+2. Import and run `databricks/02_extract_bronze.py` (bronze), `databricks/02_staging.py` (staging) and `databricks/03_gold_star.sql` (gold), or run the whole job `sama_sync_now`.
 3. Or press **Sync now** on the dashboard's Warehouse page, which triggers the Databricks job through the Jobs API (`docs/sync_now.md`).
 
 **Owner**
@@ -225,7 +225,7 @@ Each student commits from their own GitHub account, so the commit history shows 
 |---|---|---|---|---|
 | Ammar (S1) | `3mmarz` | Operational database (Supabase PostgreSQL), report editor | `sql/`, `app/pages/1_Operational.py`, `docs/schema_design.md`, `docs/erd_operational_v0.png`, `docs/generate_operational_erd.py`, `docs/pipeline_flows_v0.md`, `docs/report_outline.md`, `docs/task3_*` | Operational |
 | Ahmed (S2) | `Ahmed-bh04` | ETL: extraction, bronze and staging | `databricks/01_pull_spike.py`, `databricks/02_*`, `etl/`, `app/pages/2_Data_Quality.py`, `docs/data_path.md`, `docs/staging_contract.md` | Data Quality |
-| Sama (S3) | `samanassar30-collab` | Gold star schema, Databricks job, Sync now | `databricks/03_gold_star.py`, `databricks/job_sync_now.json`, `databricks/04_analytical_queries.sql`, `databricks/05_layer_counts.sql`, `app/pages/3_Warehouse.py`, `docs/star_schema.md`, `docs/erd_warehouse.png`, `docs/sync_now.md` | Warehouse |
+| Sama (S3) | `samanassar30-collab` | Gold star schema, Databricks job, Sync now | `databricks/03_gold_star.sql`, `databricks/job_sync_now.json`, `databricks/04_analytical_queries.sql`, `databricks/05_layer_counts.sql`, `app/pages/3_Warehouse.py`, `docs/star_schema.md`, `docs/erd_warehouse.png`, `docs/sync_now.md` | Warehouse |
 | Mohammed Mahmood (S4) | `mohd22731` | MongoDB Atlas, project coordination | `mongodb/`, `app/pages/4_Buyer_Interest.py`, `docs/mongo_model.md`, `docs/decisions.md`, `docs/keep_awake.md`, `docs/week1_coordination.md` | Buyer Interest |
 | Mohammed Sami (S5) | `NotHemo` | pgvector, Streamlit deployment, README and GitHub | `vector/`, `app/Home.py`, `app/pages/5_Semantic_Search.py`, `.streamlit/secrets.toml.example`, `.devcontainer/`, `.gitignore`, `requirements.txt`, `README.md`, `docs/embedding_decision.md` | Home, Semantic Search |
 

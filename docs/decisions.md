@@ -35,6 +35,7 @@
 | 26 Nov 2026 | Ammar (S1) | Figure 30 uses its own form submission on the cloud URL (viewing 4032, buyer name "TEST – Figure 30 26 Nov"), kept in agency_listings.viewing; Sama's live Sync now test had already used viewing 4031 on 24 Nov | The figure must show the real success message and the new row count; Table 2 keeps the 24 Nov snapshot (159), test rows are reported apart (team rule 9), and nothing is deleted in production | Sama (S3), Mohammed Mahmood (S4) |
 | 30 Nov 2026 | Ahmed (S2) | Design system 'Fresh Palm' (#FFF8EF / #1E6B5C / #FF9B71, Fraunces + IBM Plex Sans) and user-facing chart plan in [docs/design.md](design.md) | Following tutor feedback (charts must help website users) | All page owners |
 | 30 Nov 2026 | Ahmed (S2) | Design system changed from Fresh Palm to Ink and Vermilion (#EFF1F4 / #2B333E / #DC6045) with an optional dark mode (#171C23); see [docs/design.md](design.md) | More neutral base per the 60-30-10 rule | All page owners |
+| 1 Dec 2026 | Sama (S3) | Gold notebook committed as Databricks SQL source `databricks/03_gold_star.sql`, replacing the JSON export stored as 03_gold_star.py | It is a SQL notebook; source format is readable on GitHub and shows clean diffs | databricks/03_gold_star.sql |
 ## Week 3 — MongoDB Script Cleanup (S4)
 
 Date: 22 November 2026
