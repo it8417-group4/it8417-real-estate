@@ -12,6 +12,9 @@
       "run_if": "ALL_SUCCESS",
       "notebook_task": {
         "notebook_path": "/Workspace/Users/it8417.group4@gmail.com/02_extract_bronze",
+        "base_parameters": {
+          "run_id": "{{job.run_id}}"
+        },
         "source": "WORKSPACE"
       },
       "timeout_seconds": 0,
@@ -29,6 +32,9 @@
       "run_if": "ALL_SUCCESS",
       "notebook_task": {
         "notebook_path": "/Workspace/Users/it8417.group4@gmail.com/02_staging",
+        "base_parameters": {
+          "run_id": "{{job.run_id}}"
+        },
         "source": "WORKSPACE"
       },
       "timeout_seconds": 0,
@@ -46,10 +52,14 @@
       "run_if": "ALL_SUCCESS",
       "notebook_task": {
         "notebook_path": "/Workspace/Users/it8417.group4@gmail.com/03_gold_star",
+        "base_parameters": {
+          "run_id": "{{job.run_id}}"
+        },
         "source": "WORKSPACE"
       },
       "timeout_seconds": 0,
       "email_notifications": {},
+      "webhook_notifications": {},
       "disabled": false
     }
   ],
