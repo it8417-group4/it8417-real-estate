@@ -1,42 +1,72 @@
-# Design system: Fresh Palm
+# Design system: Ink and Vermilion
 
-Ahmed (S2), 30 Nov 2026, Week 4 Task 1. Chart plan status: **draft**. Each page owner replies OK or a correction for their page by Tue 1 Dec 2026.
+Ahmed (S2), 30 Nov 2026, Week 4 Task 1. Replaces Fresh Palm. Chart plan status: **draft**. Each page owner replies OK or a correction for their page by Tue 1 Dec 2026.
 
-The app gets one look, and its charts answer questions a website user would ask (tutor feedback: charts must help website users). This file sets the palette, type, page layout and chart rules, and lists every planned chart with the owner who must OK its query.
+The app gets one look, and its charts answer questions a website user would ask (tutor feedback: charts must help website users). Ink and Vermilion has a more neutral base, so the one accent stands out under the 60-30-10 rule. Light is the main mode; dark is optional. This file sets the palette, type, page layout and chart rules, and lists every planned chart with the owner who must OK its query.
 
-- **Theme:** `.streamlit/config.toml`. Every page gets it without code. Run the app from the repository root (`streamlit run app/Home.py`) so Streamlit finds the file.
-- **Helpers:** `app/ui.py`. Optional; pages adopt them in the Task 3 restyle.
-- **Charts:** Altair through `st.altair_chart`, styled with `ui.chart_layout()`. Altair ships with Streamlit, so there is no new dependency. `st.bar_chart` also follows the palette through `chartCategoricalColors` in the config.
+- **Theme:** `.streamlit/config.toml`, with a `[theme.light]` and a `[theme.dark]` section. Every page gets it without code. Run the app from the repository root (`streamlit run app/Home.py`) so Streamlit finds the file.
+- **Helpers:** `app/ui.py`. Every page calls `apply_theme()`; the other helpers are optional and come with the Task 3 restyle.
+- **Charts:** Altair through `st.altair_chart`, styled with `ui.chart_layout()`. Altair ships with Streamlit, so there is no new dependency. `st.bar_chart` follows the palette through `chartCategoricalColors` in the config.
 
 Owners: Ammar (S1), Ahmed (S2), Sama (S3), Mahmood (S4), Sami (S5).
 
+## Light and dark mode
+
+- Streamlit first opens the app in the visitor's system setting: light on a computer in light mode, dark on one in dark mode.
+- The **Light / Dark** button at the top of the sidebar (added by `apply_theme()`) switches the mode on every page and keeps the choice after a reload. The app menu (top right) can switch too.
+- The button writes Streamlit's own theme setting in the browser (`stActiveTheme-<page path>-v2` in localStorage). This setting is internal to Streamlit 1.66, so **re-check the button after any Streamlit upgrade**. If the setting is missing or cannot be written, the button stays hidden and the app menu still works.
+- **All report screenshots use the same mode (light by default), so the figures look consistent.** Pick Light with the button before capturing.
+
 ## Palette
 
-Three colours on 60-30-10: background 60%, structure 30%, accent 10%. Contrast is the WCAG ratio: body text needs 4.5:1, large text and graphics 3:1.
+60-30-10: background 60%, structure 30%, accent 10%. The ratios are WCAG contrast, checked with a script. Targets: body text 7:1, other text 4.5:1, bars and borders 3:1.
+
+### Light (default)
 
 | Hex | Role | Where it is used | Contrast |
 |---|---|---|---|
-| `#FFF8EF` | Background (60%) | Page background | Body text `#1E6B5C` on it: 6.0:1 |
-| `#FFFFFF` | Cards | KPI cards, chart and table cards, inputs | `#1E6B5C` on it: 6.3:1 |
-| `#1E6B5C` | Structure (30%) and body text | Sidebar, body text, dark KPI card, main chart series | `#FFF8EF` on it: 6.0:1 |
-| `#FF9B71` | Accent (10%) | Selected menu item, main buttons, the top item in a chart | `#13302A` on it: 6.9:1. White on it: 2.1:1, so never white text |
-| `#13302A` | Text on peach | Selected menu item, main buttons | 6.9:1 on `#FF9B71` |
-| `#FFF8EF` | Text on green | Sidebar, dark KPI card | 6.0:1 on `#1E6B5C` |
-| `#3F6B61` | Muted text | Line above the page title, notes, axis labels | 5.7:1 on `#FFF8EF`, 6.0:1 on white |
-| `#EFE3D3` | Borders | Card borders | Decorative, no text on it |
-| `#F7EEE2` | Chart grid | Grid lines | Decorative |
-| `#FF9B71` | Chart highlight | The one top or most important item | 2.1:1 on white, so the value is also shown as text |
-| `#A8CBC2` | Other bars | Every bar except the highlighted one | 1.8:1 on white, so the value is also shown as text |
-| `#6FA89A` | Second series | Franchise office next to agency (`#1E6B5C`) | 2.7:1 on white, so the value is also shown as text |
-| `#1E8A4C` | Health check OK | `status_dot(True)` on Home | 4.4:1 on white, 4.2:1 on `#FFF8EF` |
-| `#BD4043` | Errors | `status_dot(False)`; `st.error` keeps Streamlit's own red | 5.3:1 on white, 5.0:1 on `#FFF8EF` |
+| `#EFF1F4` | Background (60%) | Page background | Body text on it 15.6:1 |
+| `#FFFFFF` | Cards | KPI cards, chart and table cards, inputs | Body text on it 17.7:1 |
+| `#2B333E` | Structure (30%) | Sidebar, highlighted KPI card, main chart series | White text on it 12.8:1 |
+| `#131922` | Body text; text on the accent | Text, headings, main button text, selected page | 15.6:1 on background, 4.9:1 on the accent |
+| `#616770` | Muted text | Line above the title, notes, chart axes and legends | 5.0:1 on background, 5.7:1 on white |
+| `#DC6045` | Accent (10%) | Selected page, main buttons, the top item in a chart | Bar on white 3.6:1. Never text (3.2:1 on the background) |
+| `#E3806A` | Main button hover | A lighter accent, so the text stays readable | Body text on it 6.4:1 |
+| `#FFFFFF` | Text on structure | Sidebar, highlighted KPI card | 12.8:1 on `#2B333E` |
+| `#D2D4D9` | Borders | Card borders | Decorative (1.3:1) |
+| `#E3E6EA` | Chart grid | Grid lines | Decorative |
+| `#797E85` | Other bars | Every bar except the highlighted one | 4.1:1 on white |
+| `#B1B5BA` | Second series | Franchise next to agency (`#2B333E`) | 2.1:1 on white, so values are labelled |
+| `#18794E` | Status OK | Tick in `status_dot(True)` | 4.8:1 on background |
+| `#A61B29` | Errors | `st.error` text and the cross in `status_dot(False)` | 5.8:1 on the error tint, 6.6:1 on background |
+
+### Dark (optional)
+
+| Hex | Role | Where it is used | Contrast |
+|---|---|---|---|
+| `#171C23` | Background | Page background | Body text on it 13.8:1 |
+| `#2B333E` | Cards and sidebar | KPI, chart and table cards, inputs, sidebar | Body text on it 10.3:1 |
+| `#E3E7ED` | Body text; main chart series | Text, headings, main series | 13.8:1 on background, 10.3:1 on cards |
+| `#FFFFFF` | White text | Sidebar, KPI numbers | 12.8:1 on `#2B333E` |
+| `#9DA3AA` | Muted text | Line above the title, notes, chart axes and legends | 5.0:1 on cards, 6.7:1 on background |
+| `#DC6045` | Accent | Selected page, main buttons, top chart item, 2px border of the highlighted KPI card | 3.5:1 on cards, 4.7:1 on background |
+| `#131922` | Text on the accent | Main button text, selected page | 4.9:1 on the accent, 6.4:1 on the hover `#E3806A` |
+| `#616872` | Borders | Card borders | 3.0:1 on background |
+| `#3D4652` | Chart grid | Grid lines | Decorative |
+| `#7C8795` | Other bars | Every bar except the highlighted one | 3.5:1 on cards |
+| `#AEB6C0` | Second series | Franchise next to agency (`#E3E7ED`) | 6.2:1 on cards |
+| `#5BC88F` | Status OK | Tick in `status_dot(True)` | 6.1:1 on cards |
+| `#FF9AA2` | Errors | `st.error` text and the cross in `status_dot(False)` | 6.3:1 on the error tint and on cards |
+
+The main series in dark mode is `#E3E7ED`, not `#7C8795`: it reads better (10.3:1 against 3.5:1 on the cards) and stays clearly apart from the other bars.
 
 Rules:
 
-- Three colours on 60-30-10: cream background, green structure, peach accent.
-- The accent goes only on the most important element: the selected menu item, the main button, the top item in a chart.
-- Never peach for errors. Errors use Streamlit's red.
-- Peach is a fill, never text. Text on peach is `#13302A`.
+- Three colours on 60-30-10: background, structure, accent.
+- The accent goes only on the most important element: the selected page, the main button, the top item in a chart.
+- The accent is never text, and text on the accent is `#131922`. The main button gets lighter on hover, because a darker accent would drop below 4.5:1.
+- Never the accent for errors. Errors keep their own red (light `#A61B29`, dark `#FF9AA2`) and always come with text or an icon, never colour alone.
+- Series greys differ by lightness (18 OKLab units apart in light, 15.4 in dark), and charts add a legend and value labels, so colour never works alone.
 
 ## Typography
 
@@ -47,9 +77,9 @@ Both load from Google Fonts through `theme.font` and `theme.headingFont` in `con
 
 ## Page layout
 
-1. Green sidebar with the page list. User pages first, then an **Admin** section with Data quality. Sidebar sections need `st.navigation`, so they come with the Task 3 restyle; today the sidebar lists `app/pages/` in file order.
+1. Sidebar in the structure colour with the page list and the Light / Dark button at the top. User pages first, then an **Admin** section with Data quality. Sidebar sections need `st.navigation`, so they come with the Task 3 restyle; today the sidebar lists `app/pages/` in file order.
 2. A question as the title, with a small muted line above it: `page_header("Warehouse", "Are viewings growing each month?")`.
-3. A row of 3–4 KPI cards: `kpi_card(label, value, note)` in `st.columns`. `dark=True` gives the dark green card.
+3. A row of 3–4 KPI cards: `kpi_card(label, value, note)` in `st.columns`. `dark=True` gives the highlighted card: filled `#2B333E` in light mode, a 2px accent border in dark mode, the same size either way.
 4. Charts in two-column cards: `st.columns(2)`, one `card(question)` per chart.
 5. Tables in cards: `card(question)` around `st.dataframe`.
 
@@ -57,9 +87,10 @@ Both load from Google Fonts through `theme.font` and `theme.headingFont` in `con
 
 1. The card title states the question the chart answers, for example "Which agents convert best?". The chart itself has no title.
 2. Both axes are labelled, with units: "Viewings (count)", "Offer rate (%)", "Price per m² (BHD)".
-3. One highlighted item in peach (the top or most important one); the rest neutral `#A8CBC2`. Agency against franchise uses `#1E6B5C` and `#6FA89A`.
-4. Values appear as labels or in a table next to the chart: the pale fills are under 3:1 on white, so colour never carries a number alone.
+3. One highlighted item in the accent (the top or most important one); the other bars in the mode's grey. Agency against franchise uses the main and second series.
+4. Values appear as labels or in a table next to the chart: the light second series is only 2.1:1 on white, so colour never carries a number alone.
 5. No ETL statistics on user pages. They go to Data quality.
+6. Charts follow the active mode: series colours come from `config.toml`, chart text and grid from `apply_theme()`. Never write a colour into a chart except through `highlight()`.
 
 ## Using app/ui.py
 
@@ -68,7 +99,7 @@ import altair as alt
 import streamlit as st
 from ui import apply_theme, card, chart_layout, highlight, kpi_card, page_header
 
-apply_theme()
+apply_theme()  # already at the top of every page
 page_header("Warehouse", "How are viewings going?")
 
 col1, col2, col3 = st.columns(3)
@@ -78,17 +109,17 @@ with col1:
 left, right = st.columns(2)
 with left:
     with card("Which agents convert best?"):
-        chart = alt.Chart(agents).mark_bar().encode(
+        bars = alt.Chart(agents).mark_bar().encode(
             x=alt.X("offer_rate:Q", title="Offer rate (%)"),
             y=alt.Y("agent:N", title="Agent", sort="-x"),
-            color=highlight("agent", best_agent),
         )
-        st.altair_chart(chart_layout(chart))
+        st.altair_chart(chart_layout(highlight(bars, "agent", best_agent)))
 ```
 
-- `apply_theme()` adds the CSS the config cannot express: the selected sidebar item in peach, `#13302A` text on main buttons, a green label on the selected tab, and white 12px cards. Until a page calls it, Streamlit draws white text on peach buttons (2.1:1) and a peach label on the selected tab (2.0:1).
-- `status_dot(ok)` returns HTML for a health check: `st.html(status_dot(res["ok"]) + " Supabase PostgreSQL")`.
-- The colours are constants: `ui.PEACH`, `ui.GREEN`, `ui.MAIN_SERIES`, `ui.SECOND_SERIES`, `ui.OTHER_BARS`, `ui.MUTED`.
+- `apply_theme()` adds the CSS the config cannot express and the Light / Dark button, once per run: the selected page in the accent with dark text, `#131922` on main buttons with a lighter hover, body-text tab labels and slider values, card colours and muted chart text.
+- `highlight(chart, field, value)` puts one bar in the accent and the rest in the mode's grey. Use it on the bars before adding a text layer.
+- `status_dot(ok)` returns HTML for a green tick or a red cross, so the state never depends on colour alone.
+- The colours are `ui.ACCENT`, `ui.STRUCTURE` and the `ui.LIGHT` / `ui.DARK` dictionaries (`text`, `muted`, `main_series` and so on). In CSS and inline styles, write a colour that differs by mode as `light-dark(<light>, <dark>)`.
 
 ## Chart plan
 
