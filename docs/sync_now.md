@@ -76,3 +76,12 @@ The page reads its Databricks settings (host, token, SQL warehouse ID, job ID) f
 **on_sync_click()** is the button callback. It sets running = True in st.session_state, and the button is drawn with disabled=running, so it is greyed out and a second run cannot start while one is active.
 
 **The Sync now flow.** The page first reads the "before" numbers (before the button code, so they are the state before any run). When the button is clicked, it calls trigger_job() and wait_for_run(). If the result is SUCCESS, it reads the numbers again and shows Before and After. If the result is anything else, it shows "Job ended with: <state>". If any call raises an error, it shows "Sync failed: <error type>". A finally block always sets running back to False, so the button never stays locked, and st.rerun() redraws the page. The result is stored in st.session_state so it survives that rerun.
+
+## Check run (Week 4, 1 Dec 2026) — check only, not the reference run
+
+- Purpose: confirm the new task parameter `run_id = {{job.run_id}}` on all three tasks of `sama_sync_now`.
+- Run 139729159133543, started 1 Dec 2026 01:04 (Bahrain), Succeeded in 3 min 31 s.
+- `real_estate.staging.etl_step_log` now logs run_id 139729159133543 for every step (bronze_load 8, typing 8, cleansing 8, dedup 3, reconciliation 3 rows) instead of `manual-…`.
+- Live fact_viewing after this run: 59 (57 from the reference run plus TEST viewings 4031 and 4032).
+- The report keeps every count from reference run 1053638527435998 (Mon 23 Nov 2026); Table 6 is unchanged.
+- Gold notebook committed as source `databricks/03_gold_star.sql` (commit 50aeea6); job export with run_id (commit 07097e1).
