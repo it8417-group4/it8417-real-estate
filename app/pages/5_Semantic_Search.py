@@ -15,10 +15,13 @@ from google.genai import errors as genai_errors
 # path works both locally and on Streamlit Cloud, whatever folder the app is started from.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "vector"))
 from semantic_search import search  # noqa: E402  (import after the path is set)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
+from ui import apply_theme  # noqa: E402  (import after the path is set)
 
 EXAMPLE_QUERY = "3-bedroom near the beach with a garden"
 
 st.set_page_config(page_title="Semantic Search", layout="wide")
+apply_theme()
 st.title("Semantic Search")
 st.caption(
     "Searches property descriptions by meaning (Gemini embeddings in pgvector, ranked by "

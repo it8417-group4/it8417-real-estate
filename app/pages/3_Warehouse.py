@@ -1,7 +1,14 @@
+import sys
 import time
+from pathlib import Path
 import requests
 import streamlit as st
 import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
+from ui import apply_theme  # noqa: E402  (import after the path is set)
+
+apply_theme()
 
 st.title("Warehouse")
 

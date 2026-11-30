@@ -3,9 +3,17 @@
 # excluded columns, data quality tests and the time of the last run.
 # Table and column names come from docs/staging_contract.md.
 # Secrets come from st.secrets only ([databricks] host, http_path, token); they are never shown.
+import sys
+from pathlib import Path
+
 import pandas as pd
 import streamlit as st
 from databricks import sql as databricks_sql
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
+from ui import apply_theme  # noqa: E402  (import after the path is set)
+
+apply_theme()
 
 CATALOG = "real_estate"
 STEP_ORDER = ["bronze_load", "typing", "cleansing", "dedup", "reconciliation"]

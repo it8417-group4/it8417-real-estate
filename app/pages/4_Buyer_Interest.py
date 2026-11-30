@@ -1,10 +1,16 @@
+import sys
 from datetime import datetime, timezone
+from pathlib import Path
 from uuid import uuid4
 import streamlit as st
 import psycopg2
 from pymongo import MongoClient
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
+from ui import apply_theme  # noqa: E402  (import after the path is set)
+
 st.set_page_config(page_title="Buyer Interest", page_icon="🏠")
+apply_theme()
 
 st.title("🏠 Buyer Interest Dashboard")
 st.write("Property details from PostgreSQL and buyer interest from MongoDB.")

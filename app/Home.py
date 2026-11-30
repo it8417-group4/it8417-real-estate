@@ -1,6 +1,7 @@
 # Entry page of the Streamlit app: live health check for all four databases.
 # Each check connects, counts the rows of one table, and times the round trip.
 # Secrets come from st.secrets only (Streamlit Cloud settings, or .streamlit/secrets.toml locally).
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -10,7 +11,11 @@ import streamlit as st
 from databricks import sql as databricks_sql
 from pymongo import MongoClient
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # app/, where the shared ui.py lives
+from ui import apply_theme  # noqa: E402  (import after the path is set)
+
 st.set_page_config(page_title="IT8417 Real Estate")
+apply_theme()
 
 st.title("IT8417 Real Estate Integration Dashboard")
 st.write(

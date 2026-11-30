@@ -8,14 +8,20 @@
 # its own short-lived connection for one parameterized INSERT; every read stays read-only.
 # The connection string comes from st.secrets only (SUPABASE_POOLER_URL) and is never shown.
 import datetime as dt
+import sys
 from decimal import Decimal
+from pathlib import Path
 
 import pandas as pd
 import psycopg2
 import psycopg2.errors
 import streamlit as st
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
+from ui import apply_theme  # noqa: E402  (import after the path is set)
+
 st.set_page_config(page_title="Operational", layout="wide")
+apply_theme()
 
 AGENCY, FRANCHISE, BOTH = "agency_listings", "franchise_office", "Side by side"
 

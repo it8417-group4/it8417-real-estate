@@ -68,10 +68,29 @@ button[data-testid^="stBaseButton-primary"] * {{ color: {TEXT_ON_PEACH} !importa
 
 
 def apply_theme():
-    """Add the Fresh Palm CSS that config.toml cannot express. Call it once at
-    the top of a page. The fonts and the sidebar colour come from config.toml,
-    which this Streamlit version supports, so nothing is loaded here."""
+    """Add the Fresh Palm CSS that config.toml cannot express. Call it at the
+    top of a page, after st.set_page_config. The CSS goes in once per run, so a
+    second call in the same run does nothing. The fonts and the sidebar colour
+    come from config.toml, which this Streamlit version supports."""
+    ctx = _run_context()
+    run = getattr(ctx, "cursors", None)  # Streamlit makes a new one for every run
+    if run is not None and getattr(ctx, "_fresh_palm_run", None) is run:
+        return
+    try:
+        ctx._fresh_palm_run = run
+    except AttributeError:  # no run context: just add the CSS
+        pass
     st.html(_CSS)
+
+
+def _run_context():
+    # Streamlit's context for the current run, or None if this Streamlit version
+    # keeps it elsewhere (apply_theme then adds the CSS on every call).
+    try:
+        from streamlit.runtime.scriptrunner import get_script_run_ctx
+        return get_script_run_ctx(suppress_warning=True)
+    except Exception:
+        return None
 
 
 def page_header(eyebrow, title):
