@@ -1,0 +1,20 @@
+# Fresh Palm theme. Palette, rules and chart plan: docs/design.md.
+# 60-30-10: background 60%, structure (sidebar) 30%, accent 10%.
+
+[theme]
+base = "light"
+backgroundColor = "#FFF8EF"           # background, 60%
+secondaryBackgroundColor = "#FFFFFF"  # cards and inputs
+primaryColor = "#FF9B71"              # accent, 10%: selected item, main buttons, top item in a chart
+textColor = "#1E6B5C"
+# Google Fonts, written as "<family>:<stylesheet URL>". Streamlit adds a sans-serif
+# fallback itself; the heading font names its serif fallback before the colon.
+font = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+headingFont = "Fraunces, serif:https://fonts.googleapis.com/css2?family=Fraunces:wght@600&display=swap"
+headingFontWeights = 600
+# Series colours for st.bar_chart and Altair: main series, second series (franchise), other bars.
+chartCategoricalColors = ["#1E6B5C", "#6FA89A", "#A8CBC2"]
+
+[theme.sidebar]
+backgroundColor = "#1E6B5C"  # structure, 30%
+textColor = "#FFF8EF"
