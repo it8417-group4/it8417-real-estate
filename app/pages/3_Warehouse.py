@@ -8,6 +8,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
 from ui import apply_theme  # noqa: E402  (import after the path is set)
 
+st.set_page_config(layout="wide", page_title="Warehouse")
 apply_theme()
 
 st.title("Warehouse")

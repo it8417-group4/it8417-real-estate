@@ -14,7 +14,7 @@ from pymongo import MongoClient
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # app/, where the shared ui.py lives
 from ui import apply_theme  # noqa: E402  (import after the path is set)
 
-st.set_page_config(page_title="IT8417 Real Estate")
+st.set_page_config(page_title="IT8417 Real Estate", layout="wide")
 apply_theme()
 
 st.title("IT8417 Real Estate Integration Dashboard")
