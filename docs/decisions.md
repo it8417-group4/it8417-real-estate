@@ -37,6 +37,7 @@
 | 30 Nov 2026 | Ahmed (S2) | Design system changed from Fresh Palm to Ink and Vermilion (#EFF1F4 / #2B333E / #DC6045) with an optional dark mode (#171C23); see [docs/design.md](design.md) | More neutral base per the 60-30-10 rule | All page owners |
 | 1 Dec 2026 | Sama (S3) | Gold notebook committed as Databricks SQL source `databricks/03_gold_star.sql`, replacing the JSON export stored as 03_gold_star.py | It is a SQL notebook; source format is readable on GitHub and shows clean diffs | databricks/03_gold_star.sql |
 | 1 Dec 2026 | Ammar (S1), agreed with Sama (S3) | After the redesign, one new TEST viewing added through the form on the Operational page (cloud URL) for Figure 30 also serves Sama's Figures 32–33 (Sync now); sections 6.2 and 6.4 name that one viewing ID. Ammar posts the ID in the group before Sama presses Sync now | Week 3 left two test IDs (4031 in the 24 Nov live Sync now test, 4032 in Figure 30). One new row explains Figures 30, 32 and 33 together; test rows are reported apart (team rule 9) and nothing in production is deleted | Ammar (S1), Sama (S3) |
+| 1 Dec 2026 | Sama (S3) | Removed the Week 1 Sync now prototype: job sama_sync_test_job, table gold.sync_test_log and databricks/sync_test_job.py | Not used since the page moved to sama_sync_now; history stays in git | Sama (S3) |
 ## Week 3 — MongoDB Script Cleanup (S4)
 
 Date: 22 November 2026

@@ -59,7 +59,8 @@ Full reload on demand. Every run rebuilds bronze, staging and gold from scratch 
 ## Things to know
 - Databricks times are UTC; Bahrain is UTC+3.
 - Free Edition: one 2XS warehouse and a daily compute quota, so never run the job in a loop.
-- The old Week 1 test job (sama_sync_test_job) is no longer used by the page.
+- Since 1 Dec 2026 each task of sama_sync_now gets the parameter run_id = {{job.run_id}}, so bronze and staging log in staging.etl_step_log the same run ID that run-now returns to the page.
+- The Week 1 test job (sama_sync_test_job), its notebook databricks/sync_test_job.py and the table gold.sync_test_log were removed on 1 Dec 2026 (see docs/decisions.md).
 
 ## Code walkthrough (app/pages/3_Warehouse.py)
 

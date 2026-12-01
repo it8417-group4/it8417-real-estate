@@ -93,7 +93,7 @@ Sign in to the group's Databricks Free Edition workspace https://dbc-4dcc7087-09
 - Catalog `real_estate` with schemas `bronze`, `staging`, `gold` (`databricks/00_setup_catalog.sql`)
 - Bronze: `bronze.<schema>__<table>` for all 8 source tables, e.g. `bronze.agency_listings__property`, `bronze.franchise_office__unit`; load log `bronze.etl_load_log`
 - Staging (contract `docs/staging_contract.md`, confirmed by Sama (S3) on 22 Nov 2026): `stg_property`, `stg_agent`, `stg_viewing`, `map_property`, `map_agent`, `excluded_columns`, `etl_step_log`, `dq_checks`
-- Gold: `fact_viewing`, `dim_property`, `dim_agent`, `dim_office`, `dim_date` (owner: Sama, S3), see `docs/star_schema.md`; layer counts in `databricks/05_layer_counts.sql`; the old test table `gold.sync_test_log` is no longer used by the page
+- Gold: `fact_viewing`, `dim_property`, `dim_agent`, `dim_office`, `dim_date` (owner: Sama, S3), see `docs/star_schema.md`; layer counts in `databricks/05_layer_counts.sql`
 - Job: `sama_sync_now`, tasks `bronze` → `staging` → `gold`, about 4 minutes per run (reference run of 23 Nov 2026: 3 min 56 s, see `docs/sync_now.md`) (owner: Sama, S3)
 
 **How to run it**
