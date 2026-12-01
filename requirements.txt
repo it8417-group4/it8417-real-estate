@@ -5,5 +5,14 @@ pymongo
 databricks-sql-connector
 requests==2.34.2
 google-genai==2.33.0
+sentence-transformers==6.2.0
+# CPU-only PyTorch: the Linux build on PyPI pulls in large GPU libraries, so Linux (Streamlit
+# Cloud) gets the CPU wheel by its direct URL, one line per Python version. An extra package
+# index is not used because it can also supply older versions of our other packages.
+# On Windows and macOS the PyPI build is already without CUDA.
+torch @ https://download.pytorch.org/whl/cpu/torch-2.14.1%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl ; sys_platform == "linux" and python_version == "3.12"
+torch @ https://download.pytorch.org/whl/cpu/torch-2.14.1%2Bcpu-cp313-cp313-manylinux_2_28_x86_64.whl ; sys_platform == "linux" and python_version == "3.13"
+torch @ https://download.pytorch.org/whl/cpu/torch-2.14.1%2Bcpu-cp314-cp314-manylinux_2_28_x86_64.whl ; sys_platform == "linux" and python_version == "3.14"
+torch==2.14.1 ; sys_platform != "linux"
 numpy==2.5.4
 pandas==3.1.0
