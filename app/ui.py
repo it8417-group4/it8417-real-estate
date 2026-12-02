@@ -1,49 +1,63 @@
-"""Ink and Vermilion design system: shared helpers for the Streamlit pages.
+"""Corona design system: shared helpers for the Streamlit pages.
 
-.streamlit/config.toml gives every page the light theme (the default), the
-optional dark theme and the two Google fonts (Fraunces for headings, IBM Plex
-Sans for body text). This module adds what the config cannot do. Every helper
-is optional: a page that does not call them keeps working as before.
+.streamlit/config.toml gives every page the two themes: dark (the main look, dark
+magenta) and light (derived from it, for report screenshots), and the two Google
+fonts (Fraunces for headings and big numbers, IBM Plex Sans for body text). This
+module adds what the config cannot do. Every helper is optional: a page that does
+not call them keeps working as before.
 
 Colours that differ between light and dark are written as CSS light-dark(), so
 the browser picks the right one for the active theme without a rerun. Chart
-colours come from the active theme as well. Palette, contrast checks and chart
-plan: docs/design.md.
+colours come from the theme's chartCategoricalColors (see SERIES_ROLES), so charts
+follow the active theme as well. Palette, contrast checks and page structure:
+docs/design.md.
 
     from ui import apply_theme, page_header, kpi_card
 
     apply_theme()
-    page_header("Warehouse", "Are viewings growing each month?")
+    page_header("For office managers · Warehouse", "How are the offices doing?")
 """
 
+import json
 import re
 from html import escape
 
 import streamlit as st
 
-# --- Palette (60-30-10: background, structure, accent) ---------------------------
-ACCENT = "#DC6045"          # only on the most important element, in both themes
-ACCENT_HOVER = "#E3806A"    # lighter on hover: a darker hover would drop below 4.5:1
-TEXT_ON_ACCENT = "#131922"
-STRUCTURE = "#2B333E"       # sidebar and the dark KPI card, in both themes
-TEXT_ON_STRUCTURE = "#FFFFFF"
-HIGHLIGHT = ACCENT          # chart: only the top or most important item
+# --- Palette "Corona" ------------------------------------------------------------------
+# Dark is the main look; light is derived from it. The accent (magenta) goes only on
+# the most important element: the main button, the selected page, the one highlighted
+# item in a chart. Text on the accent is white. Errors keep their own red, never magenta.
+TEXT_ON_ACCENT = "#FFFFFF"
+SIDEBAR = "#191C24"          # the sidebar is dark in both themes
+SIDEBAR_TEXT = "#E8EAF0"
+STATUS_OK = "#198754"        # status only (the tick in status_dot)
 
-LIGHT = {  # the default theme
-    "background": "#EFF1F4", "card": "#FFFFFF", "text": "#131922", "muted": "#616770",
-    "border": "#D2D4D9", "grid": "#E3E6EA", "main_series": "#2B333E", "second_series": "#B1B5BA",
-    "other_bars": "#797E85", "ok": "#18794E", "failed": "#A61B29",
+DARK = {  # the main look
+    "background": "#0F1015", "card": "#191C24", "feature": "#262A3B", "text": "#E8EAF0",
+    "muted": "#8F94A3", "border": "#2C2F3E", "track": "#24273A",
+    "accent": "#D92674", "accent_hover": "#B51E5F", "accent_text": "#F06AA6", "accent_tint": "#3A1830",
+    "grid_line": "#24273A", "other_bars": "#6C7183", "second_series": "#0DCAF0", "main_series": "#B5B9C6",
+    "ok": STATUS_OK, "failed": "#FF9AA2",
 }
-DARK = {
-    "background": "#171C23", "card": "#2B333E", "text": "#E3E7ED", "muted": "#9DA3AA",
-    "border": "#616872", "grid": "#3D4652", "main_series": "#E3E7ED", "second_series": "#AEB6C0",
-    "other_bars": "#7C8795", "ok": "#5BC88F", "failed": "#FF9AA2",
+LIGHT = {  # derived from dark, for the report screenshots
+    "background": "#F4F5F8", "card": "#FFFFFF", "feature": "#ECEEF4", "text": "#191C24",
+    "muted": "#5C6070", "border": "#E1E3EA", "track": "#EEF0F4",
+    "accent": "#AF1763", "accent_hover": "#8F1252", "accent_text": "#AF1763", "accent_tint": "#FBE3EE",
+    "grid_line": "#EEF0F4", "other_bars": "#84899A", "second_series": "#0A8FB0", "main_series": "#191C24",
+    "ok": STATUS_OK, "failed": "#A61B29",
 }
-# Order of chartCategoricalColors in config.toml (the same in both themes).
-SERIES_ROLES = ("main series", "second series", "other bars")
+# Order of chartCategoricalColors in config.toml. A chart that colours a field with
+# alt.Scale(domain=list(SERIES_ROLES)) gets the active theme's colour for each role,
+# so it follows Light and Dark in the browser without a rerun.
+SERIES_ROLES = ("main series", "second series", "other bars", "text", "accent")
 
 HEADING_FONT = "Fraunces, serif"
 BODY_FONT = "IBM Plex Sans, sans-serif"
+
+_HOUSE = ("url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' "
+          "fill='none' stroke='%23E8EAF0' stroke-width='2' stroke-linejoin='round'%3E%3Cpath "
+          "d='M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z'/%3E%3C/svg%3E\")")
 
 
 def _both(name):
@@ -53,61 +67,125 @@ def _both(name):
 
 _CSS = f"""
 <style>
-/* Sidebar (the same in both themes): the selected page in the accent with dark
-   text. The other pages in full white, because Streamlit dims them to 75%. */
-[data-testid="stSidebarNavLink"] * {{ color: {TEXT_ON_STRUCTURE} !important; }}
+/* Sidebar (dark in both themes): a small house icon and the app name above the page
+   links; the selected page is a magenta pill with white text. */
+[data-testid="stSidebarNav"]::before {{
+    content: "Real Estate Dashboard"; display: block; margin: .25rem 1rem .75rem;
+    padding-left: 1.6rem; background: {_HOUSE} no-repeat left center / 1.1rem;
+    color: {SIDEBAR_TEXT}; font: 600 1rem/1.6 {HEADING_FONT};
+}}
+[data-testid="stSidebarNavLink"] * {{ color: {SIDEBAR_TEXT} !important; }}
+[data-testid="stSidebarNavLink"] {{ border-radius: 999px !important; }}
 [data-testid="stSidebarNavLink"][aria-current="page"],
-[data-testid="stSidebarNavLink"][aria-current="page"]:hover {{ background: {ACCENT} !important; }}
+[data-testid="stSidebarNavLink"][aria-current="page"]:hover {{ background: {_both("accent")} !important; }}
 [data-testid="stSidebarNavLink"][aria-current="page"] * {{ color: {TEXT_ON_ACCENT} !important; }}
 
-/* Main buttons: dark text on the accent, and a lighter accent on hover. */
+/* Main buttons: white text on the accent, a darker accent on hover (more contrast). */
 button[data-testid^="stBaseButton-primary"],
 button[data-testid^="stBaseButton-primary"] * {{ color: {TEXT_ON_ACCENT} !important; }}
 button[data-testid^="stBaseButton-primary"]:hover,
 button[data-testid^="stBaseButton-primary"]:active {{
-    background: {ACCENT_HOVER} !important;
-    border-color: {ACCENT_HOVER} !important;
+    background: {_both("accent_hover")} !important;
+    border-color: {_both("accent_hover")} !important;
 }}
+/* The selected option of a segmented control: a magenta pill with white text. */
+button[data-variant="segmented_control"][aria-checked="true"],
+button[data-variant="segmented_control"][aria-checked="true"]:hover {{
+    background: {_both("accent")} !important; border-color: {_both("accent")} !important;
+}}
+button[data-variant="segmented_control"][aria-checked="true"],
+button[data-variant="segmented_control"][aria-checked="true"] * {{ color: {TEXT_ON_ACCENT} !important; }}
 
-/* The accent is never text (only 3.2:1 on the light background): other buttons
-   keep their text colour on hover, and the selected tab and slider values use
-   the body text colour. The accent line under the selected tab stays. */
+/* The accent as text needs its own tone (dark #F06AA6): other buttons keep their text
+   colour on hover, and the selected tab and slider values use the body text colour.
+   The accent line under the selected tab stays. */
 button[data-testid^="stBaseButton-secondary"]:hover,
 button[data-testid^="stBaseButton-secondary"]:hover *,
 [data-testid="stTab"][aria-selected="true"],
 [data-testid="stTab"][aria-selected="true"] *,
 [data-testid="stSliderThumbValue"] {{ color: {_both("text")} !important; }}
+[data-testid="stPageLink-NavLink"] {{ border: 1px solid {_both("border")}; border-radius: 10px; }}
 
-/* Chart text (every Altair and st.bar_chart chart) in the muted grey, because
-   Streamlit's axis grey is only 3.7:1 on white; a quiet grid. */
+/* Chart text (Altair and st.bar_chart) in the muted grey, and a quiet grid. Value labels
+   take their colour in the chart itself (value_labels), so they need no CSS. */
 .vega-embed .role-axis-label text, .vega-embed .role-axis-title text,
 .vega-embed .role-legend-label text, .vega-embed .role-legend-title text {{
     fill: {_both("muted")} !important;
 }}
-.vega-embed .role-axis-grid path, .vega-embed .role-axis-grid line {{ stroke: {_both("grid")} !important; }}
-/* Value labels on bars (Altair text marks) in the body text colour, so they read in both themes. */
-.vega-embed .mark-text.role-mark text {{ fill: {_both("text")} !important; }}
+.vega-embed .role-axis-grid path, .vega-embed .role-axis-grid line {{ stroke: {_both("grid_line")} !important; }}
 
-/* Cards: card() containers have the card colour and 12px corners. Forms get the
-   same border and corners but keep their background, so inputs stay visible. */
+/* Cards: card() containers, 14px corners. Feature cards are a step lighter (dark) or
+   darker (light); accent cards have a 2px magenta border. Forms get the same corners. */
 [class*="st-key-ui-card-"] {{ background: {_both("card")}; }}
+[class*="st-key-ui-card-feature-"] {{ background: {_both("feature")}; }}
 [class*="st-key-ui-card-"],
 [data-testid="stForm"] {{
     border-color: {_both("border")} !important;
-    border-radius: 12px !important;
+    border-radius: 14px !important;
 }}
+[class*="st-key-ui-card-accent-"] {{ border: 2px solid {_both("accent")} !important; }}
 
-/* Light/Dark toggle in structure colours, at the top left of the sidebar (in the
-   header row, beside the collapse arrow). Without :has() it stays under the menu. */
+/* Small HTML pieces used by the pages. */
+.ui-muted {{ color: {_both("muted")}; }}
+.ui-insight {{ margin: .25rem 0 0; color: {_both("muted")}; font: 400 .9rem/1.45 {BODY_FONT}; }}
+.ui-insight strong {{ color: {_both("text")}; font-weight: 600; }}
+.ui-source {{ margin: .35rem 0 0; color: {_both("muted")}; font: 400 .78rem/1.4 {BODY_FONT}; }}
+.ui-label {{ margin: 0 0 .5rem; color: {_both("muted")}; font: 600 .78rem/1.4 {BODY_FONT};
+    letter-spacing: .08em; text-transform: uppercase; }}
+.ui-chip {{ display: inline-block; padding: .3rem .75rem; border: 1px solid {_both("border")};
+    border-radius: 999px; background: {_both("card")}; color: {_both("muted")};
+    font: 500 .85rem/1.3 {BODY_FONT}; }}
+/* Ranked lists (ranked_list): rank, name and detail on one line, an inline bar under it.
+   The first row is the one highlighted item: magenta rank and bar. */
+.ui-list {{ list-style: none; margin: 0 !important; padding: 0 !important; font-family: {BODY_FONT}; }}
+.ui-list li {{ padding: .5rem .25rem; border-bottom: 1px solid {_both("border")}; }}
+.ui-list li:last-child {{ border-bottom: none; }}
+.ui-list .ui-line {{ display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: .75rem;
+    row-gap: .1rem; align-items: baseline; }}
+.ui-list .ui-rank {{ color: {_both("muted")}; font-weight: 600; margin-right: .5rem; }}
+.ui-list .ui-detail {{ margin-left: auto; color: {_both("muted")}; font-size: .88rem; text-align: right;
+    white-space: nowrap; }}
+.ui-list .ui-top .ui-rank, .ui-accent-text {{ color: {_both("accent_text")}; }}
+.ui-list .ui-top .ui-track > span {{ background: {_both("accent")}; }}
+/* Highlighted rows (rows_highlighted): accent tint with a magenta edge, the detail under
+   the title. */
+.ui-list li.ui-row-hl {{ background: {_both("accent_tint")}; border-left: 3px solid {_both("accent")};
+    border-bottom: none; border-radius: 8px; margin-bottom: .4rem; padding: .6rem .75rem; }}
+.ui-list li.ui-row-hl .ui-detail {{ display: block; margin-top: .15rem; color: {_both("text")}; text-align: left; }}
+/* Search results (result_cards): one card per match with a score bar; the best match has a
+   2px magenta border and a magenta bar. */
+.ui-results {{ list-style: none; margin: 0 !important; padding: 0 !important; font-family: {BODY_FONT}; }}
+.ui-result {{ padding: .9rem 1rem; margin-bottom: .75rem; border: 1px solid {_both("border")};
+    border-radius: 14px; background: {_both("card")}; font-family: {BODY_FONT}; }}
+.ui-result.ui-best {{ border: 2px solid {_both("accent")}; padding: calc(.9rem - 1px) calc(1rem - 1px); }}
+.ui-result h4 {{ margin: 0 0 .25rem; padding: 0; font: 600 1.05rem/1.3 {HEADING_FONT}; }}
+.ui-result .ui-rank {{ color: {_both("muted")}; margin-right: .5rem; }}
+.ui-result.ui-best .ui-rank {{ color: {_both("accent_text")}; }}
+.ui-result .ui-detail {{ margin: 0; color: {_both("muted")}; font-size: .9rem; }}
+.ui-score {{ display: flex; align-items: center; gap: .75rem; margin-top: .5rem;
+    color: {_both("text")}; font-size: .85rem; font-weight: 500; white-space: nowrap; }}
+.ui-score .ui-track {{ flex: 1; margin: 0; }}
+/* The big search box in a feature panel (Semantic Search). */
+[class*="st-key-ui-card-feature-"] [data-testid="stTextInput"] input {{ font-size: 1.1rem; padding: .7rem .9rem; }}
+.ui-track {{ height: 6px; border-radius: 999px; background: {_both("track")}; overflow: hidden; margin: .35rem 0 0; }}
+.ui-track > span {{ display: block; height: 100%; border-radius: 999px; background: {_both("other_bars")}; }}
+.ui-best .ui-track > span {{ background: {_both("accent")}; }}
+/* KPI sparkline (kpi_card spark=...): the line in the main series colour, the peak in the accent. */
+.ui-spark {{ display: block; width: 46%; height: 2.4rem; overflow: visible; }}
+.ui-spark polyline {{ fill: none; stroke: {_both("main_series")}; stroke-width: 2; stroke-linejoin: round; }}
+.ui-spark circle {{ fill: {_both("accent")}; }}
+
+/* Light/Dark toggle at the top left of the sidebar (in the header row, beside the
+   collapse arrow). Without :has() it stays under the menu. */
 [data-testid="stElementContainer"]:has(#ui-theme-toggle) {{ position: static; }}
 .ui-theme-toggle {{
     position: absolute; top: 16px; left: 20px; z-index: 1;
     display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .8rem;
     border: 1px solid {DARK["muted"]}; border-radius: 999px; background: transparent;
-    color: {TEXT_ON_STRUCTURE}; font: 500 .85rem/1.2 {BODY_FONT}; cursor: pointer;
+    color: {SIDEBAR_TEXT}; font: 500 .85rem/1.2 {BODY_FONT}; cursor: pointer;
 }}
 .ui-theme-toggle:hover {{ background: rgba(255, 255, 255, .12); }}
-.ui-theme-toggle:focus-visible {{ outline: 2px solid {TEXT_ON_STRUCTURE}; outline-offset: 2px; }}
+.ui-theme-toggle:focus-visible {{ outline: 2px solid {SIDEBAR_TEXT}; outline-offset: 2px; }}
 .ui-theme-toggle[hidden] {{ display: none; }}
 .ui-theme-toggle svg {{ width: 1rem; height: 1rem; }}
 /* The toggle opens the app menu for a moment to pick the theme; keep it out of sight. */
@@ -282,61 +360,160 @@ def _run_context():
         return None
 
 
-def page_header(eyebrow, title):
-    """A small muted line above a big Fraunces title that asks a question,
-    for example page_header("Warehouse", "Are viewings growing each month?")."""
+def page_header(eyebrow, title, subtitle=""):
+    """A small uppercase eyebrow ("For buyers · Buyer interest") above a big Fraunces
+    title that asks a question, with an optional one-line subtitle."""
+    sub = (f'<p style="margin:.4rem 0 0; color:{_both("muted")}; font:400 1rem/1.5 {BODY_FONT};">'
+           f"{escape(str(subtitle))}</p>") if subtitle else ""
     st.html(
-        f'<p style="margin:0 0 .25rem; color:{_both("muted")}; font-family:{BODY_FONT}; '
-        f'font-size:.8rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase;">'
+        f'<p style="margin:0 0 .3rem; color:{_both("accent_text")}; font-family:{BODY_FONT}; '
+        f'font-size:.78rem; font-weight:600; letter-spacing:.08em; text-transform:uppercase;">'
         f"{escape(str(eyebrow))}</p>"
         f'<h1 style="margin:0; padding:0; color:inherit; font-family:{HEADING_FONT}; '
         f'font-size:clamp(1.75rem, 1.2rem + 2vw, 2.5rem); font-weight:600; line-height:1.15;">'
-        f"{escape(str(title))}</h1>"
+        f"{escape(str(title))}</h1>{sub}"
     )
 
 
-def card(question):
-    """A card with 12px corners for one chart or table. Its heading states the
-    question the content answers. Use it as a with block:
+def card(question, feature=False, accent=False):
+    """A card with 14px corners for one chart, table or panel. Its heading states the
+    question the content answers. feature=True gives the feature card colour (dark
+    #262A3B); accent=True a 2px magenta border. Use it as a with block:
 
         with card("Which agents convert best?"):
             st.altair_chart(chart_layout(chart))
 
     The question also names the card, so use each question once per page."""
-    key = "ui-card-" + re.sub(r"[^a-z0-9]+", "-", str(question).lower()).strip("-")
+    kind = "feature-" if feature else "accent-" if accent else ""
+    key = "ui-card-" + kind + re.sub(r"[^a-z0-9]+", "-", str(question).lower()).strip("-")
     box = st.container(border=True, key=key)
     box.subheader(question, anchor=False)
     return box
 
 
-def kpi_card(label, value, note="", dark=False):
-    """One KPI as a card. dark=True is the highlighted card: filled #2B333E with
-    white text in light mode, and a 2px accent border in dark mode. Put three or
-    four in a row with st.columns; both kinds have the same outer size."""
-    if dark:
-        box = f"background:{STRUCTURE}; border:2px solid light-dark({STRUCTURE}, {ACCENT}); padding:1rem 1.25rem;"
-        value_colour = small_colour = TEXT_ON_STRUCTURE
+def insight(text):
+    """One short line under a chart that says what it shows. **bold** marks the key part."""
+    html = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", escape(str(text)))
+    st.html(f'<p class="ui-insight">{html}</p>')
+
+
+def chip(text):
+    """A small rounded label, for example "Last run 30 Nov 22:04 UTC"."""
+    st.html(f'<span class="ui-chip">{escape(str(text))}</span>', width="content")
+
+
+def source(text):
+    """The data source of a card in small muted text, under the insight, for example
+    source("gold.fact_viewing and gold.dim_date (Databricks)")."""
+    st.html(f'<p class="ui-source">Source: {escape(str(text))}</p>')
+
+
+def label(text):
+    """A small uppercase label above a group of items, for example "System checks"."""
+    st.html(f'<p class="ui-label">{escape(str(text))}</p>')
+
+
+def big_number(value, note=""):
+    """One big Fraunces number inside a card, with a short muted note under it: for a
+    card whose answer is a single number rather than a chart."""
+    note_html = f'<p class="ui-insight">{escape(str(note))}</p>' if note else ""
+    st.html(f'<p style="margin:.25rem 0 0; color:{_both("text")}; font-family:{HEADING_FONT}; '
+            f'font-size:2.6rem; font-weight:600; line-height:1.1;">{escape(str(value))}</p>{note_html}')
+
+
+def ranked_list(rows, name):
+    """A ranked list with an inline bar under each row. rows are (title, detail, value)
+    tuples, best first; each bar is value ÷ the largest value. The first row is the one
+    highlighted item (magenta rank and bar), the others are grey. name labels the list
+    for screen readers. The detail text carries the numbers, so the list reads without
+    colour."""
+    rows = list(rows)
+    top = max([float(value) for _, _, value in rows] + [0]) or 1
+    items = "".join(
+        f'<li class="{"ui-top" if rank == 1 else ""}"><div class="ui-line">'
+        f'<span><span class="ui-rank">{rank}</span>{escape(str(title))}</span>'
+        f'<span class="ui-detail">{escape(str(detail))}</span></div>'
+        f'<div class="ui-track" aria-hidden="true"><span style="width:{100 * float(value) / top:.1f}%">'
+        f"</span></div></li>"
+        for rank, (title, detail, value) in enumerate(rows, start=1)
+    )
+    st.html(f'<ol class="ui-list" aria-label="{escape(str(name))}">{items}</ol>')
+
+
+def rows_highlighted(rows, name):
+    """Rows that need attention, each on an accent tint with a magenta edge, for example
+    homes to follow up. rows are (title, detail) tuples."""
+    items = "".join(
+        f'<li class="ui-row-hl"><strong>{escape(str(title))}</strong>'
+        f'<span class="ui-detail">{escape(str(detail))}</span></li>'
+        for title, detail in rows
+    )
+    st.html(f'<ul class="ui-list" aria-label="{escape(str(name))}">{items}</ul>')
+
+
+def result_cards(rows, name):
+    """Search results as cards, best first. rows are (title, detail, score) tuples with the
+    score from 0 to 1; each card shows it as a bar and as a percentage, so it reads
+    without colour. The best match has a magenta border and bar. name labels the list
+    for screen readers."""
+    items = "".join(
+        f'<li class="ui-result{" ui-best" if rank == 1 else ""}">'
+        f'<h4><span class="ui-rank">{rank}</span>{escape(str(title))}</h4>'
+        f'<p class="ui-detail">{escape(str(detail))}</p>'
+        f'<div class="ui-score"><div class="ui-track" aria-hidden="true">'
+        f'<span style="width:{max(0.0, min(1.0, float(score))) * 100:.1f}%"></span></div>'
+        f"<span>Match {float(score):.0%}</span></div></li>"
+        for rank, (title, detail, score) in enumerate(rows, start=1)
+    )
+    st.html(f'<ol class="ui-results" aria-label="{escape(str(name))}">{items}</ol>')
+
+
+def _sparkline(values, description):
+    # A small inline SVG line, drawn from 0 up to the largest value, with the peak marked.
+    values = [float(v) for v in values]
+    width, height, pad = 120.0, 32.0, 3.0
+    top = max(values + [1.0])
+    step = width / max(len(values) - 1, 1)
+    points = [(i * step, height - pad - (v / top) * (height - 2 * pad)) for i, v in enumerate(values)]
+    peak_x, peak_y = points[values.index(max(values))]
+    line = " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
+    return (f'<svg class="ui-spark" viewBox="0 0 {width:.0f} {height:.0f}" preserveAspectRatio="none" '
+            f'role="img" aria-label="{escape(str(description))}"><polyline points="{line}" '
+            f'vector-effect="non-scaling-stroke"/><circle cx="{peak_x:.1f}" cy="{peak_y:.1f}" r="3"/></svg>')
+
+
+def kpi_card(label, value, note="", feature=False, accent=False, dark=False, spark=None, spark_label=""):
+    """One KPI as a card. feature=True (or the older dark=True) is the feature card
+    (dark #262A3B, light #ECEEF4); accent=True gives a 2px magenta border, for the one
+    KPI that matters most. spark (a list of numbers, oldest first) adds a small line
+    beside the value, with its peak in the accent; spark_label describes it for screen
+    readers. Put three or four in a row with st.columns; every kind has the same outer
+    size."""
+    feature = feature or dark
+    background = _both("feature") if feature else _both("card")
+    if accent:
+        box = f"background:{background}; border:2px solid {_both('accent')}; padding:1rem 1.25rem;"
     else:
-        box = (f"background:{_both('card')}; border:1px solid {_both('border')}; "
+        box = (f"background:{background}; border:1px solid {_both('border')}; "
                "padding:calc(1rem + 1px) calc(1.25rem + 1px);")
-        value_colour = f"light-dark({LIGHT['text']}, {TEXT_ON_STRUCTURE})"
-        small_colour = _both("muted")
-    small = f"margin:.25rem 0 0; color:{small_colour}; font-family:{BODY_FONT}; font-size:.85rem;"
+    small = f"margin:.25rem 0 0; color:{_both('muted')}; font-family:{BODY_FONT}; font-size:.85rem;"
     note_html = f'<p style="{small}">{escape(str(note))}</p>' if note else ""
+    spark_html = _sparkline(spark, spark_label) if spark else ""
     st.html(
-        f'<div style="{box} border-radius:12px;">'
+        f'<div style="{box} border-radius:14px;">'
         f'<p style="{small} margin-top:0; font-weight:500;">{escape(str(label))}</p>'
-        f'<p style="margin:.25rem 0 0; color:{value_colour}; font-family:{HEADING_FONT}; '
-        f'font-size:2rem; font-weight:600; line-height:1.2;">{escape(str(value))}</p>'
+        f'<div style="display:flex; align-items:flex-end; justify-content:space-between; gap:.75rem;">'
+        f'<p style="margin:.25rem 0 0; color:{_both("text")}; font-family:{HEADING_FONT}; '
+        f'font-size:2rem; font-weight:600; line-height:1.2;">{escape(str(value))}</p>{spark_html}</div>'
         f"{note_html}</div>"
     )
 
 
 def chart_layout(chart):
-    """Return an Altair chart in the Ink and Vermilion style: transparent
-    background, IBM Plex Sans, the legend at the bottom and no title inside the
-    chart (the card heading asks the question). Axis, grid and series colours
-    come from the active theme, so the chart follows light and dark.
+    """Return an Altair chart in the Corona style: transparent background, IBM Plex
+    Sans, the legend at the bottom and no title inside the chart (the card heading
+    asks the question). Axis, grid and series colours come from the active theme, so
+    the chart follows light and dark.
 
     Call it last: st.altair_chart(chart_layout(chart)). Altair cannot layer or
     concatenate a chart after this step."""
@@ -351,34 +528,52 @@ def chart_layout(chart):
     )
 
 
-def highlight(chart, field, value):
-    """Return a bar chart with the one bar where field equals value in the
-    accent, and the other bars in the active theme's grey (light #797E85,
-    dark #7C8795). Use it on the bars before adding a text layer, for example
-    st.altair_chart(chart_layout(highlight(bars, "agent", best_agent)))."""
+def _role_colour(role_field):
     alt = _altair()
-    others = alt.Color("_bar_role:N", scale=alt.Scale(domain=list(SERIES_ROLES)), legend=None)
-    return chart.transform_calculate(_bar_role="'other bars'").encode(
-        color=alt.when(alt.datum[field] == value).then(alt.value(HIGHLIGHT)).otherwise(others)
-    )
+    return alt.Color(f"{role_field}:N", scale=alt.Scale(domain=list(SERIES_ROLES)), legend=None)
+
+
+def _js(value):
+    # A Python value as a Vega expression literal (numpy numbers included).
+    value = value.item() if hasattr(value, "item") else value
+    return json.dumps(value)
+
+
+def highlight(chart, field, value, others="other bars"):
+    """Return a bar (or dot) chart with the one mark where field equals value in the
+    accent (light #AF1763, dark #D92674) and the others in the theme's grey (light
+    #84899A, dark #6C7183). Both colours come from the active theme in the browser.
+    Use it on the bars before adding a text layer, for example
+    st.altair_chart(chart_layout(highlight(bars, "agent", best_agent) + labels))."""
+    test = f"datum[{_js(field)}] === {_js(value)}"
+    return chart.transform_calculate(
+        _bar_role=f"{test} ? 'accent' : {_js(others)}"
+    ).encode(color=_role_colour("_bar_role"))
+
+
+def series(chart, role):
+    """Return a chart with every mark in one theme colour, named by its role:
+    "main series", "second series", "other bars", "text" or "accent" (see SERIES_ROLES).
+    Use it for lines, rules and dots that need a fixed role, for example a median line."""
+    if role not in SERIES_ROLES:
+        raise ValueError(f"role must be one of {SERIES_ROLES}")
+    return chart.transform_calculate(_series_role=_js(role)).encode(color=_role_colour("_series_role"))
 
 
 def value_labels(chart, **mark):
-    """Return text labels for a bar chart, coloured from the active theme like the
-    series: light #2B333E (#131922 through the CSS in apply_theme), dark #E3E7ED.
-    The colour comes from the theme's series colours in the browser, so it follows
-    Light and Dark at once, with no rerun. Pass the mark settings and encode the
-    text, for example value_labels(bars, align="left", dx=4).encode(text="label:N").
+    """Return text labels for a chart in the active theme's body text colour (light
+    #191C24, dark #E8EAF0), set in the chart itself, so they follow Light and Dark at
+    once with no rerun and no CSS. Pass the mark settings and encode the text, for
+    example value_labels(bars, align="left", dx=4).encode(text="label:N").
     If the bars have their own colour scale (agency against franchise), layer with
     .resolve_scale(color="independent")."""
-    alt = _altair()
-    role = alt.Color("_label_role:N", scale=alt.Scale(domain=list(SERIES_ROLES)), legend=None)
-    return chart.mark_text(**mark).transform_calculate(_label_role="'main series'").encode(color=role)
+    return chart.mark_text(**mark).transform_calculate(_label_role="'text'").encode(
+        color=_role_colour("_label_role"))
 
 
 def short_home(property_id, address):
-    """A short property name for chart axes: the id, the first part of the address
-    and the area, for example "1001 · Bldg 12, Seef"."""
+    """A short property name for chart axes and lists: the id, the first part of the
+    address and the area, for example "1001 · Bldg 12, Seef"."""
     parts = [part.strip() for part in str(address or "").split(",") if part.strip()]
     if len(parts) > 2:
         parts = [parts[0], parts[-1]]
