@@ -17,7 +17,8 @@ from databricks import sql as databricks_sql
 from pymongo import MongoClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # app/, where the shared ui.py lives
-from ui import apply_theme, card, chart_layout, highlight, kpi_card, page_header, status_dot  # noqa: E402
+from ui import (apply_theme, card, chart_layout, count_label, highlight, kpi_card, page_header,  # noqa: E402
+                short_home, status_dot, value_labels)
 
 st.set_page_config(page_title="IT8417 Real Estate", layout="wide")
 apply_theme()
@@ -190,12 +191,13 @@ def watched_properties(uri):
     try:
         docs = client["real_estate"]["property_interest"].find(
             {}, {"address": 1, "favorites": 1, "buyer_comments": 1})
-        rows = [{"property_id": d["_id"], "home": f"{d['_id']} · {d.get('address', '')}",
+        rows = [{"property_id": d["_id"], "home": short_home(d["_id"], d.get("address")),
+                 "address": d.get("address", ""),
                  "favourites": int(d.get("favorites") or 0),
                  "comments": len(d.get("buyer_comments") or [])} for d in docs]
     finally:
         client.close()
-    return pd.DataFrame(rows, columns=["property_id", "home", "favourites", "comments"])
+    return pd.DataFrame(rows, columns=["property_id", "home", "address", "favourites", "comments"])
 
 
 def gold_ready():
@@ -242,7 +244,7 @@ def show_weekdays():
         y=alt.Y("viewings:Q", title="Viewings (count)", axis=alt.Axis(tickMinStep=1)),
         tooltip=[alt.Tooltip("weekday:N", title="Weekday"), alt.Tooltip("viewings:Q", title="Viewings")],
     )
-    labels = bars.mark_text(baseline="bottom", dy=-4).encode(text="viewings:Q")
+    labels = value_labels(bars, baseline="bottom", dy=-4).encode(text="viewings:Q")
     st.altair_chart(chart_layout(highlight(bars, "weekday", busiest) + labels))
     st.caption(f"Completed viewings only. Busiest day: {busiest}. "
                "Live data, including test viewings; report counts use the 23 Nov reference run.")
@@ -258,16 +260,16 @@ def show_watched():
         st.info("No favourites or comments yet.")
         return
     df = df.sort_values(["favourites", "comments", "property_id"], ascending=[False, False, True]).head(5)
-    df = df.assign(label=df.apply(lambda r: f"{r.favourites} · {r.comments} comments", axis=1))
+    df = df.assign(label=df.apply(lambda r: f"{r.favourites} · {count_label(r.comments, 'comment')}", axis=1))
     order = df["home"].tolist()
     bars = alt.Chart(df).mark_bar().encode(
         x=alt.X("favourites:Q", title="Favourites (count)", axis=alt.Axis(tickMinStep=1)),
-        y=alt.Y("home:N", title="Property", sort=order),
-        tooltip=[alt.Tooltip("home:N", title="Property"), alt.Tooltip("favourites:Q", title="Favourites"),
+        y=alt.Y("home:N", title="Property", sort=order, axis=alt.Axis(labelLimit=260)),
+        tooltip=[alt.Tooltip("address:N", title="Address"), alt.Tooltip("favourites:Q", title="Favourites"),
                  alt.Tooltip("comments:Q", title="Comments")],
     )
-    labels = bars.mark_text(align="left", dx=4).encode(text="label:N")
-    chart = (highlight(bars, "home", order[0]) + labels).properties(padding={"right": 130})  # room for the labels
+    labels = value_labels(bars, align="left", dx=4).encode(text="label:N")
+    chart = (highlight(bars, "home", order[0]) + labels).properties(padding={"right": 130}, height={"step": 28})  # room for the labels
     st.altair_chart(chart_layout(chart))
     st.caption("Top 5 by favourites (ties by comments), with the number of comments. Source: MongoDB.")
 

@@ -7,7 +7,7 @@ import pandas as pd
 import altair as alt
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
-from ui import apply_theme, card, chart_layout, highlight, page_header  # noqa: E402  (import after the path is set)
+from ui import apply_theme, card, chart_layout, highlight, page_header, value_labels  # noqa: E402
 
 st.set_page_config(layout="wide", page_title="Warehouse")
 apply_theme()
@@ -283,10 +283,11 @@ def show_monthly():
         tooltip=[alt.Tooltip("month_label:N", title="Month"), alt.Tooltip("office:N", title="Office"),
                  alt.Tooltip("viewings:Q", title="Viewings")],
     )
-    labels = alt.Chart(df).mark_text(baseline="bottom", dy=-4).encode(
+    labels = value_labels(alt.Chart(df), baseline="bottom", dy=-4).encode(
         x=alt.X("month_label:N", sort=order), xOffset=alt.XOffset("office:N", sort=["agency", "franchise"]),
         y="viewings:Q", text="viewings:Q")
-    st.altair_chart(chart_layout(bars + labels))
+    # Independent colour scales: offices on the bars, the theme's text colour on the labels.
+    st.altair_chart(chart_layout((bars + labels).resolve_scale(color="independent")))
     st.caption("Completed viewings per month and office. The last month is partial (to the latest viewing). "
                "Live data, including test viewings; report counts use the 23 Nov reference run.")
 
@@ -310,7 +311,7 @@ def show_offer_rate():
         tooltip=[alt.Tooltip("month_label:N", title="Month"), alt.Tooltip("rate:Q", title="Offer rate (%)", format=".1f"),
                  alt.Tooltip("offers:Q", title="Offers"), alt.Tooltip("completed:Q", title="Completed")],
     )
-    labels = bars.mark_text(baseline="bottom", dy=-4).encode(text="label:N")
+    labels = value_labels(bars, baseline="bottom", dy=-4).encode(text="label:N")
     st.altair_chart(chart_layout(highlight(bars, "month_label", best) + labels))
     st.caption("Offers ÷ viewings, both on Completed viewings only. Bar label: rate · offers of Completed.")
 
@@ -349,7 +350,7 @@ def show_offer_gap():
         tooltip=[alt.Tooltip("property_type:N", title="Type"), alt.Tooltip("offer_pct:Q", title="Offer ÷ asking (%)", format=".1f"),
                  alt.Tooltip("offers:Q", title="Offers (n)")],
     )
-    labels = bars.mark_text(align="left", dx=4).encode(text="label:N")
+    labels = value_labels(bars, align="left", dx=4).encode(text="label:N")
     chart = (highlight(bars, "property_type", df["property_type"].iloc[0]) + labels).properties(padding={"right": 90}, height={"step": 36})  # room for the labels
     st.altair_chart(chart_layout(chart))
     st.caption("Average offered price ÷ asking price at the viewing. Agency only: offered_price is recorded "
@@ -366,7 +367,7 @@ def show_price_m2():
         tooltip=[alt.Tooltip("property_type:N", title="Type"), alt.Tooltip("price_m2:Q", title="Median BHD per m²", format=",.0f"),
                  alt.Tooltip("properties:Q", title="Properties (n)")],
     )
-    labels = bars.mark_text(align="left", dx=4).encode(text="label:N")
+    labels = value_labels(bars, align="left", dx=4).encode(text="label:N")
     chart = (highlight(bars, "property_type", df["property_type"].iloc[0]) + labels).properties(padding={"right": 90}, height={"step": 36})  # room for the labels
     st.altair_chart(chart_layout(chart))
     priced, total = int(df["properties"].sum()), int(df["all_properties"].iloc[0])

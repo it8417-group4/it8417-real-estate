@@ -9,7 +9,8 @@ import psycopg2
 from pymongo import MongoClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
-from ui import apply_theme, card, chart_layout, highlight, page_header  # noqa: E402  (import after the path is set)
+from ui import (apply_theme, card, chart_layout, count_label, highlight, page_header,  # noqa: E402
+                short_home, value_labels)
 
 st.set_page_config(page_title="Buyer Interest", page_icon="🏠", layout="wide")
 apply_theme()
@@ -47,30 +48,32 @@ def load_interest():
         ratings = [c["rating"] for c in comments if valid_rating(c)]
         rows.append({
             "property_id": doc["_id"],
-            "home": f"{doc['_id']} · {doc.get('address', '')}",
+            "home": short_home(doc["_id"], doc.get("address")),
+            "address": doc.get("address", ""),
             "favourites": int(doc.get("favorites") or 0),
             "comments": len(comments),
             "ratings": len(ratings),
             # Average over rated comments only; None when there are none (never 0/5).
             "avg_rating": round(sum(ratings) / len(ratings), 2) if ratings else None,
         })
-    df = pd.DataFrame(rows, columns=["property_id", "home", "favourites", "comments", "ratings", "avg_rating"])
+    df = pd.DataFrame(rows, columns=["property_id", "home", "address", "favourites", "comments", "ratings",
+                                     "avg_rating"])
     # Only homes with at least one favourite or comment.
     return df[(df["favourites"] > 0) | (df["comments"] > 0)].reset_index(drop=True)
 
 
 def show_most_loved(df):
     df = df.sort_values(["favourites", "comments", "property_id"], ascending=[False, False, True])
-    df = df.assign(label=df.apply(lambda r: f"{r.favourites} · {r.comments} comments", axis=1))
+    df = df.assign(label=df.apply(lambda r: f"{r.favourites} · {count_label(r.comments, 'comment')}", axis=1))
     order = df["home"].tolist()
     bars = alt.Chart(df).mark_bar().encode(
         x=alt.X("favourites:Q", title="Favourites (count)", axis=alt.Axis(tickMinStep=1)),
-        y=alt.Y("home:N", title="Property", sort=order),
-        tooltip=[alt.Tooltip("home:N", title="Property"), alt.Tooltip("favourites:Q", title="Favourites"),
+        y=alt.Y("home:N", title="Property", sort=order, axis=alt.Axis(labelLimit=260)),
+        tooltip=[alt.Tooltip("address:N", title="Address"), alt.Tooltip("favourites:Q", title="Favourites"),
                  alt.Tooltip("comments:Q", title="Comments")],
     )
-    labels = bars.mark_text(align="left", dx=4).encode(text="label:N")
-    chart = (highlight(bars, "home", order[0]) + labels).properties(padding={"right": 130})  # room for the labels
+    labels = value_labels(bars, align="left", dx=4).encode(text="label:N")
+    chart = (highlight(bars, "home", order[0]) + labels).properties(padding={"right": 130}, height={"step": 28})  # room for the labels
     st.altair_chart(chart_layout(chart))
 
 
@@ -78,21 +81,21 @@ def show_top_rated(df):
     rated = df["avg_rating"].notna()
     df = df.assign(
         avg=df["avg_rating"].fillna(0),
-        label=df.apply(lambda r: f"{r.avg_rating:.1f} / 5 · {r.ratings} rating{'s' if r.ratings != 1 else ''}"
+        label=df.apply(lambda r: f"{r.avg_rating:.1f} / 5 · {count_label(r.ratings, 'rating')}"
                        if r.ratings else "No ratings", axis=1),
         _rated=rated.map({True: 0, False: 1}),
     ).sort_values(["_rated", "avg_rating", "ratings", "property_id"], ascending=[True, False, False, True])
     order = df["home"].tolist()
-    base = alt.Chart(df).encode(y=alt.Y("home:N", title="Property", sort=order))
+    base = alt.Chart(df).encode(y=alt.Y("home:N", title="Property", sort=order, axis=alt.Axis(labelLimit=260)))
     # Bars only for rated homes; unrated homes get the "No ratings" label and no bar.
     bars = base.transform_filter("isValid(datum.avg_rating)").mark_bar().encode(
         x=alt.X("avg_rating:Q", title="Average rating (1–5)", scale=alt.Scale(domain=[0, 5])),
-        tooltip=[alt.Tooltip("home:N", title="Property"), alt.Tooltip("avg_rating:Q", title="Average", format=".1f"),
+        tooltip=[alt.Tooltip("address:N", title="Address"), alt.Tooltip("avg_rating:Q", title="Average", format=".1f"),
                  alt.Tooltip("ratings:Q", title="Ratings")],
     )
-    labels = base.mark_text(align="left", dx=4).encode(x="avg:Q", text="label:N")
+    labels = value_labels(base, align="left", dx=4).encode(x="avg:Q", text="label:N")
     top = order[0] if rated.any() else None
-    chart = (highlight(bars, "home", top) + labels).properties(padding={"right": 130})  # room for the labels
+    chart = (highlight(bars, "home", top) + labels).properties(padding={"right": 130}, height={"step": 28})  # room for the labels
     st.altair_chart(chart_layout(chart))
 
 

@@ -14,7 +14,7 @@ Owners: Ammar (S1), Ahmed (S2), Sama (S3), Mahmood (S4), Sami (S5).
 
 - Streamlit first opens the app in the visitor's system setting: light on a computer in light mode, dark on one in dark mode.
 - The **Light / Dark** button at the top of the sidebar (added by `apply_theme()`) switches the mode on every page and keeps the choice after a reload. The app menu (top right) can switch too.
-- The button picks Light or Dark through Streamlit's own theme items in the ⋮ app menu, so the theme changes in place with **no reload** and the page keeps its layout and state. It also saves the choice for the other pages, and changes nothing else in the browser.
+- The button picks Light or Dark through Streamlit's own theme items in the ⋮ app menu, so the theme changes in place with **no reload** and the page keeps its layout and state. The choice is saved once for the whole app (`ui-theme` in the browser), also when it is made in the app menu, so every page opens in the same mode.
 - It relies on the menu's internal names in Streamlit 1.66, so **re-check the button after any Streamlit upgrade**. If it cannot find the theme items, the button hides itself and the app menu still works.
 - **All report screenshots use the same mode (light by default), so the figures look consistent.** Pick Light with the button before capturing.
 
@@ -122,6 +122,7 @@ with left:
 
 - `apply_theme()` adds the CSS the config cannot express and the Light / Dark button, once per run: the selected page in the accent with dark text, `#131922` on main buttons with a lighter hover, body-text tab labels and slider values, card colours, muted chart text and bar value labels in the body text colour.
 - `highlight(chart, field, value)` puts one bar in the accent and the rest in the mode's grey. Use it on the bars before adding a text layer.
+- `value_labels(bars, **mark)` gives the text layer for bar values, coloured from the theme's series colours, so labels follow Light and Dark in place (dark `#E3E7ED`). `short_home()` and `count_label()` keep property names and counts short and correctly singular or plural.
 - `status_dot(ok)` returns HTML for a green tick or a red cross, so the state never depends on colour alone.
 - The colours are `ui.ACCENT`, `ui.STRUCTURE` and the `ui.LIGHT` / `ui.DARK` dictionaries (`text`, `muted`, `main_series` and so on). In CSS and inline styles, write a colour that differs by mode as `light-dark(<light>, <dark>)`.
 

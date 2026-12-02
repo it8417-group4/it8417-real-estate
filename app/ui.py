@@ -130,6 +130,11 @@ _SUN_JS, _MOON_JS = (icon.replace("<", "\\u003c") for icon in (_SUN, _MOON))
 # theme changes in place with no reload. A reload would drop the settings Streamlit
 # keeps only in memory, such as "Wide mode". The button stays hidden unless it finds
 # the menu, and hides itself if a switch fails; the app menu still works either way.
+# One choice for the whole app: Streamlit saves the theme under the path of the page
+# that was loaded first (stActiveTheme-<path>-v2), so each page could open in another
+# mode. The script also keeps its own app-wide key (ui-theme). When a page opens in
+# the other mode, it switches that page to the saved mode; a change made in the app
+# menu is saved for the whole app too.
 # The script uses no "<" at all (see above), so comparisons are written with ">".
 _TOGGLE = f"""
 <button type="button" class="ui-theme-toggle" id="ui-theme-toggle" hidden></button>
@@ -143,7 +148,7 @@ _TOGGLE = f"""
   const menuButton = () => document.querySelector('[data-testid="stMainMenuButton"]');
   const menuOpen = () => document.querySelector('[data-testid="stMainMenuPopover"]');
   const menuItem = (name) => document.querySelector('[data-testid="stMainMenuItem-theme-' + name + '"]');
-  const key = (path) => "stActiveTheme-" + path + "-v2";
+  const APP_KEY = "ui-theme";
   const mode = () => (getComputedStyle(app).colorScheme === "dark" ? "Dark" : "Light");
   const waitFor = async (check) => {{
     const end = Date.now() + 2000;
@@ -153,6 +158,26 @@ _TOGGLE = f"""
     }}
     return false;
   }};
+  const save = (target) => {{
+    try {{
+      // The app-wide choice, plus Streamlit's own key for every page path, so a
+      // reload anywhere opens in this mode without a switch.
+      localStorage.setItem(APP_KEY, target);
+      const paths = new Set([window.location.pathname]);
+      document.querySelectorAll('[data-testid="stSidebarNavLink"]').forEach((link) => {{
+        paths.add(new URL(link.href).pathname);
+      }});
+      for (let i = localStorage.length - 1; i >= 0; i -= 1) {{
+        const name = localStorage.key(i) || "";
+        const match = name.match(/^stActiveTheme-(.*)-v2$/);
+        if (match) paths.add(match[1]);
+      }}
+      paths.forEach((path) => localStorage.setItem("stActiveTheme-" + path + "-v2", JSON.stringify(target)));
+    }} catch (error) {{}}
+  }};
+  const saved = () => {{
+    try {{ return localStorage.getItem(APP_KEY); }} catch (error) {{ return null; }}
+  }};
   const show = () => {{
     const target = mode() === "Dark" ? "Light" : "Dark";
     const icon = target === "Light" ? `{_SUN_JS}` : `{_MOON_JS}`;
@@ -161,34 +186,33 @@ _TOGGLE = f"""
     button.title = button.getAttribute("aria-label");
     return target;
   }};
-  let busy = false;
-  button.onclick = async () => {{
-    if (busy) return;
-    busy = true;
-    const target = mode() === "Dark" ? "Light" : "Dark";
+  const state = window.__uiTheme || (window.__uiTheme = {{ busy: false, started: false }});
+  const switchTo = async (target) => {{
+    // Pick the theme in the app menu, kept out of sight. Returns true on success.
+    if (state.busy) return false;
+    state.busy = true;
     root.classList.add("ui-theme-switching");
     try {{
       if (!menuItem(target)) menuButton().click();
       if (!(await waitFor(() => menuItem(target)))) throw new Error("theme item not found");
       menuItem(target).click();
       if (!(await waitFor(() => mode() === target))) throw new Error("theme did not change");
-      try {{
-        // Streamlit saves the theme for this page only; save it (and nothing else)
-        // for the other pages too, so a reload anywhere keeps it.
-        document.querySelectorAll('[data-testid="stSidebarNavLink"]').forEach((link) => {{
-          localStorage.setItem(key(new URL(link.href).pathname), JSON.stringify(target));
-        }});
-      }} catch (error) {{}}
-      show();
+      save(target);
+      return true;
     }} catch (error) {{
-      button.hidden = true;
+      return false;
     }} finally {{
       if (menuOpen() && menuButton()) menuButton().click();
       await waitFor(() => !menuOpen());  // keep it hidden until it has fully closed
       root.classList.remove("ui-theme-switching");
-      busy = false;
-      if (!button.hidden) button.focus();
+      state.busy = false;
     }}
+  }};
+  button.onclick = async () => {{
+    const ok = await switchTo(mode() === "Dark" ? "Light" : "Dark");
+    if (!ok) {{ button.hidden = true; return; }}
+    show();
+    button.focus();
   }};
   try {{
     if (!app || !menuButton()) return;
@@ -196,7 +220,33 @@ _TOGGLE = f"""
     button.hidden = false;
   }} catch (error) {{
     button.hidden = true;
+    return;
   }}
+  if (state.started) return;  // once per browser tab: the script can run again on a rerun
+  state.started = true;
+  (async () => {{
+    const want = saved();
+    if ((want === "Light" || want === "Dark") && want !== mode()) await switchTo(want);
+    else save(mode());
+    if (!button.hidden) show();  // the button offers the other mode after a switch
+    // Keep the app-wide choice in step with the app menu (and the toggle on any page).
+    let last = mode();
+    setInterval(() => {{
+      if (state.busy) return;
+      const now = mode();
+      if (now === last) return;
+      last = now;
+      save(now);
+      const current = document.getElementById("ui-theme-toggle");
+      if (current && !current.hidden) {{
+        const target = now === "Dark" ? "Light" : "Dark";
+        current.innerHTML = (target === "Light" ? `{_SUN_JS}` : `{_MOON_JS}`) + "\\u003cspan>" + target + "\\u003c/span>";
+        current.setAttribute("aria-label", "Switch to " + target.toLowerCase() + " mode");
+        current.title = current.getAttribute("aria-label");
+      }}
+    }}, 1000);
+  }})();
+  show();
 }})();
 </script>
 """
@@ -311,6 +361,33 @@ def highlight(chart, field, value):
     return chart.transform_calculate(_bar_role="'other bars'").encode(
         color=alt.when(alt.datum[field] == value).then(alt.value(HIGHLIGHT)).otherwise(others)
     )
+
+
+def value_labels(chart, **mark):
+    """Return text labels for a bar chart, coloured from the active theme like the
+    series: light #2B333E (#131922 through the CSS in apply_theme), dark #E3E7ED.
+    The colour comes from the theme's series colours in the browser, so it follows
+    Light and Dark at once, with no rerun. Pass the mark settings and encode the
+    text, for example value_labels(bars, align="left", dx=4).encode(text="label:N").
+    If the bars have their own colour scale (agency against franchise), layer with
+    .resolve_scale(color="independent")."""
+    alt = _altair()
+    role = alt.Color("_label_role:N", scale=alt.Scale(domain=list(SERIES_ROLES)), legend=None)
+    return chart.mark_text(**mark).transform_calculate(_label_role="'main series'").encode(color=role)
+
+
+def short_home(property_id, address):
+    """A short property name for chart axes: the id, the first part of the address
+    and the area, for example "1001 · Bldg 12, Seef"."""
+    parts = [part.strip() for part in str(address or "").split(",") if part.strip()]
+    if len(parts) > 2:
+        parts = [parts[0], parts[-1]]
+    return f"{property_id} · {', '.join(parts)}" if parts else str(property_id)
+
+
+def count_label(n, word):
+    """"1 comment", "0 comments", "2 ratings": singular only for exactly one."""
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
 
 
 def status_dot(ok):
