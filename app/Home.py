@@ -17,22 +17,33 @@ from databricks import sql as databricks_sql
 from pymongo import MongoClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # app/, where the shared ui.py lives
-from ui import (apply_theme, card, chart_layout, count_label, highlight, kpi_card, page_header,  # noqa: E402
-                short_home, status_dot, value_labels)
+from ui import (apply_theme, card, chart_layout, count_label, highlight, insight, kpi_card,  # noqa: E402
+                label, page_header, ranked_list, short_home, source, status_dot, value_labels)
 
 st.set_page_config(page_title="IT8417 Real Estate", layout="wide")
 apply_theme()
 
-page_header("IT8417 Real Estate", "What are buyers doing right now?")
-# Dashboard pages, read from app/pages so the list stays current as teammates add pages.
-# "3_Warehouse.py" -> "Warehouse"; the number only sets the sidebar order.
-pages = [page.stem.split('_', 1)[-1].replace('_', ' ')
-         for page in sorted((Path(__file__).parent / "pages").glob("*.py"))]
-st.caption(
-    "One dashboard over four databases: Supabase PostgreSQL (operational data), "
-    "Databricks (warehouse), MongoDB Atlas (buyer interest) and pgvector (semantic search). "
-    "Pages in the sidebar: " + " · ".join(pages) + "."
+page_header(
+    "Real Estate Dashboard · Home",
+    "Find the right home. Run the offices with confidence.",
+    "One dashboard over four databases: Supabase PostgreSQL (listings and viewings), Databricks "
+    "(warehouse), MongoDB Atlas (buyer interest) and pgvector (semantic search).",
 )
+
+# Where to go next: one card for buyers and one (the feature card) for office managers.
+buyers, managers = st.columns(2)
+with buyers:
+    with card("For buyers"):
+        st.page_link("pages/5_Semantic_Search.py", label="Search homes: describe the home you want",
+                     icon=":material/search:")
+        st.page_link("pages/4_Buyer_Interest.py", label="Buyer favourites: the homes buyers love",
+                     icon=":material/favorite:")
+with managers:
+    with card("For office managers", feature=True):
+        st.page_link("pages/3_Warehouse.py", label="Office performance: viewings, offers and agents",
+                     icon=":material/insights:")
+        st.page_link("pages/1_Operational.py", label="Add a viewing: record a completed viewing",
+                     icon=":material/add_circle:")
 
 
 # --- Secrets -------------------------------------------------------------------------------
@@ -160,6 +171,15 @@ SELECT
     WHERE asking_price IS NOT NULL AND area_sqm > 0) AS priced_properties
 """
 
+# The same query as the Warehouse page ("What does a m² cost?").
+PRICE_M2_SQL = f"""
+SELECT property_type, median(asking_price / area_sqm) AS price_m2, count(*) AS properties,
+       (SELECT count(*) FROM {GOLD}.dim_property) AS all_properties
+FROM {GOLD}.dim_property
+WHERE asking_price IS NOT NULL AND area_sqm > 0
+GROUP BY property_type
+"""
+
 WEEKDAY_SQL = f"""
 SELECT d.weekday_name, count(*) AS viewings
 FROM {GOLD}.fact_viewing f
@@ -220,11 +240,11 @@ def show_kpis():
     rate = f"{100 * offers / completed:.1f}%" if completed else "—"
     m2 = f"BHD {float(k['median_price_m2']):,.0f}" if pd.notna(k["median_price_m2"]) else "—"
     with columns[0]:
-        kpi_card("Properties", f"{int(k['properties'])}", "agency + franchise, duplicates merged", dark=True)
+        kpi_card("Properties", f"{int(k['properties'])}", "agency + franchise, duplicates merged")
     with columns[1]:
-        kpi_card("Viewings", f"{completed}", "Completed viewings")
+        kpi_card("Completed viewings", f"{completed}", "both offices")
     with columns[2]:
-        kpi_card("Offer rate", rate, f"{offers} offers ÷ {completed} Completed viewings")
+        kpi_card("Offer rate", rate, f"{offers} of {completed} Completed viewings", accent=True)
     with columns[3]:
         kpi_card("Median price per m²", m2,
                  f"{int(k['priced_properties'])} of {int(k['properties'])} properties have price and area")
@@ -238,6 +258,7 @@ def show_weekdays():
     df = (df.set_index("weekday_name")["viewings"].reindex(WEEKDAYS, fill_value=0)
           .astype(int).rename_axis("weekday").reset_index())
     busiest = df.loc[df["viewings"].idxmax(), "weekday"]
+    quietest = df.loc[df["viewings"].idxmin()]
     bars = alt.Chart(df).mark_bar().encode(
         x=alt.X("weekday:N", title="Weekday", sort=WEEKDAYS,
                   axis=alt.Axis(labelAngle=0, labelExpr="slice(datum.label, 0, 3)")),  # Mon, Tue, ...
@@ -246,32 +267,56 @@ def show_weekdays():
     )
     labels = value_labels(bars, baseline="bottom", dy=-4).encode(text="viewings:Q")
     st.altair_chart(chart_layout(highlight(bars, "weekday", busiest) + labels))
-    st.caption(f"Completed viewings only. Busiest day: {busiest}. "
-               "Live data, including test viewings; report counts use the 23 Nov reference run.")
+    insight(f"**{quietest['weekday']}** is the quietest day to book a viewing "
+            f"({count_label(int(quietest['viewings']), 'viewing')}); {busiest} is the busiest.")
+    source("gold.fact_viewing and dim_date (Databricks), Completed viewings. Live data, including "
+           "test viewings; report counts use the 23 Nov reference run.")
+
+
+def show_price_m2():
+    if not gold_ready():
+        raise RuntimeError("not configured")
+    df = gold_query(PRICE_M2_SQL, db_host, db_path, db_token)
+    df["price_m2"] = df["price_m2"].astype(float)
+    df = df.sort_values("price_m2", ascending=False)
+    df["label"] = [f"BHD {v:,.0f} · n={n}" for v, n in zip(df["price_m2"], df["properties"])]
+    top = df["property_type"].iloc[0]
+    bars = alt.Chart(df).mark_bar().encode(
+        x=alt.X("price_m2:Q", title="Price per m² (BHD)"),
+        y=alt.Y("property_type:N", title="Property type", sort=df["property_type"].tolist()),
+        tooltip=[alt.Tooltip("property_type:N", title="Type"),
+                 alt.Tooltip("price_m2:Q", title="Median BHD per m²", format=",.0f"),
+                 alt.Tooltip("properties:Q", title="Properties (n)")],
+    )
+    labels = value_labels(bars, align="left", dx=4).encode(text="label:N")
+    chart = (highlight(bars, "property_type", top) + labels).properties(padding={"right": 100}, height={"step": 34})
+    st.altair_chart(chart_layout(chart))
+    priced, total = int(df["properties"].sum()), int(df["all_properties"].iloc[0])
+    text = f"**{top}** costs the most per m² (BHD {df['price_m2'].iloc[0]:,.0f})"
+    if int(df["properties"].iloc[0]) == 1 and len(df) > 1:  # one home is not a type median
+        text += f", from one home; next is {df['property_type'].iloc[1]} (BHD {df['price_m2'].iloc[1]:,.0f})"
+    insight(text + f". Median asking price ÷ area; {priced} of {total} properties have price and area.")
+    source("gold.dim_property (Databricks), the same query as the Warehouse page.")
 
 
 def show_watched():
     if not mongo_uri:
         raise RuntimeError("not configured")
     df = watched_properties(mongo_uri)
-    # Only homes with at least one favourite or comment; top 5 by favourites, ties by comments.
+    # Only homes with at least one favourite or comment. Top 4 by buyer interest (favourites +
+    # comments), ties by favourites; the bar shows the same total, so no listed home has an empty bar.
     df = df[(df["favourites"] > 0) | (df["comments"] > 0)]
     if df.empty:
         st.info("No favourites or comments yet.")
         return
-    df = df.sort_values(["favourites", "comments", "property_id"], ascending=[False, False, True]).head(5)
-    df = df.assign(label=df.apply(lambda r: f"{r.favourites} · {count_label(r.comments, 'comment')}", axis=1))
-    order = df["home"].tolist()
-    bars = alt.Chart(df).mark_bar().encode(
-        x=alt.X("favourites:Q", title="Favourites (count)", axis=alt.Axis(tickMinStep=1)),
-        y=alt.Y("home:N", title="Property", sort=order, axis=alt.Axis(labelLimit=260)),
-        tooltip=[alt.Tooltip("address:N", title="Address"), alt.Tooltip("favourites:Q", title="Favourites"),
-                 alt.Tooltip("comments:Q", title="Comments")],
-    )
-    labels = value_labels(bars, align="left", dx=4).encode(text="label:N")
-    chart = (highlight(bars, "home", order[0]) + labels).properties(padding={"right": 130}, height={"step": 28})  # room for the labels
-    st.altair_chart(chart_layout(chart))
-    st.caption("Top 5 by favourites (ties by comments), with the number of comments. Source: MongoDB.")
+    df = df.assign(interest=df["favourites"] + df["comments"])
+    df = df.sort_values(["interest", "favourites", "property_id"], ascending=[False, False, True]).head(4)
+    ranked_list(((r.home, f"♥ {int(r.favourites)} · {count_label(int(r.comments), 'comment')}", r.interest)
+                 for r in df.itertuples()), "Homes buyers are watching")
+    top = df.iloc[0]
+    insight(f"**{top['home']}** has the most buyer interest: ♥ {int(top['favourites'])} and "
+            f"{count_label(int(top['comments']), 'comment')}. Ranked by favourites plus comments.")
+    source("MongoDB Atlas, property_interest (favourites and buyer comments).")
 
 
 def chart_section(question, show_fn, source):
@@ -295,17 +340,19 @@ mongo_uri = secret("MONGODB_URI")
 NOT_CONFIGURED = result(False, message="not configured")
 
 show_kpis()
-left, right = st.columns(2)
-with left:
+weekday_col, m2_col, watched_col = st.columns(3)
+with weekday_col:
     chart_section("When do buyers come to view?", show_weekdays, "the warehouse")
-with right:
-    chart_section("Which properties are buyers watching?", show_watched, "MongoDB")
+with m2_col:
+    chart_section("What does a m² cost?", show_price_m2, "the warehouse")
+with watched_col:
+    chart_section("Which homes are buyers watching?", show_watched, "MongoDB")
 
 st.divider()
-st.markdown("**Database health checks**")
+label("System checks")
 
 # Clearing the cache before the checks below run forces fresh connections on this rerun.
-if st.button("Re-run checks"):
+if st.button("Re-run checks", type="tertiary"):
     for fn in CHECK_FUNCTIONS:
         fn.clear()
 
