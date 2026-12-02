@@ -14,16 +14,19 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "vector"))
 from semantic_search import load_model, search  # noqa: E402  (import after the path is set)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
-from ui import apply_theme  # noqa: E402  (import after the path is set)
+from ui import apply_theme, card, insight, page_header, result_cards, source  # noqa: E402  (import after the path is set)
 
 EXAMPLE_QUERY = "3-bedroom near the beach with a garden"
+# The example buttons under the search box: each fills the box and runs the same search.
+EXAMPLES = [EXAMPLE_QUERY, "villa with a private pool", "small apartment for a single professional"]
 
 st.set_page_config(page_title="Semantic Search", layout="wide")
 apply_theme()
-st.title("Semantic Search")
-st.caption(
+page_header(
+    "For buyers · Semantic search",
+    "Which homes match what you are looking for?",
     "Searches property descriptions by meaning (MiniLM embeddings in pgvector, ranked by "
-    "cosine distance) and enriches each match with price and agent from agency_listings."
+    "cosine distance) and enriches each match with price and agent from agency_listings.",
 )
 
 
@@ -96,12 +99,55 @@ def results_table(results):
     )
 
 
+def match_detail(r):
+    # City, type and bedrooms, then price and agent; missing values are left out.
+    parts = [r["city"], r["property_type"]]
+    if r["bedrooms"] is not None:
+        parts.append(f"{r['bedrooms']} bedrooms")
+    parts.append("no listing price" if r["price"] is None else f"BHD {r['price']:,.0f}")
+    if r["agent"] is not None:
+        parts.append(f"agent {r['agent']}")
+    return " · ".join(str(p) for p in parts if p is not None)
+
+
+def show_results(results):
+    # The matches as ranked cards with a score bar (best match first), then the full table.
+    with card("Which homes match your search best?"):
+        result_cards(((f"{r['property_id']} · {r['address']}", match_detail(r), r["similarity"]) for r in results),
+                     "Search results")
+        best = results[0]
+        text = f"Best match: **{best['property_id']} in {best['city']}**, {best['similarity']:.0%} similar"
+        gap = 100 * (best["similarity"] - results[1]["similarity"]) if len(results) > 1 else None
+        if gap is None:
+            text += "."
+        elif gap < 0.5:
+            text += f", level with {results[1]['property_id']}."
+        else:
+            text += f", {gap:.0f} points ahead of the next."
+        insight(text)
+        st.dataframe(results_table(results), hide_index=True, width="stretch")
+        source("pgvector (vector_store.property_embeddings) with price and agent from agency_listings "
+               "(Supabase). Match = similarity = 1 − cosine distance.")
+
+
+def use_example(text):
+    # An example button fills the search box and runs the search, as if typed and searched.
+    st.session_state.query = text
+    st.session_state.run_example = True
+
+
 # --- Inputs ---
-query = st.text_input("What are you looking for?", placeholder=EXAMPLE_QUERY)
-k = st.slider("Number of results", min_value=1, max_value=10, value=5)
+with card("What are you looking for?", feature=True):
+    query = st.text_input("Describe the home in your own words", placeholder=EXAMPLE_QUERY, key="query")
+    k = st.slider("Number of results", min_value=1, max_value=10, value=5)
+    with st.container(horizontal=True, vertical_alignment="center"):
+        search_clicked = st.button("Search", type="primary")
+        for i, example in enumerate(EXAMPLES):
+            st.button(example, key=f"example_{i}", on_click=use_example, args=(example,))
+    st.caption("Local model all-MiniLM-L6-v2 · 384 dimensions · cosine similarity · no external API")
 
 # --- Search ---
-if st.button("Search", type="primary"):
+if search_clicked or st.session_state.pop("run_example", False):
     if not query.strip():
         st.info("Type a description of the property you want, e.g. " f"“{EXAMPLE_QUERY}”.")
     else:
@@ -121,4 +167,4 @@ if st.button("Search", type="primary"):
             if not results:
                 st.warning("No matching properties found. Have the descriptions been embedded?")
             else:
-                st.dataframe(results_table(results), hide_index=True, width="stretch")
+                show_results(results)
