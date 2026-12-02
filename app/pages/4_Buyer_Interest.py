@@ -2,21 +2,20 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
-import altair as alt
 import pandas as pd
 import streamlit as st
 import psycopg2
 from pymongo import MongoClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
-from ui import (apply_theme, card, chart_layout, count_label, highlight, page_header,  # noqa: E402
-                short_home, value_labels)
+from ui import (apply_theme, card, count_label, insight, kpi_card, label, page_header,  # noqa: E402
+                ranked_list, short_home, source)
 
 st.set_page_config(page_title="Buyer Interest", page_icon="🏠", layout="wide")
 apply_theme()
 
-page_header("Buyer interest", "Which homes do buyers love?")
-st.caption("Property details from PostgreSQL and buyer interest from MongoDB.")
+page_header("For buyers · Buyer interest", "Which homes do buyers love?",
+            "Property details from PostgreSQL and buyer interest from MongoDB.")
 
 # Secure connections using Streamlit secrets
 try:
@@ -53,79 +52,85 @@ def load_interest():
             "favourites": int(doc.get("favorites") or 0),
             "comments": len(comments),
             "ratings": len(ratings),
+            "rating_total": sum(ratings),
             # Average over rated comments only; None when there are none (never 0/5).
             "avg_rating": round(sum(ratings) / len(ratings), 2) if ratings else None,
         })
     df = pd.DataFrame(rows, columns=["property_id", "home", "address", "favourites", "comments", "ratings",
-                                     "avg_rating"])
+                                     "rating_total", "avg_rating"])
     # Only homes with at least one favourite or comment.
     return df[(df["favourites"] > 0) | (df["comments"] > 0)].reset_index(drop=True)
 
 
-def show_most_loved(df):
-    df = df.sort_values(["favourites", "comments", "property_id"], ascending=[False, False, True])
-    df = df.assign(label=df.apply(lambda r: f"{r.favourites} · {count_label(r.comments, 'comment')}", axis=1))
-    order = df["home"].tolist()
-    bars = alt.Chart(df).mark_bar().encode(
-        x=alt.X("favourites:Q", title="Favourites (count)", axis=alt.Axis(tickMinStep=1)),
-        y=alt.Y("home:N", title="Property", sort=order, axis=alt.Axis(labelLimit=260)),
-        tooltip=[alt.Tooltip("address:N", title="Address"), alt.Tooltip("favourites:Q", title="Favourites"),
-                 alt.Tooltip("comments:Q", title="Comments")],
-    )
-    labels = value_labels(bars, align="left", dx=4).encode(text="label:N")
-    chart = (highlight(bars, "home", order[0]) + labels).properties(padding={"right": 130}, height={"step": 28})  # room for the labels
-    st.altair_chart(chart_layout(chart))
+def rating_text(avg, n):
+    # "★ 4.3 from 3 ratings"; the count says how much each average is worth.
+    return f"★ {avg:.1f} from {count_label(n, 'rating')}" if n else "no rating yet"
 
 
-def show_top_rated(df):
-    rated = df["avg_rating"].notna()
-    df = df.assign(
-        avg=df["avg_rating"].fillna(0),
-        label=df.apply(lambda r: f"{r.avg_rating:.1f} / 5 · {count_label(r.ratings, 'rating')}"
-                       if r.ratings else "No ratings", axis=1),
-        _rated=rated.map({True: 0, False: 1}),
-    ).sort_values(["_rated", "avg_rating", "ratings", "property_id"], ascending=[True, False, False, True])
-    order = df["home"].tolist()
-    base = alt.Chart(df).encode(y=alt.Y("home:N", title="Property", sort=order, axis=alt.Axis(labelLimit=260)))
-    # Bars only for rated homes; unrated homes get the "No ratings" label and no bar.
-    bars = base.transform_filter("isValid(datum.avg_rating)").mark_bar().encode(
-        x=alt.X("avg_rating:Q", title="Average rating (1–5)", scale=alt.Scale(domain=[0, 5])),
-        tooltip=[alt.Tooltip("address:N", title="Address"), alt.Tooltip("avg_rating:Q", title="Average", format=".1f"),
-                 alt.Tooltip("ratings:Q", title="Ratings")],
-    )
-    labels = value_labels(base, align="left", dx=4).encode(x="avg:Q", text="label:N")
-    top = order[0] if rated.any() else None
-    chart = (highlight(bars, "home", top) + labels).properties(padding={"right": 130}, height={"step": 28})  # room for the labels
-    st.altair_chart(chart_layout(chart))
+def show_kpis(df):
+    # Key numbers from the same Mongo read as the list below.
+    n_ratings = int(df["ratings"].sum())
+    average = float(df["rating_total"].sum()) / n_ratings if n_ratings else None
+    # Top rated: highest average; with equal averages, more ratings first.
+    rated = df[df["ratings"] > 0].sort_values(["avg_rating", "ratings", "property_id"],
+                                             ascending=[False, False, True])
+    columns = st.columns(4)
+    with columns[0]:
+        kpi_card("Favourites", f"{int(df['favourites'].sum())}",
+                 f"on {count_label(int((df['favourites'] > 0).sum()), 'home')}")
+    with columns[1]:
+        kpi_card("Comments", f"{int(df['comments'].sum())}",
+                 f"on {count_label(int((df['comments'] > 0).sum()), 'home')}")
+    with columns[2]:
+        kpi_card("Average rating", f"{average:.1f} / 5" if average is not None else "No ratings",
+                 f"from {count_label(n_ratings, 'rating')}")
+    with columns[3]:
+        if rated.empty:
+            kpi_card("Top rated", "—", "no ratings yet", feature=True)
+        else:
+            top = rated.iloc[0]
+            tied = int(((rated["avg_rating"] == top["avg_rating"]) & (rated["ratings"] == top["ratings"])).sum())
+            place = top["home"].split(" · ", 1)[-1]  # the short address, e.g. "Villa 7, Saar"
+            note = f"{place} · {rating_text(float(top['avg_rating']), int(top['ratings']))}"
+            if tied > 1:
+                note += f"; {tied} homes tied"
+            kpi_card("Top rated", f"{top['property_id']}", note, feature=True)
 
 
-left, right = st.columns(2)
+def show_talked_about(df):
+    # One ranked list: favourites plus comments, most first; ties by favourites, then by ID.
+    ranked = df.assign(interest=df["favourites"] + df["comments"]).sort_values(
+        ["interest", "favourites", "property_id"], ascending=[False, False, True])
+    shown = ranked.head(10)
+    ranked_list(((r.home, f"♥ {int(r.favourites)} · {count_label(int(r.comments), 'comment')} · "
+                  f"{rating_text(r.avg_rating, int(r.ratings))}", r.interest) for r in shown.itertuples()),
+                "Homes buyers are talking about")
+    top = ranked.iloc[0]
+    text = (f"**{top['home']}** has the most buyer interest: ♥ {int(top['favourites'])} and "
+            f"{count_label(int(top['comments']), 'comment')}.")
+    if len(ranked) > 1:
+        text += f" {count_label(len(ranked) - 1, 'other home')} have favourites or comments"
+        text += f"; the top {len(shown)} are shown." if len(ranked) > len(shown) else "."
+    insight(text)
+    source("MongoDB Atlas, property_interest (favourites and buyer comments), read every minute. "
+           "Ranked by favourites plus comments; each rating is shown with its count.")
+
+
 try:
     with st.spinner("Reading buyer interest from MongoDB..."):
         interest = load_interest()
     interest_error = None
 except Exception as error:
     interest, interest_error = None, type(error).__name__
-with left:
-    with card("Which homes are most loved?"):
-        if interest_error:
-            st.error(f"MongoDB could not be read ({interest_error}). Try again in a minute.")
-        elif interest.empty:
-            st.info("No favourites or comments yet.")
-        else:
-            show_most_loved(interest)
-            st.caption("Favourites per home, with the number of comments. Only homes with at least "
-                       "one favourite or comment. Updated every minute.")
-with right:
-    with card("Which homes do buyers rate highest?"):
-        if interest_error:
-            st.error(f"MongoDB could not be read ({interest_error}). Try again in a minute.")
-        elif interest.empty:
-            st.info("No favourites or comments yet.")
-        else:
-            show_top_rated(interest)
-            st.caption("Average over rated comments only (1–5), with the number of ratings. "
-                       "Homes without a rating show \"No ratings\".")
+if interest_error is None and not interest.empty:
+    show_kpis(interest)
+with card("Which homes are buyers talking about?"):
+    if interest_error:
+        st.error(f"MongoDB could not be read ({interest_error}). Try again in a minute.")
+    elif interest.empty:
+        st.info("No favourites or comments yet.")
+    else:
+        show_talked_about(interest)
 
 
 # STEP 1: Read properties and prices from PostgreSQL
@@ -174,6 +179,7 @@ if not properties:
     st.warning("No properties found in PostgreSQL.")
     st.stop()
 
+label("Look up one home")
 selected = st.selectbox(
     "Select a property",
     properties,
@@ -182,141 +188,144 @@ selected = st.selectbox(
 
 property_id, address, city, price = selected
 
+# The property panel: PostgreSQL on the left, what buyers added in MongoDB on the right.
+postgres_col, mongo_col = st.columns([2, 3])
+
 # STEP 3: Display PostgreSQL data
-st.subheader("Property Information")
-st.caption("Source: Supabase PostgreSQL")
+with postgres_col:
+    with card("What does PostgreSQL hold for this home?"):
+        st.write("**Property ID:**", property_id)
+        st.write("**Address:**", address)
+        st.write("**City:**", city)
 
-st.write("**Property ID:**", property_id)
-st.write("**Address:**", address)
-st.write("**City:**", city)
-
-if price is not None:
-    st.metric("Asking Price", f"BHD {price:,.2f}")
-else:
-    st.info("No listing price available.")
-
-
-# STEP 4: Read buyer interest from MongoDB
-try:
-    with MongoClient(
-        mongo_uri,
-        serverSelectionTimeoutMS=10000
-    ) as client:
-        collection = client["real_estate"]["property_interest"]
-        mongo_property = collection.find_one({"_id": property_id})
-
-except Exception as error:
-    st.error(f"MongoDB connection failed: {type(error).__name__}")
-    st.stop()
-
-
-# STEP 5: Display MongoDB data
-st.divider()
-st.subheader("Buyer Interest")
-st.caption("Source: MongoDB Atlas")
-
-if mongo_property is None:
-    st.warning("This property is not found in MongoDB.")
-    st.stop()
-
-comments = mongo_property.get("buyer_comments", [])
-favorites = mongo_property.get("favorites", 0)
-
-ratings = [
-    comment["rating"]
-    for comment in comments
-    if isinstance(comment.get("rating"), (int, float))
-    and 1 <= comment["rating"] <= 5
-]
-
-average_rating = sum(ratings) / len(ratings) if ratings else 0
-
-col1, col2, col3 = st.columns(3)
-
-col1.metric("Favorites", favorites)
-col2.metric("Comments", len(comments))
-col3.metric(
-    "Average Rating",
-    f"{average_rating:.1f} / 5" if ratings else "No ratings"
-)
-
-st.subheader("Buyer Comments")
-
-if comments:
-    for comment in comments:
-        st.write("**Buyer:**", comment.get("buyer", "Unknown"))
-        st.write("**Comment:**", comment.get("text", ""))
-        st.write("**Rating:**", comment.get("rating", "N/A"))
-        st.divider()
-else:
-    st.info("No buyer comments yet.")
-
-# STEP 6: Add to Favorites
-st.subheader("Favorite This Property")
-
-if st.button("❤️ Add to Favorites", key=f"favorite_{property_id}"):
-    try:
-        with MongoClient(
-            mongo_uri,
-            serverSelectionTimeoutMS=10000
-        ) as client:
-            collection = client["real_estate"]["property_interest"]
-
-            result = collection.update_one(
-                {"_id": property_id},
-                {"$inc": {"favorites": 1}}
-            )
-
-        if result.modified_count == 1:
-            st.rerun()
+        if price is not None:
+            kpi_card("Asking price", f"BHD {price:,.2f}")
         else:
-            st.warning("Property was not updated.")
+            st.info("No listing price available.")
+        source("Supabase PostgreSQL: agency_listings.property and its latest listing.")
 
-    except Exception as error:
-        st.error(f"Failed to add favorite: {type(error).__name__}")
-
-# STEP 7: Add a buyer comment
-st.divider()
-st.subheader("Add Buyer Comment")
-
-with st.form(key=f"comment_form_{property_id}"):
-    buyer_name = st.text_input("Buyer Name")
-    comment_text = st.text_area("Your Comment")
-    rating = st.slider("Rating", min_value=1, max_value=5, value=5)
-
-    submitted = st.form_submit_button("Submit Comment")
-
-if submitted:
-    if not buyer_name.strip() or not comment_text.strip():
-        st.warning("Please enter your name and comment.")
-    else:
+with mongo_col:
+    with card("What have buyers added in MongoDB?", accent=True):
+        # STEP 4: Read buyer interest from MongoDB
         try:
             with MongoClient(
                 mongo_uri,
                 serverSelectionTimeoutMS=10000
             ) as client:
                 collection = client["real_estate"]["property_interest"]
-
-                result = collection.update_one(
-                    {"_id": property_id},
-                    {
-                        "$push": {
-                            "buyer_comments": {
-                                "comment_id": str(uuid4()),
-                                "buyer": buyer_name.strip(),
-                                "text": comment_text.strip(),
-                                "rating": rating,
-                                "created_at": datetime.now(timezone.utc)
-                            }
-                        }
-                    }
-                )
-
-            if result.modified_count == 1:
-                st.rerun()
-            else:
-                st.warning("Property not found.")
+                mongo_property = collection.find_one({"_id": property_id})
 
         except Exception as error:
-            st.error(f"Failed to save comment: {type(error).__name__}")
-  
+            st.error(f"MongoDB connection failed: {type(error).__name__}")
+            st.stop()
+
+        # STEP 5: Display MongoDB data
+        if mongo_property is None:
+            st.warning("This property is not found in MongoDB.")
+            st.stop()
+
+        comments = mongo_property.get("buyer_comments", [])
+        favorites = mongo_property.get("favorites", 0)
+
+        ratings = [
+            comment["rating"]
+            for comment in comments
+            if isinstance(comment.get("rating"), (int, float))
+            and 1 <= comment["rating"] <= 5
+        ]
+
+        average_rating = sum(ratings) / len(ratings) if ratings else 0
+
+        col1, col2, col3 = st.columns(3)
+
+        with col1:
+            kpi_card("Favourites", favorites)
+        with col2:
+            kpi_card("Comments", len(comments))
+        with col3:
+            kpi_card(
+                "Average rating",
+                f"{average_rating:.1f} / 5" if ratings else "No ratings"
+            )
+
+        label("Buyer comments")
+
+        if comments:
+            for comment in comments:
+                st.write("**Buyer:**", comment.get("buyer", "Unknown"))
+                st.write("**Comment:**", comment.get("text", ""))
+                st.write("**Rating:**", comment.get("rating", "N/A"))
+                st.divider()
+        else:
+            st.info("No buyer comments yet.")
+
+        # STEP 6: Add to Favorites
+        label("Favourite this property")
+
+        if st.button("❤️ Add to Favorites", key=f"favorite_{property_id}"):
+            try:
+                with MongoClient(
+                    mongo_uri,
+                    serverSelectionTimeoutMS=10000
+                ) as client:
+                    collection = client["real_estate"]["property_interest"]
+
+                    result = collection.update_one(
+                        {"_id": property_id},
+                        {"$inc": {"favorites": 1}}
+                    )
+
+                if result.modified_count == 1:
+                    st.rerun()
+                else:
+                    st.warning("Property was not updated.")
+
+            except Exception as error:
+                st.error(f"Failed to add favorite: {type(error).__name__}")
+
+        # STEP 7: Add a buyer comment
+        st.divider()
+        label("Add a buyer comment")
+
+        with st.form(key=f"comment_form_{property_id}"):
+            buyer_name = st.text_input("Buyer Name")
+            comment_text = st.text_area("Your Comment")
+            rating = st.slider("Rating", min_value=1, max_value=5, value=5)
+
+            submitted = st.form_submit_button("Submit Comment")
+
+        if submitted:
+            if not buyer_name.strip() or not comment_text.strip():
+                st.warning("Please enter your name and comment.")
+            else:
+                try:
+                    with MongoClient(
+                        mongo_uri,
+                        serverSelectionTimeoutMS=10000
+                    ) as client:
+                        collection = client["real_estate"]["property_interest"]
+
+                        result = collection.update_one(
+                            {"_id": property_id},
+                            {
+                                "$push": {
+                                    "buyer_comments": {
+                                        "comment_id": str(uuid4()),
+                                        "buyer": buyer_name.strip(),
+                                        "text": comment_text.strip(),
+                                        "rating": rating,
+                                        "created_at": datetime.now(timezone.utc)
+                                    }
+                                }
+                            }
+                        )
+
+                    if result.modified_count == 1:
+                        st.rerun()
+                    else:
+                        st.warning("Property not found.")
+
+                except Exception as error:
+                    st.error(f"Failed to save comment: {type(error).__name__}")
+
+        source("MongoDB Atlas, property_interest: read live for this home; the button and the form save here.")
