@@ -18,19 +18,20 @@ import psycopg2.errors
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
-from ui import apply_theme  # noqa: E402  (import after the path is set)
+from ui import apply_theme, card, count_label, insight, kpi_card, page_header, source  # noqa: E402
 
 st.set_page_config(page_title="Operational", layout="wide")
 apply_theme()
 
 AGENCY, FRANCHISE, BOTH = "agency_listings", "franchise_office", "Side by side"
 
-st.title("Operational PostgreSQL")
-st.caption(
+page_header(
+    "For office managers · Operational PostgreSQL",
+    "What do the two offices have on record?",
     "Live data from the two operational schemas on Supabase. agency_listings is the normalised "
     "design with typed columns; franchise_office models the same business with different names, "
     "keys and raw TEXT fields. Values are shown exactly as stored (cleaning happens in the ETL "
-    "staging layer). Results are cached for 60 seconds."
+    "staging layer). Results are cached for 60 seconds.",
 )
 
 
@@ -201,42 +202,76 @@ def show_table(schema, table, sql):
     st.dataframe(run_query(sql), hide_index=True, width="stretch", alt=f"{schema}.{table} rows")
 
 
+def show_kpis():
+    # The key numbers of both schemas, from the same row counts as the table below.
+    n = counts()
+    columns = st.columns(4)
+    for column, (label, agency_table, franchise_table) in zip(columns, (
+            ("Homes", "property", "unit"), ("Agents", "agent", "realtor"), ("Viewings", "viewing", "showing"))):
+        a, f = n[(AGENCY, agency_table)], n[(FRANCHISE, franchise_table)]
+        with column:
+            kpi_card(label, f"{a + f}", f"{a} {agency_table} · {f} {franchise_table}")
+    with columns[3]:
+        kpi_card("Only in one schema", f"{n[(AGENCY, 'listing')]} · {n[(FRANCHISE, 'prospect')]}",
+                 "agency listings · franchise prospects", feature=True)
+
+
 def show_view():
     try:
         df = run_query(VIEW_SQL)
     except psycopg2.errors.UndefinedTable:
         st.info("The view is not created yet: run sql/06_views.sql in the Supabase SQL Editor.")
         return
-    st.caption(
-        f"{len(df)} listings · {int(df['viewings'].sum())} viewings · {int(df['offers'].sum())} offers. "
-        "Joins listing, property and agent, and counts each listing's viewings and offers "
-        "(a LEFT JOIN keeps listings without viewings)."
-    )
-    st.dataframe(df, hide_index=True, width="stretch", alt="Listing activity view")
+    if df.empty:
+        st.info("The view has no listings yet.")
+        return
+    # Most viewed first, with inline bars for viewings and offers on the same scale (display only:
+    # the view and its SQL are unchanged).
+    df = df.sort_values(["viewings", "offers", "listing_id"], ascending=[False, False, True])
+    peak, low = int(df["viewings"].max()), int(df["viewings"].min())
+    leaders, lows = int((df["viewings"] == peak).sum()), int((df["viewings"] == low).sum())
+    bar = dict(format="%d", min_value=0, max_value=max(peak, 1), color="gray")
+    first = [c for c in ("listing_id", "property_id", "address", "viewings", "offers") if c in df.columns]
+    st.dataframe(df, hide_index=True, width="stretch", alt="Listing activity view",
+                 column_order=first + [c for c in df.columns if c not in first],  # the bars in view
+                 column_config={"viewings": st.column_config.ProgressColumn("viewings", **bar),
+                                "offers": st.column_config.ProgressColumn("offers", **bar)})
+    lead = (f"**{leaders} listings** lead with {count_label(peak, 'viewing')} each" if leaders > 1
+            else f"**Listing {int(df['listing_id'].iloc[0])}** leads with {count_label(peak, 'viewing')}")
+    insight(f"{lead}; {lows} of {len(df)} have {count_label(low, 'viewing')}. In total "
+            f"{count_label(int(df['viewings'].sum()), 'viewing')} and {count_label(int(df['offers'].sum()), 'offer')}.")
+    source("Supabase view agency_listings.v_listing_activity (sql/06_views.sql): listing, property and "
+           "agent, with each listing's viewings and offers; a LEFT JOIN keeps listings without viewings.")
 
 
 # --- Page ----------------------------------------------------------------------------------
 
-if st.button("Refresh"):
-    run_query.clear()  # forget cached results, so every section reads Supabase again
-
-choice = st.segmented_control("Schema", [AGENCY, FRANCHISE, BOTH], default=AGENCY, required=True,
-                               help="Show one operational schema, or both next to each other.")
+# Refresh and the schema toggle come first, so a Refresh clears the cache before any section reads.
+refresh_col, schema_col = st.columns([1, 5], vertical_alignment="bottom")
+with refresh_col:
+    if st.button("Refresh"):
+        run_query.clear()  # forget cached results, so every section reads Supabase again
+with schema_col:
+    choice = st.segmented_control("Schema", [AGENCY, FRANCHISE, BOTH], default=AGENCY, required=True,
+                                   help="Show one operational schema, or both next to each other.")
 schemas = [AGENCY, FRANCHISE] if choice == BOTH else [choice]
 
-st.subheader("Row counts")
-run_section(show_counts, schemas)
+run_section(show_kpis)
 
-st.subheader("Equivalent tables")
-for tab, pair in zip(st.tabs([p["tab"] for p in PAIRS]), PAIRS):
-    with tab:
-        st.caption(pair["differs"])
-        for column, schema in zip(st.columns(len(schemas)), schemas):
-            with column:
-                run_section(show_table, schema, *pair[schema])
+with card("How many rows does each schema hold?"):
+    run_section(show_counts, schemas)
+    source("Supabase, row counts of the eight operational tables.")
 
-st.subheader("View: agency_listings.v_listing_activity")
-run_section(show_view)
+with card("Which tables hold the same business data?"):
+    for tab, pair in zip(st.tabs([p["tab"] for p in PAIRS]), PAIRS):
+        with tab:
+            st.caption(pair["differs"])
+            for column, schema in zip(st.columns(len(schemas)), schemas):
+                with column:
+                    run_section(show_table, schema, *pair[schema])
+
+with card("Which listings get the most viewings?"):
+    run_section(show_view)
 
 
 # --- Add a viewing (Week 2 Task 7, stretch) ------------------------------------------------
@@ -458,11 +493,11 @@ def show_add_viewing():
     st.rerun()
 
 
-st.subheader("Add a viewing")
-st.caption(
-    "Records one completed viewing in agency_listings.viewing: the only write on this page, a "
-    "single parameterized INSERT on a separate connection. Duration must be above 0, and a price "
-    "is allowed only when an offer was made. Sync now (Warehouse page) copies new viewings to "
-    "Databricks."
-)
-run_section(show_add_viewing)
+with card("Did a viewing just take place? Add it here"):
+    st.caption(
+        "Records one completed viewing in agency_listings.viewing: the only write on this page, a "
+        "single parameterized INSERT on a separate connection. Duration must be above 0, and a price "
+        "is allowed only when an offer was made. Sync now (Warehouse page) copies new viewings to "
+        "Databricks."
+    )
+    run_section(show_add_viewing)
