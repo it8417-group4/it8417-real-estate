@@ -2,6 +2,8 @@
 
 Raw material for report sections 2.4 (pgvector), 6.1 (dashboard overview + Home), 6.6 (Semantic Search) and Appendices A and B. Weeks 1–3.
 
+**Week 4 change:** the embedding model is now the local all-MiniLM-L6-v2 (384 dimensions). Sections 2, 4, 5 and 6 below describe the Weeks 1–3 Gemini setup; section 12 has what is true now.
+
 ## 1. What I built
 
 | When | What | Files | Commits |
@@ -130,3 +132,46 @@ The screenshots above are local runs from Week 2; Figures 28 and 37 must be reta
 - Streamlit secrets management: https://docs.streamlit.io/develop/concepts/connections/secrets-management
 - Streamlit caching: https://docs.streamlit.io/develop/concepts/architecture/caching
 - Supabase connecting to Postgres (session pooler): https://supabase.com/docs/guides/database/connecting-to-postgres
+
+## 12. Week 4: local MiniLM embeddings (2 Dec 2026)
+
+**Why.** Tutor feedback: use a local model, no external embedding API. Logged in `docs/decisions.md` (2 Dec 2026); details in `docs/embedding_decision.md`.
+
+**What changed**
+- Model `sentence-transformers/all-MiniLM-L6-v2`, run on the CPU in our own process: 384 dimensions, `normalize_embeddings=True`, cosine distance `<=>`, HNSW `vector_cosine_ops` index.
+- Same model and the same function (`embed()` in `vector/semantic_search.py`) for descriptions and queries. MiniLM has no document/query task types, so `RETRIEVAL_DOCUMENT` / `RETRIEVAL_QUERY` are gone.
+- The column became `vector(384)`. Old vectors cannot be converted, so `python vector/01_embed_properties.py --rebuild` clears them, alters the column, re-embeds all rows and rebuilds the index in one transaction. Without `--rebuild` the script refuses to run on a column of the wrong size.
+- Re-runs now compare the model as well as the description hash, otherwise a model change would skip every row.
+- No API key: `GEMINI_API_KEY` and `google-genai` removed. The weights (about 90 MB) download from Hugging Face once per machine; inference is local.
+- Streamlit Cloud: `requirements.txt` installs CPU-only PyTorch on Linux (direct wheel URL, Python 3.12–3.14); Cloud runs Python 3.13 with `uv`. The page loads the model once for all users (`st.cache_resource`).
+- Backup of the 18 Gemini rows taken first (CSV outside the repo, checked identical to the table and the project ref).
+- Commits: `415313a` (requirements), `3b15454` (switch).
+
+**Verified on 2 Dec 2026 (real table)**
+- 18 rows, `vector_dims` = 384, `vector_norm` = 1.0000 for every row, model all-MiniLM-L6-v2, index `property_embeddings_embedding_hnsw_idx` present; primary key and foreign key kept.
+- Rebuild run: Properties read 18, Embedded 18, Skipped 0, Rows in table 18. A normal re-run embeds 0.
+- Tested on a temporary copy first: a simulated failure after the writes left the old table unchanged (rollback).
+
+**Search examples (similarity = 1 − cosine distance)**
+- "3-bedroom near the beach with a garden": 1006 Amwaj Islands (0.634), 1018 Diyar Al Muharraq (0.627), 1014 Sanad (0.578), 1007 Janabiyah (0.543), 1011 Busaiteen (0.514).
+- "2-bedroom flat in the city with parking": 1001 Seef (0.509), 1017 Seef (0.485), 1006 (0.482), 1015 Muharraq (0.465), 1018 (0.436).
+- Scores are lower than Gemini's (0.77 top hit in Week 2); scores are not comparable across models.
+
+**Limitations (for section 7)**
+- MiniLM ranks by meaning and does not filter: 1006 (seafront, no garden) ranks just above 1018 (near the beach, private garden); 1017 has one bedroom but ranks second for a 2-bedroom query.
+- In the Week 1 spike MiniLM found 2 of 3 intended matches against Gemini's 3 of 3: a quality trade for a local model.
+- Memory: about 590 MB for one process with the model loaded (measured on Windows), against a Streamlit Cloud limit of about 2.7 GB.
+- Longest description is 48 tokens, below the 256-token limit, so nothing is truncated.
+- Query embedding takes about 8 ms; most of a search is the database round trip (about 150 ms each to eu-north-1).
+
+**Figures to retake (Week 4 names)**
+| Figure | What | How |
+|---|---|---|
+| 11 | Table rows | Supabase → Table Editor → `vector_store.property_embeddings`, model column visible |
+| 12 | Check query: 18, 384, 1.0, index | SQL Editor: `select count(*) as rows, min(vector_dims(embedding)) as min_dims, max(vector_dims(embedding)) as max_dims, round(min(vector_norm(embedding))::numeric, 4) as min_norm, round(max(vector_norm(embedding))::numeric, 4) as max_norm, min(model) as model, (select indexname \|\| ' ' \|\| substring(indexdef from 'USING .*') from pg_indexes where schemaname = 'vector_store' and indexname like '%hnsw%') as hnsw_index from vector_store.property_embeddings;` |
+| 13 | Embedding run with the local model | Terminal: `python vector/01_embed_properties.py`, normal re-run after the `--rebuild` (18 read, 0 embedded, 18 skipped). The rebuild itself printed 18 embedded |
+| 14 | CLI search | Terminal: `python vector/02_search.py "3-bedroom near the beach with a garden"` |
+
+Captured 2 Dec 2026: [Figure 11](img/S5_2026-12-02_fig11_property_embeddings.png), [Figure 12](img/S5_2026-12-02_fig12_vector_check.png), [Figure 13](img/S5_2026-12-02_fig13_embed_run.png), [Figure 14](img/S5_2026-12-02_fig14_cli_search.png).
+
+**Sources for section 8:** sentence-transformers documentation https://www.sbert.net ; model card https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2 ; PyTorch CPU wheels https://download.pytorch.org/whl/cpu ; remove the Gemini API embeddings entry.
