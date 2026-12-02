@@ -2,18 +2,20 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
+import altair as alt
+import pandas as pd
 import streamlit as st
 import psycopg2
 from pymongo import MongoClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
-from ui import apply_theme  # noqa: E402  (import after the path is set)
+from ui import apply_theme, card, chart_layout, highlight, page_header  # noqa: E402  (import after the path is set)
 
 st.set_page_config(page_title="Buyer Interest", page_icon="🏠", layout="wide")
 apply_theme()
 
-st.title("🏠 Buyer Interest Dashboard")
-st.write("Property details from PostgreSQL and buyer interest from MongoDB.")
+page_header("Buyer interest", "Which homes do buyers love?")
+st.caption("Property details from PostgreSQL and buyer interest from MongoDB.")
 
 # Secure connections using Streamlit secrets
 try:
@@ -22,6 +24,105 @@ try:
 except Exception:
     st.error("Database secrets are not configured.")
     st.stop()
+
+
+# OVERVIEW: favourites, comments and ratings for every property (MongoDB, read only).
+# Cached for 60 s, with its own error message, so the rest of the page still loads
+# if Atlas is asleep. The property panel below reads MongoDB live, as before.
+def valid_rating(comment):
+    # Same rule as the property panel: a number from 1 to 5.
+    rating = comment.get("rating")
+    return isinstance(rating, (int, float)) and not isinstance(rating, bool) and 1 <= rating <= 5
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def load_interest():
+    with MongoClient(mongo_uri, serverSelectionTimeoutMS=10000) as client:
+        docs = list(client["real_estate"]["property_interest"].find(
+            {}, {"address": 1, "favorites": 1, "buyer_comments.rating": 1}
+        ))
+    rows = []
+    for doc in docs:
+        comments = doc.get("buyer_comments") or []
+        ratings = [c["rating"] for c in comments if valid_rating(c)]
+        rows.append({
+            "property_id": doc["_id"],
+            "home": f"{doc['_id']} · {doc.get('address', '')}",
+            "favourites": int(doc.get("favorites") or 0),
+            "comments": len(comments),
+            "ratings": len(ratings),
+            # Average over rated comments only; None when there are none (never 0/5).
+            "avg_rating": round(sum(ratings) / len(ratings), 2) if ratings else None,
+        })
+    df = pd.DataFrame(rows, columns=["property_id", "home", "favourites", "comments", "ratings", "avg_rating"])
+    # Only homes with at least one favourite or comment.
+    return df[(df["favourites"] > 0) | (df["comments"] > 0)].reset_index(drop=True)
+
+
+def show_most_loved(df):
+    df = df.sort_values(["favourites", "comments", "property_id"], ascending=[False, False, True])
+    df = df.assign(label=df.apply(lambda r: f"{r.favourites} · {r.comments} comments", axis=1))
+    order = df["home"].tolist()
+    bars = alt.Chart(df).mark_bar().encode(
+        x=alt.X("favourites:Q", title="Favourites (count)", axis=alt.Axis(tickMinStep=1)),
+        y=alt.Y("home:N", title="Property", sort=order),
+        tooltip=[alt.Tooltip("home:N", title="Property"), alt.Tooltip("favourites:Q", title="Favourites"),
+                 alt.Tooltip("comments:Q", title="Comments")],
+    )
+    labels = bars.mark_text(align="left", dx=4).encode(text="label:N")
+    chart = (highlight(bars, "home", order[0]) + labels).properties(padding={"right": 130})  # room for the labels
+    st.altair_chart(chart_layout(chart))
+
+
+def show_top_rated(df):
+    rated = df["avg_rating"].notna()
+    df = df.assign(
+        avg=df["avg_rating"].fillna(0),
+        label=df.apply(lambda r: f"{r.avg_rating:.1f} / 5 · {r.ratings} rating{'s' if r.ratings != 1 else ''}"
+                       if r.ratings else "No ratings", axis=1),
+        _rated=rated.map({True: 0, False: 1}),
+    ).sort_values(["_rated", "avg_rating", "ratings", "property_id"], ascending=[True, False, False, True])
+    order = df["home"].tolist()
+    base = alt.Chart(df).encode(y=alt.Y("home:N", title="Property", sort=order))
+    # Bars only for rated homes; unrated homes get the "No ratings" label and no bar.
+    bars = base.transform_filter("isValid(datum.avg_rating)").mark_bar().encode(
+        x=alt.X("avg_rating:Q", title="Average rating (1–5)", scale=alt.Scale(domain=[0, 5])),
+        tooltip=[alt.Tooltip("home:N", title="Property"), alt.Tooltip("avg_rating:Q", title="Average", format=".1f"),
+                 alt.Tooltip("ratings:Q", title="Ratings")],
+    )
+    labels = base.mark_text(align="left", dx=4).encode(x="avg:Q", text="label:N")
+    top = order[0] if rated.any() else None
+    chart = (highlight(bars, "home", top) + labels).properties(padding={"right": 130})  # room for the labels
+    st.altair_chart(chart_layout(chart))
+
+
+left, right = st.columns(2)
+try:
+    with st.spinner("Reading buyer interest from MongoDB..."):
+        interest = load_interest()
+    interest_error = None
+except Exception as error:
+    interest, interest_error = None, type(error).__name__
+with left:
+    with card("Which homes are most loved?"):
+        if interest_error:
+            st.error(f"MongoDB could not be read ({interest_error}). Try again in a minute.")
+        elif interest.empty:
+            st.info("No favourites or comments yet.")
+        else:
+            show_most_loved(interest)
+            st.caption("Favourites per home, with the number of comments. Only homes with at least "
+                       "one favourite or comment. Updated every minute.")
+with right:
+    with card("Which homes do buyers rate highest?"):
+        if interest_error:
+            st.error(f"MongoDB could not be read ({interest_error}). Try again in a minute.")
+        elif interest.empty:
+            st.info("No favourites or comments yet.")
+        else:
+            show_top_rated(interest)
+            st.caption("Average over rated comments only (1–5), with the number of ratings. "
+                       "Homes without a rating show \"No ratings\".")
 
 
 # STEP 1: Read properties and prices from PostgreSQL
