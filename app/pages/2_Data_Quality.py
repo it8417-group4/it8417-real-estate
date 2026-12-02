@@ -11,7 +11,7 @@ import streamlit as st
 from databricks import sql as databricks_sql
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
-from ui import apply_theme  # noqa: E402  (import after the path is set)
+from ui import apply_theme, card, kpi_card, page_header  # noqa: E402  (import after the path is set)
 
 st.set_page_config(layout="wide", page_title="Data Quality")
 apply_theme()
@@ -20,7 +20,7 @@ CATALOG = "real_estate"
 STEP_ORDER = ["bronze_load", "typing", "cleansing", "dedup", "reconciliation"]
 NOT_BUILT = "Not built yet — created by the staging notebook (databricks/02_staging.py)."
 
-st.title("Data Quality")
+page_header("Admin", "Data quality")
 st.caption(
     "ETL logs from the Databricks warehouse (catalog real_estate): rows in and out per step, "
     "excluded columns and data quality tests. Results are cached for 60 seconds."
@@ -93,9 +93,14 @@ def table_exists(schema, name):
 
 
 def run_section(title, show_fn):
-    # Each section has its own spinner and its own error box, so one failing table never breaks
-    # the rest of the page. Only the error TYPE is shown: messages can contain the host name.
-    st.subheader(title)
+    # Each section is a card with its own spinner and its own error box, so one failing table
+    # never breaks the rest of the page. Only the error TYPE is shown: messages can contain the
+    # host name.
+    with card(title):
+        _run(show_fn)
+
+
+def _run(show_fn):
     try:
         with st.spinner("Reading from Databricks (the SQL warehouse may need up to a minute to start)..."):
             show_fn()
@@ -116,8 +121,7 @@ def last_run_time():
 
 def show_last_run():
     t, source = last_run_time()
-    st.metric("Time (UTC)", "—" if pd.isna(t) else f"{t:%Y-%m-%d %H:%M}")
-    st.caption(f"Source: {source}")
+    kpi_card("Last run (UTC)", "—" if pd.isna(t) else f"{t:%Y-%m-%d %H:%M}", f"Source: {source}", dark=True)
 
 
 def show_step_counts():
@@ -167,8 +171,10 @@ def show_dq_checks():
     # Contract rule: failed_rows = 0 means the check passed.
     df.insert(0, "result", df["failed_rows"].map(lambda n: "✅ passed" if n == 0 else "❌ failed"))
     col_passed, col_failed = st.columns(2)
-    col_passed.metric("Passed", int((df["failed_rows"] == 0).sum()))
-    col_failed.metric("Failed", int((df["failed_rows"] > 0).sum()))
+    with col_passed:
+        kpi_card("Passed", int((df["failed_rows"] == 0).sum()), "checks with 0 failed rows")
+    with col_failed:
+        kpi_card("Failed", int((df["failed_rows"] > 0).sum()), "checks with failed rows")
     st.dataframe(df, hide_index=True, width="stretch")
 
 
@@ -194,8 +200,11 @@ def show_bronze_log():
 if st.button("Refresh"):
     run_query.clear()  # forget cached results, so every section reads Databricks again
 
-run_section("Last run", show_last_run)
-run_section("1 · Rows in and out per step (latest run)", show_step_counts)
-run_section("2 · Excluded columns", show_excluded_columns)
-run_section("3 · Data quality tests (latest run)", show_dq_checks)
-run_section("4 · Bronze extract log (Supabase → bronze, latest run)", show_bronze_log)
+top_left, _ = st.columns([1, 3])
+with top_left:
+    _run(show_last_run)
+# Full-width cards: the admin tables are wide.
+run_section("1 · How many rows go in and out of each step? (latest run)", show_step_counts)
+run_section("2 · Which columns are excluded, and why?", show_excluded_columns)
+run_section("3 · Do the data quality tests pass? (latest run)", show_dq_checks)
+run_section("4 · Does bronze match Supabase? (latest extract)", show_bronze_log)
