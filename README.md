@@ -52,23 +52,24 @@ Ammar (S1)
 ## pgvector
 
 **What it holds**
-One 1536-dimension embedding per property description (Gemini `gemini-embedding-001`, L2-normalised), used to search properties by meaning.
+One 384-dimension embedding per property description (`all-MiniLM-L6-v2` run locally with sentence-transformers, L2-normalised), used to search properties by meaning.
 
 **How the tutor gets in**
 Same Supabase project as above (SQL Editor). The search itself is on the dashboard's **Semantic Search** page.
 
 **Named objects**
 - Extension `vector`, installed in schema `extensions`
-- Table `vector_store.property_embeddings` (`property_id` → `agency_listings.property`, `description`, `description_hash`, `embedding vector(1536)`, `model`, `embedded_at`)
+- Table `vector_store.property_embeddings` (`property_id` → `agency_listings.property`, `description`, `description_hash`, `embedding vector(384)`, `model`, `embedded_at`)
 - Index `property_embeddings_embedding_hnsw_idx` (HNSW, `vector_cosine_ops`, matching the `<=>` cosine distance used by the search)
 - Search module: `vector/semantic_search.py` (one SQL statement: nearest k by cosine distance, then the property, its most recent listing and that listing's agent from `agency_listings`)
 - Decisions: model in `docs/embedding_decision.md`; HNSW index in `docs/decisions.md` (24 Nov 2026)
 
 **How to run it**
-- Embed new or changed descriptions (re-runnable; unchanged rows are skipped by hash): `python vector/01_embed_properties.py`
+- Embed new or changed descriptions (re-runnable; unchanged rows are skipped by hash and model): `python vector/01_embed_properties.py`
+- After a change of model or dimension, replace every stored vector and rebuild the index: `python vector/01_embed_properties.py --rebuild` (deletes the old vectors)
 - Search from the command line: `python vector/02_search.py "3-bedroom near the beach with a garden"`
-- Both read `SUPABASE_POOLER_URL` and `GEMINI_API_KEY` from `.streamlit/secrets.toml`.
-- Check in the SQL Editor (expected: 18 rows, 1536 dimensions, norm 1.0):
+- Both read `SUPABASE_POOLER_URL` from `.streamlit/secrets.toml`. No embedding API or key is used; the first run downloads the model weights (about 90 MB) from Hugging Face.
+- Check in the SQL Editor (expected: 18 rows, 384 dimensions, norm 1.0):
   `SELECT count(*), min(vector_dims(embedding)), round(min(vector_norm(embedding))::numeric, 4), round(max(vector_norm(embedding))::numeric, 4) FROM vector_store.property_embeddings;`
 
 **Owner**
@@ -162,8 +163,8 @@ The app is private (decision in `docs/decisions.md`, 24 Nov 2026), so it needs a
 If the app has been idle for 12 hours, Streamlit shows that it has gone to sleep: press the button to wake it and wait about a minute. On Home, the Databricks check can take up to a minute while the SQL warehouse starts.
 
 **Named objects**
-- Secret key names: `.streamlit/secrets.toml.example` (`SUPABASE_POOLER_URL`, `MONGODB_URI`, `GEMINI_API_KEY`, `[databricks]` `host`, `http_path`, `warehouse_id`, `token`, `job_id`)
-- Dependencies: `requirements.txt`
+- Secret key names: `.streamlit/secrets.toml.example` (`SUPABASE_POOLER_URL`, `MONGODB_URI`, `[databricks]` `host`, `http_path`, `warehouse_id`, `token`, `job_id`)
+- Dependencies: `requirements.txt` (Python 3.12 or newer; CPU-only PyTorch on Linux)
 
 **How to run it**
 See [Running locally](#running-locally).

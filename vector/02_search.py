@@ -1,15 +1,15 @@
 # Flow 6 (S5): command-line semantic search.
 # Usage: .venv\Scripts\python.exe vector/02_search.py "2-bedroom flat with parking"
-# Thin wrapper: reads secrets, opens the connections, calls semantic_search.search, prints a table.
+# Thin wrapper: reads the database secret, loads the local model, calls semantic_search.search
+# and prints a table.
 import os
 import sys
 import tomllib
 from pathlib import Path
 
 import psycopg2
-from google import genai
 
-from semantic_search import search
+from semantic_search import DIMS, MODEL, load_model, search
 
 DEFAULT_QUERY = "3-bedroom near the beach with a garden"
 SECRETS_FILE = Path(__file__).resolve().parent.parent / ".streamlit" / "secrets.toml"
@@ -49,12 +49,13 @@ def print_table(results):
 
 def main():
     query = " ".join(sys.argv[1:]) or DEFAULT_QUERY
-    client = genai.Client(api_key=get_secret("GEMINI_API_KEY"))
+    model = load_model()
     conn = psycopg2.connect(get_secret("SUPABASE_POOLER_URL"), sslmode="require", connect_timeout=15)
     try:
-        results = search(conn, client, query, k=5)
+        results = search(conn, model, query, k=5)
     finally:
         conn.close()
+    print(f"Model: {MODEL} ({DIMS} dimensions, local)")
     print(f"Query: {query}\n")
     print_table(results)
 

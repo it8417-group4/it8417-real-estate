@@ -1,25 +1,25 @@
-# Flow 5 (S5): embed every property description into pgvector.
-# Reads agency_listings.property, embeds new or changed descriptions with Gemini, and upserts
-# them into vector_store.property_embeddings. Safe to re-run: unchanged descriptions are skipped.
-# Only objects in the vector_store schema are created; agency_listings is read-only here.
+# Flow 5 (S5): embed every property description into pgvector with the local MiniLM model.
+# Reads agency_listings.property, embeds new or changed descriptions, and upserts them into
+# vector_store.property_embeddings. Safe to re-run: unchanged descriptions are skipped.
+# Only objects in the vector_store schema are created or changed; agency_listings is read-only here.
+#
+# Usage: python vector/01_embed_properties.py
+#        python vector/01_embed_properties.py --rebuild   (after a change of model or dimension:
+#            deletes every stored vector, changes the column, re-embeds all and rebuilds the index)
 import hashlib
 import os
 import sys
-import time
 import tomllib
 from pathlib import Path
 
 import numpy as np
 import psycopg2
 from psycopg2.extras import execute_values
-from google import genai
-from google.genai import errors, types
 
-MODEL = "gemini-embedding-001"
-DIMS = 1536
-TASK_TYPE = "RETRIEVAL_DOCUMENT"
-BATCH_SIZE = 50          # max texts per Gemini call
-MAX_ATTEMPTS = 5         # retries on rate limit (HTTP 429)
+from semantic_search import DIMS, MODEL, embed, load_model, to_pgvector
+
+TABLE = "vector_store.property_embeddings"
+INDEX = "property_embeddings_embedding_hnsw_idx"
 NORM_TOLERANCE = 0.001
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -52,7 +52,7 @@ def setup_table(cur):
     # Our own schema, so nothing in agency_listings or franchise_office is touched.
     cur.execute("CREATE SCHEMA IF NOT EXISTS vector_store")
     cur.execute(
-        f"""CREATE TABLE IF NOT EXISTS vector_store.property_embeddings (
+        f"""CREATE TABLE IF NOT EXISTS {TABLE} (
                 property_id      BIGINT PRIMARY KEY REFERENCES agency_listings.property(property_id),
                 description      TEXT NOT NULL,
                 description_hash TEXT NOT NULL,
@@ -61,6 +61,25 @@ def setup_table(cur):
                 embedded_at      TIMESTAMPTZ NOT NULL DEFAULT now()
             )"""
     )
+
+
+def stored_dims(cur):
+    # Dimension of the existing column: CREATE TABLE IF NOT EXISTS never changes it.
+    # For pgvector columns, atttypmod is the dimension, e.g. 384 for vector(384).
+    cur.execute(
+        "SELECT atttypmod FROM pg_attribute WHERE attrelid = %s::regclass AND attname = 'embedding'",
+        (TABLE,),
+    )
+    return cur.fetchone()[0]
+
+
+def reset_vectors(cur):
+    # Vectors from another model cannot be converted, so clear them and change the column.
+    # Altering the table (rather than dropping it) keeps its keys and grants. The caller commits
+    # only after the new vectors and the index are in, so a failure leaves the old table as it was.
+    cur.execute(f"DROP INDEX IF EXISTS {TABLE.split('.')[0]}.{INDEX}")
+    cur.execute(f"TRUNCATE {TABLE}")
+    cur.execute(f"ALTER TABLE {TABLE} ALTER COLUMN embedding TYPE vector({DIMS})")
 
 
 def read_properties(cur):
@@ -77,47 +96,20 @@ def sha256(text):
 
 
 def find_changed(cur, properties):
-    # Compare each description's hash with the one stored last time.
-    # New properties (no stored hash) and edited descriptions (different hash) need embedding.
-    cur.execute("SELECT property_id, description_hash FROM vector_store.property_embeddings")
-    stored = dict(cur.fetchall())
-    return [(pid, text) for pid, text in properties if stored.get(pid) != sha256(text)]
+    # Compare each description's hash and the model with what was stored last time. New
+    # properties, edited descriptions and vectors from another model all need embedding.
+    cur.execute(f"SELECT property_id, description_hash, model FROM {TABLE}")
+    stored = {pid: (digest, model) for pid, digest, model in cur.fetchall()}
+    return [(pid, text) for pid, text in properties if stored.get(pid) != (sha256(text), MODEL)]
 
 
-def embed_batch(client, texts):
-    # One Gemini call for up to BATCH_SIZE texts. On a rate limit (429) wait and retry,
-    # doubling the wait each time (10, 20, 40, 80 s). Any other error (e.g. bad model or
-    # dimension) is raised straight away so the run stops with the real message.
-    for attempt in range(1, MAX_ATTEMPTS + 1):
-        try:
-            response = client.models.embed_content(
-                model=MODEL,
-                contents=texts,
-                config=types.EmbedContentConfig(task_type=TASK_TYPE, output_dimensionality=DIMS),
-            )
-            vectors = np.array([e.values for e in response.embeddings], dtype=np.float32)
-            assert vectors.shape == (len(texts), DIMS), f"unexpected shape {vectors.shape}"
-            return vectors
-        except errors.APIError as e:
-            if e.code != 429 or attempt == MAX_ATTEMPTS:
-                raise
-            wait = 10 * 2 ** (attempt - 1)
-            print(f"  rate limited (429), attempt {attempt}/{MAX_ATTEMPTS}, waiting {wait} s")
-            time.sleep(wait)
-
-
-def normalise(vectors):
-    # Scale every vector to length 1. Gemini vectors below 3072 dims are not unit length,
-    # and with unit vectors cosine similarity equals the dot product.
-    vectors = vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
-    norms = np.linalg.norm(vectors, axis=1)
-    assert np.all(np.abs(norms - 1.0) <= NORM_TOLERANCE), "a vector is not unit length"
-    return vectors
-
-
-def to_pgvector(vec):
-    # pgvector accepts the text form '[x1,x2,...]', so no pgvector Python package is needed.
-    return "[" + ",".join(f"{x:.8f}" for x in vec) + "]"
+def check_vectors(vectors, count):
+    # Stop before anything is written if a vector has the wrong size or is not unit length.
+    # With unit vectors, cosine similarity equals the dot product.
+    if vectors.shape != (count, DIMS):
+        sys.exit(f"Unexpected vector shape {vectors.shape}, nothing was written.")
+    if np.any(np.abs(np.linalg.norm(vectors, axis=1) - 1.0) > NORM_TOLERANCE):
+        sys.exit("A vector is not unit length, nothing was written.")
 
 
 def upsert(cur, rows, vectors):
@@ -125,7 +117,7 @@ def upsert(cur, rows, vectors):
     # execute_values sends the whole batch in one statement.
     execute_values(
         cur,
-        """INSERT INTO vector_store.property_embeddings
+        f"""INSERT INTO {TABLE}
                (property_id, description, description_hash, embedding, model)
            VALUES %s
            ON CONFLICT (property_id) DO UPDATE SET
@@ -142,39 +134,49 @@ def upsert(cur, rows, vectors):
 def create_index(cur):
     # HNSW index with cosine distance, matching the <=> operator used for search.
     cur.execute(
-        """CREATE INDEX IF NOT EXISTS property_embeddings_embedding_hnsw_idx
-               ON vector_store.property_embeddings
+        f"""CREATE INDEX IF NOT EXISTS {INDEX}
+               ON {TABLE}
                USING hnsw (embedding vector_cosine_ops)"""
     )
 
 
 def main():
-    client = genai.Client(api_key=get_secret("GEMINI_API_KEY"))
+    args = sys.argv[1:]
+    if args not in ([], ["--rebuild"]):
+        sys.exit("Usage: python vector/01_embed_properties.py [--rebuild]")
+    rebuild = bool(args)
+
     conn = psycopg2.connect(get_secret("SUPABASE_POOLER_URL"), sslmode="require", connect_timeout=15)
     try:
         with conn.cursor() as cur:
             setup_table(cur)
             conn.commit()
 
+            dims = stored_dims(cur)
+            if dims != DIMS and not rebuild:
+                sys.exit(f"The column is vector({dims}) but {MODEL} needs vector({DIMS}). "
+                         "Nothing was changed. Re-run with --rebuild to replace every stored vector.")
+
             properties = read_properties(cur)
-            changed = find_changed(cur, properties)
+            changed = properties if rebuild else find_changed(cur, properties)
+            conn.rollback()   # end the read transaction before the model loads
 
-            # Embed and save one batch at a time, committing each batch, so a failure
-            # halfway keeps the finished batches and a re-run only does the rest.
-            for start in range(0, len(changed), BATCH_SIZE):
-                batch = changed[start:start + BATCH_SIZE]
-                vectors = normalise(embed_batch(client, [text for _, text in batch]))
-                upsert(cur, batch, vectors)
-                conn.commit()
-
+            # Embed first, write afterwards: the table is touched only once every vector is ready.
+            if changed:
+                vectors = embed(load_model(), [text for _, text in changed])
+                check_vectors(vectors, len(changed))
+                if rebuild:
+                    reset_vectors(cur)
+                upsert(cur, changed, vectors)
             create_index(cur)
             conn.commit()
 
-            cur.execute("SELECT count(*) FROM vector_store.property_embeddings")
+            cur.execute(f"SELECT count(*) FROM {TABLE}")
             total = cur.fetchone()[0]
     finally:
-        conn.close()
+        conn.close()   # anything not committed is rolled back
 
+    print(f"Model:             {MODEL} ({DIMS} dimensions, local)")
     print(f"Properties read:   {len(properties)}")
     print(f"Embedded:          {len(changed)}")
     print(f"Skipped unchanged: {len(properties) - len(changed)}")

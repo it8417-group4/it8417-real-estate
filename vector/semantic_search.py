@@ -1,14 +1,26 @@
 # Flow 6 (S5): semantic search over property descriptions, enriched with relational data.
-# Reusable module: no Streamlit and no file I/O, so the CLI (02_search.py) and the dashboard
-# page can both import it. The caller supplies an open psycopg2 connection and a Gemini client.
-import numpy as np
-from google.genai import types
+# Reusable module: no Streamlit, so the CLI (02_search.py) and the dashboard page can both import
+# it. The caller supplies an open psycopg2 connection and the model from load_model().
 
-# Locked settings: must match vector/01_embed_properties.py, or query and stored vectors
-# would live in different vector spaces and the distances would be meaningless.
-MODEL = "gemini-embedding-001"
-DIMS = 1536
-TASK_TYPE = "RETRIEVAL_QUERY"   # stored descriptions used RETRIEVAL_DOCUMENT
+# The only place the embedding settings live: 01_embed_properties.py imports them too, so stored
+# descriptions and queries are always embedded with the same model and the same settings.
+MODEL = "all-MiniLM-L6-v2"
+DIMS = 384
+
+
+def load_model():
+    # Runs in this process on the CPU: no API key, and no text is sent to an external service.
+    # The weights (about 90 MB) are downloaded from Hugging Face once, then read from disk.
+    # Imported here, not at the top, so a script that has nothing to embed does not load PyTorch.
+    from sentence_transformers import SentenceTransformer
+    return SentenceTransformer(f"sentence-transformers/{MODEL}", device="cpu")
+
+
+def embed(model, texts):
+    # One 384-number vector per text, scaled to length 1 (L2-normalised).
+    # MiniLM has no separate document and query modes: both are embedded exactly the same way.
+    return model.encode(texts, normalize_embeddings=True, show_progress_bar=False)
+
 
 # One statement:
 #  1. "nearest" takes the k closest embeddings. <=> is pgvector's cosine distance
@@ -47,19 +59,6 @@ SELECT n.property_id,
 """
 
 
-def embed_query(client, text):
-    # Embed the search text and scale it to length 1. Stored vectors were normalised the same
-    # way; with both at length 1, cosine distance depends only on direction, so scores are
-    # comparable across queries (Gemini vectors below 3072 dims are not unit length by default).
-    response = client.models.embed_content(
-        model=MODEL,
-        contents=[text],
-        config=types.EmbedContentConfig(task_type=TASK_TYPE, output_dimensionality=DIMS),
-    )
-    vec = np.array(response.embeddings[0].values, dtype=np.float32)
-    return vec / np.linalg.norm(vec)
-
-
 def to_pgvector(vec):
     # pgvector accepts the text form '[x1,x2,...]', cast with ::vector in the SQL.
     return "[" + ",".join(f"{x:.8f}" for x in vec) + "]"
@@ -72,11 +71,11 @@ def use_vector_schema(cur):
     cur.execute(f"SET search_path = public, {cur.fetchone()[0]}")
 
 
-def search(conn, client, query_text, k=5):
+def search(conn, model, query_text, k=5):
     # Returns up to k dicts, most similar first.
     # similarity = 1 - cosine distance, so 1.0 means the same meaning and higher is better,
     # which is easier to read than a distance where lower is better.
-    query_vec = to_pgvector(embed_query(client, query_text))
+    query_vec = to_pgvector(embed(model, [query_text])[0])
     with conn.cursor() as cur:
         use_vector_schema(cur)
         cur.execute(SEARCH_SQL, {"query_vec": query_vec, "k": k})
