@@ -120,7 +120,7 @@ with left:
         st.altair_chart(chart_layout(highlight(bars, "agent", best_agent)))
 ```
 
-- `apply_theme()` adds the CSS the config cannot express and the Light / Dark button, once per run: the selected page in the accent with dark text, `#131922` on main buttons with a lighter hover, body-text tab labels and slider values, card colours and muted chart text.
+- `apply_theme()` adds the CSS the config cannot express and the Light / Dark button, once per run: the selected page in the accent with dark text, `#131922` on main buttons with a lighter hover, body-text tab labels and slider values, card colours, muted chart text and bar value labels in the body text colour.
 - `highlight(chart, field, value)` puts one bar in the accent and the rest in the mode's grey. Use it on the bars before adding a text layer.
 - `status_dot(ok)` returns HTML for a green tick or a red cross, so the state never depends on colour alone.
 - The colours are `ui.ACCENT`, `ui.STRUCTURE` and the `ui.LIGHT` / `ui.DARK` dictionaries (`text`, `muted`, `main_series` and so on). In CSS and inline styles, write a colour that differs by mode as `light-dark(<light>, <dark>)`.
@@ -138,10 +138,10 @@ with left:
 | Operational (Ammar) | Schema toggle, two tables, add-a-viewing form | — | Supabase (as now) | Ammar | restyle only, no data change |
 | Warehouse (Sama) | Sync now, last run and layer counts stay (Figures 32–33) | — | Databricks job and layer counts (as now) | Sama | needs owner OK |
 | Warehouse (Sama) | Office filter (Figure 34) | — | gold `dim_office` | Sama | needs owner OK |
-| Warehouse (Sama) | Viewings per month by office | Are viewings growing each month? | gold `fact_viewing` + `dim_date` (`year`, `month`) + `dim_office` | Sama | needs owner OK |
+| Warehouse (Sama) | Completed viewings per month by office; the latest month is partial and its label comes from the data (the last viewing date, e.g. "Nov, to 26 Nov" in live gold) | Are viewings growing each month? | gold `fact_viewing` + `dim_date` (`year`, `month`) + `dim_office` | Sama | needs owner OK |
 | Warehouse (Sama) | Offer rate by month, Completed viewings only | How many viewings end in an offer? | gold `fact_viewing` (`viewing_status`, `offer_made`) + `dim_date` | Sama | needs owner OK |
 | Warehouse (Sama) | Agent table: viewings and offer rate | Which agents convert best? | gold `fact_viewing` + `dim_agent` | Sama | needs owner OK |
-| Warehouse (Sama) | Homes with 3 or more Completed viewings and no offer | Which homes get viewed but no offer? | gold `fact_viewing` + `dim_property` | Sama | needs owner OK |
+| Warehouse (Sama) | Homes with 2 or more Completed viewings and no offer | Which homes get viewed but no offer? | gold `fact_viewing` + `dim_property` | Sama | needs owner OK |
 | Warehouse (Sama) | Offered ÷ asking price (%) by property type, agency only | How close do offers get to the asking price? | gold `fact_viewing` (`offered_price`, `price_at_viewing`) + `dim_property`; agency only, because `offered_price` is agency-only | Sama | needs owner OK |
 | Warehouse (Sama) | Median price per m² by property type | What does a m² cost? | gold `dim_property` (`asking_price`, `area_sqm`, `property_type`) | Sama | needs Sama's OK |
 | Buyer Interest (Mahmood) | Favourites and comments per property | Which homes are most loved? | MongoDB `property_interest` (`favorites`, `buyer_comments`) | Mahmood | needs owner OK |

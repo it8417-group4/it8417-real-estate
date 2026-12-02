@@ -85,6 +85,8 @@ button[data-testid^="stBaseButton-secondary"]:hover *,
     fill: {_both("muted")} !important;
 }}
 .vega-embed .role-axis-grid path, .vega-embed .role-axis-grid line {{ stroke: {_both("grid")} !important; }}
+/* Value labels on bars (Altair text marks) in the body text colour, so they read in both themes. */
+.vega-embed .mark-text.role-mark text {{ fill: {_both("text")} !important; }}
 
 /* Cards: card() containers have the card colour and 12px corners. Forms get the
    same border and corners but keep their background, so inputs stay visible. */
