@@ -1,6 +1,6 @@
 # Design system: Corona
 
-Ahmed (S2), 3 Dec 2026, Week 4 Task 3. Replaces Ink and Vermilion (30 Nov). Every chart on main uses queries the page owners OK'd on 2 Dec (Week 4 Task 2). Two new read-only gold queries, A and B, wait for Sama's OK, so the four charts that use them are not on main yet (see the chart plan).
+Ahmed (S2), 3 Dec 2026, Week 4 Task 3. Replaces Ink and Vermilion (30 Nov). Every chart is on main. Most use the queries the page owners OK'd on 2 Dec (Week 4 Task 2); four use two new read-only gold queries, A and B (see the chart plan).
 
 Corona is the final look of the app for the live demo: a near-black base, cards one step lighter and one magenta accent on the item that matters (60-30-10). Dark is the main look. Light is derived from it and is the mode for all report screenshots. This file sets the palette, the contrast checks, type, the page structure and the chart rules, and lists every chart with its data and status.
 
@@ -37,8 +37,8 @@ Owners: Ammar (S1), Ahmed (S2), Sama (S3), Mahmood (S4), Sami (S5).
 | `#3A1830` | Accent tint | Rows that need attention (homes to follow up) | Body text on it 12.9:1 |
 | `#2C2F3E` | Borders | Card borders | Decorative |
 | `#24273A` | Track and grid | Inline bar tracks, chart grid lines | Decorative |
-| `#6C7183` | Other bars | Every bar except the highlighted one | 3.5:1 on cards, 3.0:1 on the track |
-| `#B5B9C6` | Main series | Agency, sparkline | 8.7:1 on cards |
+| `#6C7183` | Other bars | Every bar, dot and sparkline bar except the highlighted one | 3.5:1 on cards, 3.0:1 on the track |
+| `#B5B9C6` | Main series | Agency, median lines and ticks | 8.7:1 on cards |
 | `#0DCAF0` | Second series (cyan) | Franchise next to agency | 8.7:1 on cards |
 | `#198754` | Status OK | Tick in `status_dot(True)` | 3.8:1 on cards |
 | `#FF9AA2` | Errors | `st.error` text, the cross in `status_dot(False)` | 8.4:1 on cards, 6.2:1 in its box |
@@ -51,14 +51,14 @@ Owners: Ammar (S1), Ahmed (S2), Sama (S3), Mahmood (S4), Sami (S5).
 | `#F4F5F8` | Background (60%) | Page background | Body text on it 15.6:1 |
 | `#FFFFFF` | Cards (30%) | Cards and inputs | Body text on it 17.0:1 |
 | `#ECEEF4` | Feature cards | The filled KPI card, the search panel, the managers' card on Home | Body text on it 14.7:1 |
-| `#191C24` | Body text, main series, sidebar | Text, headings, KPI values, value labels, agency; the sidebar stays dark with `#E8EAF0` text | 15.6:1 on background, 17.0:1 on cards; sidebar text 14.2:1 |
+| `#191C24` | Body text, main series, sidebar | Text, headings, KPI values, value labels, agency, median lines and ticks; the sidebar stays dark with `#E8EAF0` text | 15.6:1 on background, 17.0:1 on cards; sidebar text 14.2:1 |
 | `#5C6070` | Muted text | Notes, insight and source lines, chart axes and legends | 5.7:1 on background, 5.4:1 on feature cards |
 | `#AF1763` | Accent (10%), also as text | Main buttons, selected page, selected option, the one highlighted item, accent borders, line above the title, top rank | White text on it 6.7:1; as text 6.2:1 on background; as a mark 6.7:1 on cards |
 | `#8F1252` | Main button hover | A darker accent | White text on it 8.8:1 |
 | `#FBE3EE` | Accent tint | Rows that need attention | Body text on it 14.1:1, accent text 5.5:1 |
 | `#E1E3EA` | Borders | Card borders | Decorative |
 | `#EEF0F4` | Track and grid | Inline bar tracks, chart grid lines | Decorative |
-| `#84899A` | Other bars | Every bar except the highlighted one | 3.5:1 on cards, 3.05:1 on the track |
+| `#84899A` | Other bars | Every bar, dot and sparkline bar except the highlighted one | 3.5:1 on cards, 3.05:1 on the track |
 | `#0A8FB0` | Second series (cyan) | Franchise next to agency | 3.8:1 on cards |
 | `#198754` | Status OK | Tick in `status_dot(True)` | 4.5:1 on cards |
 | `#A61B29` | Errors | `st.error` text, the cross in `status_dot(False)` | 7.5:1 on cards, 6.0:1 in its box |
@@ -74,7 +74,7 @@ Rules:
 
 ### Contrast checks
 
-Every colour pair that shows text, a mark or an icon, checked with a script in both modes (WCAG 2 contrast). The script reads the colours from `app/ui.py`. The message boxes are Streamlit's own tints over the page or a card, measured in the browser (Streamlit 1.66.1), with the text colours from `config.toml`. **All 70 checks pass.**
+Every colour pair that shows text, a mark or an icon, checked with a script in both modes (WCAG 2 contrast). The script reads the colours from `app/ui.py`. Re-run on 3 Dec with the four charts from queries A and B: they add no new colour pair. The message boxes are Streamlit's own tints over the page or a card, measured in the browser (Streamlit 1.66.1), with the text colours from `config.toml`. **All 70 checks pass.**
 
 Four colours were changed to pass:
 
@@ -104,11 +104,11 @@ Four colours were changed to pass:
 | White on accent (button, page pill) | `#FFFFFF` on hover `#B51E5F` | 6.33:1 | 4.5:1 | pass |
 | Error text | `#FF9AA2` on background `#0F1015` | 9.41:1 | 4.5:1 | pass |
 | Error text | `#FF9AA2` on card `#191C24` | 8.43:1 | 4.5:1 | pass |
-| Accent mark (highlight, border) | `#D92674` on card `#191C24` | 3.63:1 | 3:1 | pass |
-| Accent mark (highlight, border) | `#D92674` on feature `#262A3B` | 3.03:1 | 3:1 | pass |
-| Other bars / dots | `#6C7183` on card `#191C24` | 3.51:1 | 3:1 | pass |
-| Main series (agency, sparkline) | `#B5B9C6` on card `#191C24` | 8.69:1 | 3:1 | pass |
-| Main series (agency, sparkline) | `#B5B9C6` on feature `#262A3B` | 7.26:1 | 3:1 | pass |
+| Accent mark (highlight, border, peak line, sparkline peak) | `#D92674` on card `#191C24` | 3.63:1 | 3:1 | pass |
+| Accent mark (highlight, border, peak line, sparkline peak) | `#D92674` on feature `#262A3B` | 3.03:1 | 3:1 | pass |
+| Other bars, dots and sparkline bars | `#6C7183` on card `#191C24` | 3.51:1 | 3:1 | pass |
+| Main series (agency, median line and ticks) | `#B5B9C6` on card `#191C24` | 8.69:1 | 3:1 | pass |
+| Main series (agency, median line and ticks) | `#B5B9C6` on feature `#262A3B` | 7.26:1 | 3:1 | pass |
 | Second series (franchise) | `#0DCAF0` on card `#191C24` | 8.70:1 | 3:1 | pass |
 | Status OK tick | `#198754` on background `#0F1015` | 4.19:1 | 3:1 | pass |
 | Status OK tick | `#198754` on card `#191C24` | 3.76:1 | 3:1 | pass |
@@ -144,11 +144,11 @@ Four colours were changed to pass:
 | White on accent (button, page pill) | `#FFFFFF` on hover `#8F1252` | 8.84:1 | 4.5:1 | pass |
 | Error text | `#A61B29` on background `#F4F5F8` | 6.85:1 | 4.5:1 | pass |
 | Error text | `#A61B29` on card `#FFFFFF` | 7.47:1 | 4.5:1 | pass |
-| Accent mark (highlight, border) | `#AF1763` on card `#FFFFFF` | 6.72:1 | 3:1 | pass |
-| Accent mark (highlight, border) | `#AF1763` on feature `#ECEEF4` | 5.79:1 | 3:1 | pass |
-| Other bars / dots | `#84899A` on card `#FFFFFF` | 3.48:1 | 3:1 | pass |
-| Main series (agency, sparkline) | `#191C24` on card `#FFFFFF` | 17.03:1 | 3:1 | pass |
-| Main series (agency, sparkline) | `#191C24` on feature `#ECEEF4` | 14.68:1 | 3:1 | pass |
+| Accent mark (highlight, border, peak line, sparkline peak) | `#AF1763` on card `#FFFFFF` | 6.72:1 | 3:1 | pass |
+| Accent mark (highlight, border, peak line, sparkline peak) | `#AF1763` on feature `#ECEEF4` | 5.79:1 | 3:1 | pass |
+| Other bars, dots and sparkline bars | `#84899A` on card `#FFFFFF` | 3.48:1 | 3:1 | pass |
+| Main series (agency, median line and ticks) | `#191C24` on card `#FFFFFF` | 17.03:1 | 3:1 | pass |
+| Main series (agency, median line and ticks) | `#191C24` on feature `#ECEEF4` | 14.68:1 | 3:1 | pass |
 | Second series (franchise) | `#0A8FB0` on card `#FFFFFF` | 3.77:1 | 3:1 | pass |
 | Status OK tick | `#198754` on background `#F4F5F8` | 4.16:1 | 3:1 | pass |
 | Status OK tick | `#198754` on card `#FFFFFF` | 4.53:1 | 3:1 | pass |
@@ -189,9 +189,9 @@ Top to bottom, as on main. "Unchanged" means the owner's logic is kept exactly; 
 
 | Page (owner) | For | Title | Top to bottom |
 |---|---|---|---|
-| Home (Sami) | Buyers and office managers | Find the right home. Run the offices with confidence. | "For buyers" and "For office managers" link cards · KPI row · When do buyers come to view? · What does a m² cost? · Which homes are buyers watching? · System checks |
+| Home (Sami) | Buyers and office managers | Find the right home. Run the offices with confidence. | "For buyers" and "For office managers" link cards · KPI row, with weekly bars in the Completed viewings card · Which homes give the most space for the money? (full width) · When do buyers come to view? and Which homes are buyers watching? · System checks |
 | Operational (Ammar) | Office managers | What do the two offices have on record? | Refresh and schema toggle (unchanged) · How many rows does each schema hold? · Which tables hold the same business data? · Which listings get the most viewings? · Add a viewing (form unchanged) |
-| Warehouse (Sama) | Office managers | How are viewings going? | Sync now and last run (unchanged) · KPI row · pipeline counts and viewings per office · viewings per month and offer rate · homes to follow up and agents · price per m² and offers against the asking price |
+| Warehouse (Sama) | Office managers | How are viewings going? | Sync now and last run (unchanged) · KPI row · Are viewings picking up or slowing down? (full width, with the office filter and each office's totals) · offer rate and homes to follow up · agents and price per m² by type · offers against the asking price and pipeline counts |
 | Buyer Interest (Mahmood) | Buyers | Which homes do buyers love? | KPI row · Which homes are buyers talking about? · Look up one home: the PostgreSQL card next to the MongoDB card (magenta border), with the favourite button and the comment form unchanged |
 | Semantic Search (Sami) | Buyers | Which homes match what you are looking for? | Search panel (feature card) with three example queries · result cards, then the results table (search logic unchanged) |
 | Data Quality (Ahmed) | Admin | Can we trust the numbers? | Refresh · KPI row · Where does the pipeline remove rows? · step counts · excluded columns · data quality tests · bronze against Supabase |
@@ -203,7 +203,7 @@ Top to bottom, as on main. "Unchanged" means the owner's logic is kept exactly; 
 3. One highlighted item in magenta (the top, latest or most important one); the rest in the neutral grey. Agency against franchise uses the main series and the cyan second series.
 4. Values appear as labels, in the list text or in a table next to the chart, so colour never carries a number alone.
 5. Every card has a one-line insight under the chart, with the key part in bold, and a source line that names the table.
-6. A partial month is faded and its label says how far it goes, for example "Nov, to 26 Nov".
+6. A partial month is faded and its label says how far it goes, for example "Nov, to 26 Nov". A partial week is a hollow dot, and the source line gives its last date.
 7. No ETL statistics on user pages. They go to Data quality.
 8. Charts follow the active mode: series colours come from `config.toml`, chart text and grid from `apply_theme()`. Never write a colour into a chart; use `highlight()`, `series()` and `value_labels()`.
 9. Every section that reads a database is cached (`st.cache_data` with a ttl) and shows its own error message if its query fails, so the rest of the page still loads while the warehouse starts or Atlas wakes up.
@@ -237,7 +237,7 @@ with card("Which agents convert best?"):
 - `apply_theme()` adds the CSS the config cannot express and the Light / Dark button, once per run.
 - `page_header(eyebrow, title, subtitle="")`: the small line above the title, the question as the title and an optional subtitle.
 - `card(question, feature=False, accent=False)`: a card with the question as its heading. `feature=True` fills it with the feature colour; `accent=True` gives a 2px magenta border. Use each question once per page.
-- `kpi_card(label, value, note="", feature=False, accent=False, spark=None, spark_label="")`: one KPI. `spark` (numbers, oldest first) adds a small line with its peak in the accent.
+- `kpi_card(label, value, note="", feature=False, accent=False, spark=None, spark_label="")`: one KPI. `spark` (numbers, oldest first) adds small bars beside the value, the peak in the accent; `spark_label` describes them for screen readers.
 - `insight(text)` (with `**bold**`), `source(text)`, `label(text)`, `chip(text)` and `big_number(value, note)`: the small text pieces of a card.
 - `ranked_list(rows, name)`: a ranked list with an inline bar per row, the first row in magenta. `rows_highlighted(rows, name)`: rows that need attention, on the accent tint. `result_cards(rows, name)`: search results with a score bar, the best match with a magenta border.
 - `chart_layout(chart)` styles an Altair chart; call it last. `highlight(chart, field, value)` puts one mark in the accent and the rest in grey. `series(chart, role)` gives every mark one theme colour by role (for lines, rules and dots). `value_labels(chart, **mark)` gives value labels in the body text colour.
@@ -246,7 +246,7 @@ with card("Which agents convert best?"):
 
 ## Chart plan
 
-"On main" charts use queries the owners OK'd on 2 Dec or re-arrange the same numbers. The two new queries need Sama's OK (gold) and, for Home, Sami's OK (page owner):
+Every chart below is on main. Most use queries the owners OK'd on 2 Dec or re-arrange the same numbers. Four use two new read-only gold queries, on main since 3 Dec:
 
 - **Query A:** one row per home from `gold.dim_property` with an asking price and an area (25 of 30 homes): id, address, city, type, bedrooms, area and asking price.
 - **Query B:** Completed viewings and offers per week (weeks start on Monday) and office, from `gold.fact_viewing` with `dim_date` and `dim_office`; a week with no viewings shows 0.
@@ -255,11 +255,10 @@ with card("Which agents convert best?"):
 |---|---|---|---|---|
 | Home (Sami) | — | KPI row: Properties 30, Completed viewings, Offer rate (accent card), Median price per m² | gold `dim_property`, `fact_viewing` | On main |
 | Home (Sami) | When do buyers come to view? | Completed viewings by weekday, Monday first, busiest day in magenta | gold `fact_viewing` + `dim_date` | On main |
-| Home (Sami) | What does a m² cost? | Median price per m² by type, the top type in magenta | gold `dim_property` | On main; the scatter below replaces it after the OK |
-| Home (Sami) | Which homes are buyers watching? | Ranked list, top 5 by favourites plus comments | MongoDB `property_interest` | On main |
+| Home (Sami) | Which homes are buyers watching? | Ranked list, top 4 by favourites plus comments | MongoDB `property_interest` | On main |
 | Home (Sami) | — | System checks: four databases, each with a tick or a cross (Figure 28) | Supabase, Databricks, MongoDB, pgvector | On main |
-| Home (Sami) | — | Sparkline of Completed viewings per week in the Completed viewings card | Query B | Waits for the OK, not on main |
-| Home (Sami) | Which homes give the most space for the money? | Area against asking price, one dot per home, best value per m² in magenta, a dashed line at the median price per m² | Query A | Waits for the OK, not on main |
+| Home (Sami) | — | Small bars of Completed viewings per week in the Completed viewings card, the peak week in magenta | Query B | On main since 3 Dec |
+| Home (Sami) | Which homes give the most space for the money? | Area against asking price, one dot per home (shape by type), best value per m² in magenta, a dashed line at the median price per m²; full width | Query A | On main since 3 Dec; replaced "What does a m² cost?" (median bars) |
 | Operational (Ammar) | How many rows does each schema hold? | KPI cards per entity | Supabase row counts | On main (layout only) |
 | Operational (Ammar) | Which tables hold the same business data? | The two schemas' tables side by side | Supabase | On main (layout only) |
 | Operational (Ammar) | Which listings get the most viewings? | The view's table with inline bars for viewings and offers | Supabase `agency_listings.v_listing_activity` | On main (layout only) |
@@ -267,15 +266,12 @@ with card("Which agents convert best?"):
 | Warehouse (Sama) | — | Sync now, last run and live-data note (Figures 32–33) | Databricks job | On main (logic unchanged) |
 | Warehouse (Sama) | — | KPI row: Completed viewings, Offers, Offer rate (accent card), Homes to follow up | gold `fact_viewing` | On main |
 | Warehouse (Sama) | What is in the pipeline now? | Bronze, staging and gold row counts | Databricks layer counts | On main |
-| Warehouse (Sama) | How many viewings does each office have? | Bars per office with value labels; the office filter is a segmented control (Figure 34) | gold `fact_viewing` + `dim_office` | On main; the weekly line below replaces it after the OK |
-| Warehouse (Sama) | Are viewings growing each month? | Completed viewings per month and office, the partial month faded | gold `fact_viewing` + `dim_date` + `dim_office` | On main; the weekly line below replaces it after the OK |
 | Warehouse (Sama) | How many viewings end in an offer? | Offer rate by month, the latest month in magenta, labels such as "87.5% · 7 of 8" | gold `fact_viewing` + `dim_date` | On main |
 | Warehouse (Sama) | Which homes need a follow-up? | Highlighted rows: 2 or more Completed viewings and no offer | gold `fact_viewing` + `dim_property` | On main |
 | Warehouse (Sama) | Which agents convert best? | Table sorted by Completed viewings, with an inline offer-rate bar | gold `fact_viewing` + `dim_agent` | On main |
-| Warehouse (Sama) | What does a m² cost? | Median price per m² by type | gold `dim_property` | On main; the strip plot below replaces it after the OK |
 | Warehouse (Sama) | How close do offers get to the asking price? | One big number (offered ÷ asking, agency only) with each type and its count underneath | gold `fact_viewing` + `dim_property` | On main |
-| Warehouse (Sama) | Are viewings picking up or slowing down? | Completed viewings per week, one line per office, the peak week in magenta; the office filter stays | Query B | Waits for Sama's OK, not on main |
-| Warehouse (Sama) | What does a m² cost by type? | One dot per home, a median tick and the count per type, the cheapest home in magenta | Query A | Waits for Sama's OK, not on main |
+| Warehouse (Sama) | Are viewings picking up or slowing down? | Completed viewings per week, one line per office, the peak week in magenta, the partial last week as a hollow dot; the office filter (a segmented control) stays; each office's totals in a table under the chart | Query B | On main since 3 Dec; replaced the office bars and the monthly bars |
+| Warehouse (Sama) | What does a m² cost by type? | One dot per home, a median tick and the count per type, the cheapest home in magenta | Query A | On main since 3 Dec; replaced the median bars |
 | Buyer Interest (Mahmood) | — | KPI row: Favourites, Comments, Average rating, Top rated (feature card) | MongoDB `property_interest`, one read | On main |
 | Buyer Interest (Mahmood) | Which homes are buyers talking about? | Ranked list by favourites plus comments, each rating with its count | MongoDB `property_interest`, the same read | On main |
 | Buyer Interest (Mahmood) | What does PostgreSQL hold for this home? / What have buyers added in MongoDB? | Property panel, the favourite button and the comment form (Figures 35–36) | Supabase `agency_listings` + MongoDB `property_interest` | On main (logic unchanged) |
