@@ -1,4 +1,4 @@
-# Entry page of the Streamlit app: key numbers and two charts for website users, then a live
+# Entry page of the Streamlit app: key numbers and charts for website users, then a live
 # health check for all four databases. Each check connects, counts the rows of one table, and
 # times the round trip. The charts read gold (Databricks) and MongoDB, each cached with its own
 # error message, so the page still loads if a database is asleep.
@@ -18,7 +18,7 @@ from pymongo import MongoClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # app/, where the shared ui.py lives
 from ui import (apply_theme, card, chart_layout, count_label, highlight, insight, kpi_card,  # noqa: E402
-                label, page_header, ranked_list, short_home, source, status_dot, value_labels)
+                label, page_header, ranked_list, series, short_home, source, status_dot, value_labels)
 
 st.set_page_config(page_title="IT8417 Real Estate", layout="wide")
 apply_theme()
@@ -171,14 +171,30 @@ SELECT
     WHERE asking_price IS NOT NULL AND area_sqm > 0) AS priced_properties
 """
 
-# The same query as the Warehouse page ("What does a m² cost?").
-PRICE_M2_SQL = f"""
-SELECT property_type, median(asking_price / area_sqm) AS price_m2, count(*) AS properties,
-       (SELECT count(*) FROM {GOLD}.dim_property) AS all_properties
+# Query A: one row per home with an asking price and an area (read-only). The Warehouse page
+# uses the same query for its price per m² dots.
+HOMES_SQL = f"""
+SELECT canonical_property_id, address, city, property_type, bedrooms, area_sqm, asking_price
 FROM {GOLD}.dim_property
 WHERE asking_price IS NOT NULL AND area_sqm > 0
-GROUP BY property_type
 """
+
+# Query B: Completed viewings and offers per week (weeks start on Monday) and office, with the
+# date of the last viewing (read-only). The Warehouse page uses the same query for its weekly line.
+WEEKLY_SQL = f"""
+SELECT CAST(date_trunc('WEEK', d.full_date) AS DATE) AS week_start, o.office_name AS office,
+       count(*) AS completed, count_if(f.offer_made) AS offers,
+       (SELECT max(d2.full_date) FROM {GOLD}.fact_viewing f2
+        JOIN {GOLD}.dim_date d2 ON d2.date_key = f2.date_key) AS last_date
+FROM {GOLD}.fact_viewing f
+JOIN {GOLD}.dim_date d ON d.date_key = f.date_key
+JOIN {GOLD}.dim_office o ON o.office_key = f.office_key
+WHERE f.viewing_status = 'Completed'
+GROUP BY CAST(date_trunc('WEEK', d.full_date) AS DATE), o.office_name
+"""
+
+# A shape per property type, so the scatter reads without colour.
+TYPE_SHAPES = {"Apartment": "circle", "Villa": "square", "Townhouse": "triangle-up", "Penthouse": "diamond"}
 
 WEEKDAY_SQL = f"""
 SELECT d.weekday_name, count(*) AS viewings
@@ -224,6 +240,24 @@ def gold_ready():
     return bool(db_host and db_path and db_token)
 
 
+def day_month(value):
+    # "26 Oct": the day without a leading zero, on every platform.
+    value = pd.Timestamp(value)
+    return f"{value.day} {value:%b}"
+
+
+def weekly_completed():
+    # Query B as Completed viewings per week for both offices together, oldest first, from the
+    # first week to the week of the last viewing; a week with none is 0.
+    df = gold_query(WEEKLY_SQL, db_host, db_path, db_token)
+    if df.empty:
+        return pd.Series(dtype=int)
+    df["week_start"] = pd.to_datetime(df["week_start"])
+    last = pd.Timestamp(df["last_date"].max())
+    weeks = pd.date_range(df["week_start"].min(), last - pd.Timedelta(days=last.weekday()), freq="W-MON")
+    return df.groupby("week_start")["completed"].sum().reindex(weeks, fill_value=0).astype(int)
+
+
 def show_kpis():
     columns = st.columns(4)
     try:
@@ -235,6 +269,11 @@ def show_kpis():
         reason = str(e) if str(e) == "not configured" else type(e).__name__
         st.error(f"Key numbers could not be loaded from the warehouse ({reason}). Try again in a minute.")
         return
+    try:  # the weekly bars in the Completed viewings card are extra: the card shows without them
+        with st.spinner("Reading the warehouse (it may need up to a minute to start)..."):
+            weekly = weekly_completed()
+    except Exception:
+        weekly = pd.Series(dtype=int)
     completed, offers = int(k["completed"]), int(k["offers"])
     # Offer rate on Completed viewings only; blank when there are none (no divide-by-zero).
     rate = f"{100 * offers / completed:.1f}%" if completed else "—"
@@ -242,7 +281,15 @@ def show_kpis():
     with columns[0]:
         kpi_card("Properties", f"{int(k['properties'])}", "agency + franchise, duplicates merged")
     with columns[1]:
-        kpi_card("Completed viewings", f"{completed}", "both offices")
+        if len(weekly) > 1:
+            peak, top = weekly.idxmax(), int(weekly.max())
+            kpi_card("Completed viewings", f"{completed}", f"both offices · peak {top} in the week of {day_month(peak)}",
+                     spark=weekly.tolist(),
+                     spark_label=(f"Completed viewings per week, from the week of {day_month(weekly.index[0])} "
+                                  f"to the week of {day_month(weekly.index[-1])}; peak {top} in the week of "
+                                  f"{day_month(peak)}"))
+        else:
+            kpi_card("Completed viewings", f"{completed}", "both offices")
     with columns[2]:
         kpi_card("Offer rate", rate, f"{offers} of {completed} Completed viewings", accent=True)
     with columns[3]:
@@ -273,30 +320,49 @@ def show_weekdays():
            "test viewings; report counts use the 23 Nov reference run.")
 
 
-def show_price_m2():
+def show_space_for_money():
+    # One dot per home: area against asking price. The dashed line is the median price per m²,
+    # so a home under it gives more space for the money; the best value is the one magenta dot.
     if not gold_ready():
         raise RuntimeError("not configured")
-    df = gold_query(PRICE_M2_SQL, db_host, db_path, db_token)
-    df["price_m2"] = df["price_m2"].astype(float)
-    df = df.sort_values("price_m2", ascending=False)
-    df["label"] = [f"BHD {v:,.0f} · n={n}" for v, n in zip(df["price_m2"], df["properties"])]
-    top = df["property_type"].iloc[0]
-    bars = alt.Chart(df).mark_bar().encode(
-        x=alt.X("price_m2:Q", title="Price per m² (BHD)"),
-        y=alt.Y("property_type:N", title="Property type", sort=df["property_type"].tolist()),
-        tooltip=[alt.Tooltip("property_type:N", title="Type"),
-                 alt.Tooltip("price_m2:Q", title="Median BHD per m²", format=",.0f"),
-                 alt.Tooltip("properties:Q", title="Properties (n)")],
+    df = gold_query(HOMES_SQL, db_host, db_path, db_token)
+    df["area_sqm"] = df["area_sqm"].astype(float)
+    df["asking_price"] = df["asking_price"].astype(float)
+    df["price_m2"] = df["asking_price"] / df["area_sqm"]
+    df["home"] = [short_home(i, a) for i, a in zip(df["canonical_property_id"], df["address"])]
+    median = float(df["price_m2"].median())
+    best = df.loc[df["price_m2"].idxmin()]
+    types = [t for t in TYPE_SHAPES if t in set(df["property_type"])]
+    types += sorted(set(df["property_type"]) - set(types))
+    points = alt.Chart(df).mark_point(filled=True, size=80, opacity=0.9).encode(
+        x=alt.X("area_sqm:Q", title="Area (m²)", scale=alt.Scale(zero=False)),
+        y=alt.Y("asking_price:Q", title="Asking price (BHD)",
+                axis=alt.Axis(format="~s", labelExpr="datum.value == 0 ? '0' : datum.label")),  # 0, 50k, 100k
+        shape=alt.Shape("property_type:N", title="Type", legend=alt.Legend(columns=2),
+                        scale=alt.Scale(domain=types, range=[TYPE_SHAPES.get(t, "cross") for t in types])),
+        tooltip=[alt.Tooltip("home:N", title="Home"), alt.Tooltip("property_type:N", title="Type"),
+                 alt.Tooltip("area_sqm:Q", title="Area (m²)", format=",.0f"),
+                 alt.Tooltip("asking_price:Q", title="Asking price (BHD)", format=",.0f"),
+                 alt.Tooltip("price_m2:Q", title="BHD per m²", format=",.0f")],
     )
-    labels = value_labels(bars, align="left", dx=4).encode(text="label:N")
-    chart = (highlight(bars, "property_type", top) + labels).properties(padding={"right": 100}, height={"step": 34})
+    line = pd.DataFrame({"area_sqm": [df["area_sqm"].min(), df["area_sqm"].max()]})
+    line["asking_price"] = median * line["area_sqm"]
+    median_line = series(alt.Chart(line).mark_line(strokeDash=[6, 4], strokeWidth=1.5).encode(
+        x="area_sqm:Q", y="asking_price:Q"), "main series")
+    median_label = value_labels(alt.Chart(line.head(1)), align="left", baseline="top", dx=4, dy=10).encode(
+        x="area_sqm:Q", y="asking_price:Q", text=alt.value(f"Median BHD {median:,.0f} per m²"))
+    best_label = value_labels(alt.Chart(df.loc[[best.name]]), align="left", baseline="top", dx=8, dy=6).encode(
+        x="area_sqm:Q", y="asking_price:Q",
+        text=alt.value(f"{best['canonical_property_id']} · BHD {best['price_m2']:,.0f} per m²"))
+    chart = (median_line + highlight(points, "canonical_property_id", best["canonical_property_id"])
+             + median_label + best_label).properties(height=400)
     st.altair_chart(chart_layout(chart))
-    priced, total = int(df["properties"].sum()), int(df["all_properties"].iloc[0])
-    text = f"**{top}** costs the most per m² (BHD {df['price_m2'].iloc[0]:,.0f})"
-    if int(df["properties"].iloc[0]) == 1 and len(df) > 1:  # one home is not a type median
-        text += f", from one home; next is {df['property_type'].iloc[1]} (BHD {df['price_m2'].iloc[1]:,.0f})"
-    insight(text + f". Median asking price ÷ area; {priced} of {total} properties have price and area.")
-    source("gold.dim_property (Databricks), the same query as the Warehouse page.")
+    below = 100 * (1 - best["price_m2"] / median)
+    insight(f"Best value: **{best['property_type'].lower()} {best['canonical_property_id']} in {best['city']}**, "
+            f"{best['area_sqm']:,.0f} m² for BHD {best['asking_price']:,.0f} (BHD {best['price_m2']:,.0f} per m², "
+            f"{below:.0f}% below the median). Homes under the dashed line give more space for the money.")
+    source(f"gold.dim_property (Databricks): {len(df)} homes with an asking price and an area. "
+           "Dashed line: the median asking price per m².")
 
 
 def show_watched():
@@ -340,11 +406,11 @@ mongo_uri = secret("MONGODB_URI")
 NOT_CONFIGURED = result(False, message="not configured")
 
 show_kpis()
-weekday_col, m2_col, watched_col = st.columns(3)
+# The scatter needs the full width to stay readable; the two smaller charts share the row below.
+chart_section("Which homes give the most space for the money?", show_space_for_money, "the warehouse")
+weekday_col, watched_col = st.columns(2)
 with weekday_col:
     chart_section("When do buyers come to view?", show_weekdays, "the warehouse")
-with m2_col:
-    chart_section("What does a m² cost?", show_price_m2, "the warehouse")
 with watched_col:
     chart_section("Which homes are buyers watching?", show_watched, "MongoDB")
 
