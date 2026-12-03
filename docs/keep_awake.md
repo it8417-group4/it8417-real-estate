@@ -28,7 +28,7 @@
 
 ## Weeks 4–5 rota
 
-- 2026-12-02 (Wed) | S2 Ahmed | planned
+- 2026-12-02 (Wed) | S2 Ahmed | done (logged above)
 - 2026-12-05 (Sat) | S2 Ahmed | planned
 - 2026-12-08 (Tue) | S2 Ahmed | planned
 - 2026-12-11 (Fri) | S2 Ahmed | planned
