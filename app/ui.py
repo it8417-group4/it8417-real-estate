@@ -65,6 +65,20 @@ def _both(name):
     return f"light-dark({LIGHT[name]}, {DARK[name]})"
 
 
+SIDEBAR_MUTED = DARK["muted"]  # the sidebar is dark in both themes
+# The database behind each page, shown in brackets after its name in the sidebar.
+NAV_DATABASES = {
+    "Home": "All four",
+    "Operational": "Supabase PostgreSQL",
+    "Data Quality": "Databricks",
+    "Warehouse": "Databricks",
+    "Buyer Interest": "MongoDB",
+    "Semantic Search": "pgvector",
+}
+_NAV_DATABASES = "\n".join(
+    '[data-testid="stSidebarNavLink"] span[label="' + page + '"] p::after { content: " (' + db + ')"; }'
+    for page, db in NAV_DATABASES.items())
+
 _CSS = f"""
 <style>
 /* Sidebar (dark in both themes): a small house icon and the app name above the page
@@ -79,6 +93,16 @@ _CSS = f"""
 [data-testid="stSidebarNavLink"][aria-current="page"],
 [data-testid="stSidebarNavLink"][aria-current="page"]:hover {{ background: {_both("accent")} !important; }}
 [data-testid="stSidebarNavLink"][aria-current="page"] * {{ color: {TEXT_ON_ACCENT} !important; }}
+/* Each page's database after its name, smaller and muted (a label only: file names and
+   URLs stay the same). Streamlit puts the page name in the span's label attribute. A long
+   name wraps to a second line instead of being cut off. */
+[data-testid="stSidebarNavLink"] {{ height: auto !important; min-height: 2rem; padding-top: .3rem; padding-bottom: .3rem; }}
+[data-testid="stSidebarNavLink"] .stMarkdownEllipsis,
+[data-testid="stSidebarNavLink"] .stMarkdownEllipsis p {{ white-space: normal !important; overflow: visible !important;
+    text-overflow: clip !important; line-height: 1.3; }}
+{_NAV_DATABASES}
+[data-testid="stSidebarNavLink"] p::after {{ font-size: .85em; color: {SIDEBAR_MUTED} !important; }}
+[data-testid="stSidebarNavLink"][aria-current="page"] p::after {{ color: {TEXT_ON_ACCENT} !important; }}
 
 /* Main buttons: white text on the accent, a darker accent on hover (more contrast). */
 button[data-testid^="stBaseButton-primary"],
