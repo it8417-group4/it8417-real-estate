@@ -113,6 +113,9 @@ button[data-testid^="stBaseButton-secondary"]:hover *,
     fill: {_both("muted")} !important;
 }}
 .vega-embed .role-axis-grid path, .vega-embed .role-axis-grid line {{ stroke: {_both("grid_line")} !important; }}
+/* Legend symbols with no colour of their own (a shape legend; Vega draws them black) take the
+   grey of the other marks, so they show in both themes. */
+.vega-embed .role-legend-symbol path[fill="black"] {{ fill: {_both("other_bars")} !important; }}
 
 /* Cards: card() containers, 14px corners. Feature cards are a step lighter (dark) or
    darker (light); accent cards have a 2px magenta border. Forms get the same corners. */
@@ -170,10 +173,11 @@ button[data-testid^="stBaseButton-secondary"]:hover *,
 .ui-track {{ height: 6px; border-radius: 999px; background: {_both("track")}; overflow: hidden; margin: .35rem 0 0; }}
 .ui-track > span {{ display: block; height: 100%; border-radius: 999px; background: {_both("other_bars")}; }}
 .ui-best .ui-track > span {{ background: {_both("accent")}; }}
-/* KPI sparkline (kpi_card spark=...): the line in the main series colour, the peak in the accent. */
-.ui-spark {{ display: block; width: 46%; height: 2.4rem; overflow: visible; }}
-.ui-spark polyline {{ fill: none; stroke: {_both("main_series")}; stroke-width: 2; stroke-linejoin: round; }}
-.ui-spark circle {{ fill: {_both("accent")}; }}
+/* KPI sparkline (kpi_card spark=...): one small bar per value in grey, the peak in the accent.
+   Plain HTML, because st.html removes inline SVG. */
+.ui-spark {{ display: flex; align-items: flex-end; gap: 2px; width: 46%; height: 2.4rem; }}
+.ui-spark span {{ flex: 1; min-height: 1px; border-radius: 2px 2px 0 0; background: {_both("other_bars")}; }}
+.ui-spark span.ui-peak {{ background: {_both("accent")}; }}
 
 /* Light/Dark toggle at the top left of the sidebar (in the header row, beside the
    collapse arrow). Without :has() it stays under the menu. */
@@ -469,24 +473,21 @@ def result_cards(rows, name):
 
 
 def _sparkline(values, description):
-    # A small inline SVG line, drawn from 0 up to the largest value, with the peak marked.
+    # Small bars from 0 up to the largest value, one per value, with the (first) peak in the accent.
     values = [float(v) for v in values]
-    width, height, pad = 120.0, 32.0, 3.0
     top = max(values + [1.0])
-    step = width / max(len(values) - 1, 1)
-    points = [(i * step, height - pad - (v / top) * (height - 2 * pad)) for i, v in enumerate(values)]
-    peak_x, peak_y = points[values.index(max(values))]
-    line = " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
-    return (f'<svg class="ui-spark" viewBox="0 0 {width:.0f} {height:.0f}" preserveAspectRatio="none" '
-            f'role="img" aria-label="{escape(str(description))}"><polyline points="{line}" '
-            f'vector-effect="non-scaling-stroke"/><circle cx="{peak_x:.1f}" cy="{peak_y:.1f}" r="3"/></svg>')
+    peak = values.index(max(values))
+    peak_class = ' class="ui-peak"'
+    bars = "".join(f'<span{peak_class if i == peak else ""} style="height:{100 * v / top:.1f}%"></span>'
+                   for i, v in enumerate(values))
+    return f'<div class="ui-spark" role="img" aria-label="{escape(str(description))}">{bars}</div>'
 
 
 def kpi_card(label, value, note="", feature=False, accent=False, dark=False, spark=None, spark_label=""):
     """One KPI as a card. feature=True (or the older dark=True) is the feature card
     (dark #262A3B, light #ECEEF4); accent=True gives a 2px magenta border, for the one
-    KPI that matters most. spark (a list of numbers, oldest first) adds a small line
-    beside the value, with its peak in the accent; spark_label describes it for screen
+    KPI that matters most. spark (a list of numbers, oldest first) adds small bars
+    beside the value, the peak in the accent; spark_label describes them for screen
     readers. Put three or four in a row with st.columns; every kind has the same outer
     size."""
     feature = feature or dark
