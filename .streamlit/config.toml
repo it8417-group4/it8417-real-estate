@@ -1,6 +1,6 @@
 # Corona theme. Palette, contrast checks and page structure: docs/design.md.
-# Dark (dark magenta) is the main look; light is derived from it, for report
-# screenshots. Streamlit first follows the visitor's system setting; the Light/Dark
+# Dark (dark magenta) is the main look and the mode for report screenshots; light is
+# derived from it. Streamlit first follows the visitor's system setting; the Light/Dark
 # button at the top of the sidebar (app/ui.py) or the app menu switches it, and the
 # choice is kept for the whole app.
 

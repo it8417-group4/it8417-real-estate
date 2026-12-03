@@ -1,7 +1,7 @@
 """Corona design system: shared helpers for the Streamlit pages.
 
 .streamlit/config.toml gives every page the two themes: dark (the main look, dark
-magenta) and light (derived from it, for report screenshots), and the two Google
+magenta, also used for report screenshots) and light (derived from it), and the two Google
 fonts (Fraunces for headings and big numbers, IBM Plex Sans for body text). This
 module adds what the config cannot do. Every helper is optional: a page that does
 not call them keeps working as before.
@@ -40,7 +40,7 @@ DARK = {  # the main look
     "grid_line": "#24273A", "other_bars": "#6C7183", "second_series": "#0DCAF0", "main_series": "#B5B9C6",
     "ok": STATUS_OK, "failed": "#FF9AA2",
 }
-LIGHT = {  # derived from dark, for the report screenshots
+LIGHT = {  # derived from dark
     "background": "#F4F5F8", "card": "#FFFFFF", "feature": "#ECEEF4", "text": "#191C24",
     "muted": "#5C6070", "border": "#E1E3EA", "track": "#EEF0F4",
     "accent": "#AF1763", "accent_hover": "#8F1252", "accent_text": "#AF1763", "accent_tint": "#FBE3EE",
