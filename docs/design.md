@@ -2,7 +2,7 @@
 
 Ahmed (S2), 3 Dec 2026, Week 4 Task 3. Replaces Ink and Vermilion (30 Nov). Every chart is on main. Most use the queries the page owners OK'd on 2 Dec (Week 4 Task 2); four use two new read-only gold queries, A and B (see the chart plan).
 
-Corona is the final look of the app for the live demo: a near-black base, cards one step lighter and one magenta accent on the item that matters (60-30-10). Dark is the main look. Light is derived from it and is the mode for all report screenshots. This file sets the palette, the contrast checks, type, the page structure and the chart rules, and lists every chart with its data and status.
+Corona is the final look of the app for the live demo: a near-black base, cards one step lighter and one magenta accent on the item that matters (60-30-10). Dark is the main look. Light is derived from it. Report screenshots are taken in Dark. This file sets the palette, the contrast checks, type, the page structure and the chart rules, and lists every chart with its data and status.
 
 - **Theme:** `.streamlit/config.toml`, with a `[theme.dark]` and a `[theme.light]` section and a sidebar section for each. Every page gets it without code. Run the app from the repository root (`streamlit run app/Home.py`) so Streamlit finds the file.
 - **Helpers:** `app/ui.py`. Every page calls `apply_theme()` and builds its cards, KPIs and charts with the helpers below.
@@ -16,7 +16,7 @@ Owners: Ammar (S1), Ahmed (S2), Sama (S3), Mahmood (S4), Sami (S5).
 - The **Light / Dark** button at the top of the sidebar (added by `apply_theme()`) switches the mode on every page and keeps the choice after a reload. The app menu (top right) can switch too.
 - The button picks Light or Dark through Streamlit's own theme items in the ⋮ app menu, so the theme changes in place with **no reload** and the page keeps its layout and state. The choice is saved once for the whole app (`ui-theme` in the browser), also when it is made in the app menu, so every page opens in the same mode.
 - It relies on the menu's internal names in Streamlit 1.66, so **re-check the button after any Streamlit upgrade**. If it cannot find the theme items, the button hides itself and the app menu still works.
-- **All report screenshots are taken in Light, so the figures look the same.** Pick Light with the button before capturing.
+- **All report screenshots of the app are taken in Dark mode, so the figures look consistent.** Pick Dark with the button before capturing.
 
 ## Palette
 
@@ -44,7 +44,7 @@ Owners: Ammar (S1), Ahmed (S2), Sama (S3), Mahmood (S4), Sami (S5).
 | `#FF9AA2` | Errors | `st.error` text, the cross in `status_dot(False)` | 8.4:1 on cards, 6.2:1 in its box |
 | `#5BC88F`, `#4FA6F4` | Success and info text | `st.success`, `st.info` (the blue is also the link colour) | 5.4:1 and 4.8:1 in their boxes |
 
-### Light (report screenshots)
+### Light
 
 | Hex | Role | Where it is used | Contrast |
 |---|---|---|---|

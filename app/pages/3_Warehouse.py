@@ -455,10 +455,17 @@ def show_agents():
     df = df.sort_values(["completed", "offers", "agent"], ascending=[False, False, True])
     table = df.rename(columns={"agent": "Agent", "branch": "Branch", "viewings": "Viewings (all)",
                                "completed": "Completed", "offers": "Offers", "rate": "Offer rate"})
-    st.dataframe(table[["Agent", "Completed", "Offers", "Offer rate", "Viewings (all)", "Branch"]],
+    # Five columns (no "Viewings (all)"), so the table fits its card at 1366–1536 px.
+    st.dataframe(table[["Agent", "Completed", "Offers", "Offer rate", "Branch"]],
                  hide_index=True, width="stretch",
-                 column_config={"Offer rate": st.column_config.ProgressColumn(
-                     "Offer rate", format="%.1f%%", min_value=0, max_value=100, color="gray")})
+                 # Widths in px add up to the card at 1366 px (451 of 455), so no column is cut off.
+                 column_config={"Agent": st.column_config.TextColumn(width=115),
+                                "Completed": st.column_config.NumberColumn(width=80),
+                                "Offers": st.column_config.NumberColumn(width=56),
+                                "Offer rate": st.column_config.ProgressColumn(
+                                    "Offer rate", format="%.1f%%", min_value=0, max_value=100, color="gray",
+                                    width=96),
+                                "Branch": st.column_config.TextColumn(width=104)})
     top = df.iloc[0]
     text = (f"**{top['agent']}** has the most Completed viewings ({int(top['completed'])}, "
             f"{count_label(int(top['offers']), 'offer')}).")
@@ -549,7 +556,7 @@ with left:
     chart_card("How many viewings end in an offer?", show_offer_rate)
 with right:
     chart_card("Which homes need a follow-up?", show_no_offer)
-left, right = st.columns(2)
+left, right = st.columns([1.3, 1])  # the agents table needs the wider card for all five columns
 with left:
     chart_card("Which agents convert best?", show_agents)
 with right:
