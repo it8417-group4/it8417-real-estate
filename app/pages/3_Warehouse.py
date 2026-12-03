@@ -9,7 +9,7 @@ import altair as alt
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
 from ui import (SERIES_ROLES, apply_theme, big_number, card, chart_layout, chip, count_label,  # noqa: E402
-                highlight, insight, kpi_card, page_header, rows_highlighted, source, value_labels)
+                highlight, insight, kpi_card, page_header, rows_highlighted, series, source, value_labels)
 
 st.set_page_config(layout="wide", page_title="Warehouse")
 apply_theme()
@@ -54,20 +54,9 @@ def run_query(sql):
     return body["result"]["data_array"][0]
 
 
-OFFICE_SQL = """
-SELECT o.office_name,
-       count(*) AS viewings,
-       sum(CASE WHEN f.offer_made THEN 1 ELSE 0 END) AS offers
-FROM real_estate.gold.fact_viewing f
-JOIN real_estate.gold.dim_office o ON o.office_key = f.office_key
-GROUP BY o.office_name
-ORDER BY o.office_name
-"""
-
-
 def run_query_all(sql):
     """Same call as run_query, but returns every result row.
-    Used for the viewings-by-office chart."""
+    Used for the gold charts below."""
     resp = requests.post(
         f"{cfg['host']}/api/2.0/sql/statements",
         headers={"Authorization": f"Bearer {cfg['token']}"},
@@ -181,16 +170,18 @@ if res:
 G = "real_estate.gold"
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
-MONTHLY_SQL = f"""
-SELECT d.year, d.month, o.office_name, count(*) AS viewings,
+# Query B: Completed viewings and offers per week (weeks start on Monday) and office, with the
+# date of the last viewing (read-only). Home uses the same query for its sparkline.
+WEEKLY_SQL = f"""
+SELECT CAST(date_trunc('WEEK', d.full_date) AS DATE) AS week_start, o.office_name AS office,
+       count(*) AS completed, count_if(f.offer_made) AS offers,
        (SELECT max(d2.full_date) FROM {G}.fact_viewing f2
         JOIN {G}.dim_date d2 ON d2.date_key = f2.date_key) AS last_date
 FROM {G}.fact_viewing f
 JOIN {G}.dim_date d ON d.date_key = f.date_key
 JOIN {G}.dim_office o ON o.office_key = f.office_key
 WHERE f.viewing_status = 'Completed'
-GROUP BY d.year, d.month, o.office_name
-ORDER BY d.year, d.month, o.office_name
+GROUP BY CAST(date_trunc('WEEK', d.full_date) AS DATE), o.office_name
 """
 
 OFFER_RATE_SQL = f"""
@@ -235,12 +226,12 @@ WHERE f.source_office = 'agency' AND f.offer_made
 GROUP BY p.property_type
 """
 
-PRICE_M2_SQL = f"""
-SELECT property_type, median(asking_price / area_sqm) AS price_m2, count(*) AS properties,
-       (SELECT count(*) FROM {G}.dim_property) AS all_properties
+# Query A: one row per home with an asking price and an area (read-only). Home uses the same
+# query for its "space for the money" scatter.
+HOMES_SQL = f"""
+SELECT canonical_property_id, address, city, property_type, bedrooms, area_sqm, asking_price
 FROM {G}.dim_property
 WHERE asking_price IS NOT NULL AND area_sqm > 0
-GROUP BY property_type
 """
 
 
@@ -283,7 +274,9 @@ def offer_rate_text(offers, completed):
 
 NO_OFFER_COLUMNS = ["Property", "Address", "City", "Type", "Completed viewings", "Asking price (BHD)"]
 RATE_COLUMNS = ["year", "month", "completed", "offers"]
-MONTHLY_COLUMNS = ["year", "month", "office", "viewings", "last_date"]
+WEEKLY_COLUMNS = ["week_start", "office", "completed", "offers", "last_date"]
+HOMES_COLUMNS = ["property_id", "address", "city", "type", "bedrooms", "area", "price"]
+OFFICES = ["agency", "franchise"]  # agency in the main series, franchise in the second (config.toml order)
 
 
 def show_kpis():
@@ -308,39 +301,105 @@ def show_kpis():
         kpi_card("Homes to follow up", f"{len(follow_up)}", "2 or more Completed viewings, no offer", feature=True)
 
 
-def show_offices():
-    # Sama's viewings-by-office chart: the same query and the same office filter, restyled.
+def day_month(value):
+    # "26 Oct": the day without a leading zero, on every platform.
+    value = pd.Timestamp(value)
+    return f"{value.day} {value:%b}"
+
+
+def weekly_frame():
+    # Query B with every week from the first to the week of the last viewing, for both offices
+    # (a week with no Completed viewing is 0). partial marks the last week when the data stops
+    # before its Sunday.
+    df = gold_frame(WEEKLY_SQL, WEEKLY_COLUMNS)
+    if df.empty:
+        return df, None
+    last = pd.Timestamp(df["last_date"].max())
+    df["week_start"] = pd.to_datetime(df["week_start"])
+    weeks = pd.date_range(df["week_start"].min(), last - pd.Timedelta(days=last.weekday()), freq="W-MON")
+    grid = pd.MultiIndex.from_product([weeks, OFFICES], names=["week_start", "office"])
+    df = (df.set_index(["week_start", "office"])[["completed", "offers"]]
+          .reindex(grid, fill_value=0).astype(int).reset_index())
+    df["week"] = [day_month(w) for w in df["week_start"]]
+    df["partial"] = df["week_start"] + pd.Timedelta(days=6) > last
+    return df, last
+
+
+def weekly_insight(df, totals, peak, offices):
+    # Peak week, then each office's range since: "Slowing down" when every week after the peak
+    # is below the median of the weeks before it.
+    before = totals[totals["week_start"] < peak["week_start"]]["completed"]
+    after = totals[totals["week_start"] > peak["week_start"]]
+    who = "viewings" if len(offices) > 1 else f"{offices[0]} viewings"
+    text = (f"{who} peaked in the **week of {day_month(peak['week_start'])}** ({int(peak['completed'])} Completed, "
+            f"{count_label(int(peak['offers']), 'offer')})")
+    if len(after) and len(before) and (after["completed"] < before.median()).all():
+        text = "**Slowing down**: " + text
+    else:
+        text = text[0].upper() + text[1:]
+    ranges = []
+    for office in offices:
+        since = df[(df["office"] == office) & (df["week_start"] > peak["week_start"])]["completed"]
+        if since.empty:
+            continue
+        low, high = int(since.min()), int(since.max())
+        ranges.append(f"{office} none" if high == 0 else f"{office} {low} a week" if low == high
+                      else f"{office} {low}–{high} a week")
+    if ranges:
+        text += f". Since the week of {day_month(after['week_start'].iloc[0])}: " + ", ".join(ranges)
+    return text + "."
+
+
+def show_weekly():
+    # Sama's office filter, now on the weekly line: both offices, or one of them.
     choice = st.segmented_control("Office", ["combined", "agency", "franchise"], default="combined",
                                   required=True, key="office_filter")
-    rows = run_query_all(OFFICE_SQL)
-    data = [{"office": r[0], "viewings": int(r[1]), "offers": int(r[2])} for r in rows]
-    if choice != "combined":
-        data = [d for d in data if d["office"] == choice]
-    df = pd.DataFrame(data).set_index("office")
-    plot = df.reset_index()
-    offices = ["agency", "franchise"]
-    bars = alt.Chart(plot).mark_bar().encode(
-        x=alt.X("office:N", title="Office", sort=offices, axis=alt.Axis(labelAngle=0)),
-        y=alt.Y("viewings:Q", title="Viewings (count, all statuses)", axis=alt.Axis(tickMinStep=1)),
-        # Agency in the main series and franchise in the second (config.toml order).
-        color=alt.Color("office:N", legend=None, scale=alt.Scale(domain=offices)),
-        tooltip=[alt.Tooltip("office:N", title="Office"), alt.Tooltip("viewings:Q", title="Viewings"),
-                 alt.Tooltip("offers:Q", title="Offers")],
-    )
-    labels = value_labels(alt.Chart(plot), baseline="bottom", dy=-4).encode(
-        x=alt.X("office:N", sort=offices), y="viewings:Q", text="viewings:Q")
-    chart = (bars + labels).resolve_scale(color="independent").properties(height=240)
+    df, last = weekly_frame()
+    if df.empty:
+        st.info("No Completed viewings yet.")
+        return
+    offices = OFFICES if choice == "combined" else [choice]
+    df = df[df["office"].isin(offices)]
+    order = df.drop_duplicates("week_start")["week"].tolist()
+    totals = df.groupby("week_start", as_index=False)[["completed", "offers"]].sum()
+    peak = totals.loc[totals["completed"].idxmax()]
+    peak_week = day_month(peak["week_start"])
+    x = alt.X("week:O", title="Week (starting Monday)", sort=order,
+              axis=alt.Axis(labelAngle=0, labelOverlap="parity"))
+    # Two counts of headroom above the highest dot, so the peak label sits clear of the lines.
+    y_scale = alt.Scale(domainMax=int(df["completed"].max()) + 2)
+    lines = alt.Chart(df).mark_line(strokeWidth=2).encode(
+        x=x, y=alt.Y("completed:Q", title="Completed (count)", scale=y_scale, axis=alt.Axis(tickMinStep=1)),
+        # Both offices stay in the scale, so each keeps its colour; the legend lists the ones shown.
+        color=alt.Color("office:N", title="Office", scale=alt.Scale(domain=OFFICES),
+                        legend=alt.Legend(values=offices, description="Office: " + ", ".join(offices))))
+    # A dot per week; the partial last week is a hollow dot.
+    dots = alt.Chart(df).mark_point(filled=True, size=45, strokeWidth=1.5).encode(
+        x=x, y="completed:Q",
+        color=alt.Color("office:N", scale=alt.Scale(domain=OFFICES), legend=None),
+        stroke=alt.Stroke("office:N", scale=alt.Scale(domain=OFFICES), legend=None),
+        fillOpacity=alt.condition("datum.partial", alt.value(0), alt.value(1)),
+        tooltip=[alt.Tooltip("week:N", title="Week starting"), alt.Tooltip("office:N", title="Office"),
+                 alt.Tooltip("completed:Q", title="Completed"), alt.Tooltip("offers:Q", title="Offers")])
+    # The peak week is the one highlighted item: a magenta dashed line with its numbers.
+    marker = alt.Chart(pd.DataFrame({"week": [peak_week]}))
+    rule = series(marker.mark_rule(strokeDash=[4, 3], strokeWidth=2).encode(x=alt.X("week:O", sort=order)), "accent")
+    left_half = order.index(peak_week) < len(order) / 2
+    rule_label = value_labels(marker, align="left" if left_half else "right", baseline="top",
+                              dx=6 if left_half else -6).encode(
+        x=alt.X("week:O", sort=order), y=alt.value(4),
+        text=alt.value(f"Peak: {int(peak['completed'])} Completed, {count_label(int(peak['offers']), 'offer')}"))
+    chart = (lines + dots + rule + rule_label).resolve_scale(color="independent").properties(height=340)
     st.altair_chart(chart_layout(chart))
-    st.table(df)
-    if len(plot) > 1:
-        top = plot.sort_values("viewings", ascending=False).iloc[0]
-        other = plot[plot["office"] != top["office"]].iloc[0]
-        insight(f"**{top['office'].capitalize()}** has {int(top['viewings'])} viewings, "
-                f"{other['office']} {int(other['viewings'])}; {count_label(int(plot['offers'].sum()), 'offer')} in all.")
-    elif len(plot) == 1:
-        insight(f"**{plot['office'].iloc[0].capitalize()}**: {int(plot['viewings'].iloc[0])} viewings and "
-                f"{count_label(int(plot['offers'].iloc[0]), 'offer')}.")
-    source("gold.fact_viewing and dim_office (Databricks), all statuses.")
+    # Each office's totals under the chart, as narrow as the numbers, so it fits at any width.
+    table = (df.groupby("office", sort=False)[["completed", "offers"]].sum()
+             .rename(columns={"completed": "Completed", "offers": "Offers"}))
+    table["Offer rate"] = [offer_rate_text(o, c) or "—" for o, c in zip(table["Offers"], table["Completed"])]
+    st.table(table.rename_axis("Office"), width="content")
+    insight(weekly_insight(df, totals, peak, offices))
+    note = f" The last week has data to {day_month(last)} only (hollow dot)." if df["partial"].any() else ""
+    source("gold.fact_viewing, dim_date and dim_office (Databricks), Completed viewings per week; weeks start "
+           f"on Monday. Dashed line: the peak week.{note}")
 
 
 def partial_bars(chart, colour_field, domain):
@@ -351,45 +410,9 @@ def partial_bars(chart, colour_field, domain):
     )
 
 
-def show_monthly():
-    df = gold_frame(MONTHLY_SQL, MONTHLY_COLUMNS)
-    df["month_label"] = [month_label(int(y), int(m), d) for y, m, d in zip(df["year"], df["month"], df["last_date"])]
-    df["partial"] = [is_partial(int(y), int(m), d) for y, m, d in zip(df["year"], df["month"], df["last_date"])]
-    order = df.sort_values(["year", "month"])["month_label"].drop_duplicates().tolist()
-    offices = ["agency", "franchise"]
-    bars = partial_bars(alt.Chart(df).mark_bar(strokeWidth=1.5).encode(
-        x=alt.X("month_label:N", title="Month", sort=order, axis=alt.Axis(labelAngle=0)),
-        xOffset=alt.XOffset("office:N", sort=offices),
-        y=alt.Y("viewings:Q", title="Viewings (count)", axis=alt.Axis(tickMinStep=1)),
-        # Agency in the main series and franchise in the second (config.toml order).
-        color=alt.Color("office:N", title="Office", scale=alt.Scale(domain=offices)),
-        tooltip=[alt.Tooltip("month_label:N", title="Month"), alt.Tooltip("office:N", title="Office"),
-                 alt.Tooltip("viewings:Q", title="Viewings")],
-    ), "office", offices)
-    labels = value_labels(alt.Chart(df), baseline="bottom", dy=-4).encode(
-        x=alt.X("month_label:N", sort=order), xOffset=alt.XOffset("office:N", sort=offices),
-        y="viewings:Q", text="viewings:Q")
-    # Independent colour scales: offices on the bars, the theme's text colour on the labels.
-    st.altair_chart(chart_layout((bars + labels).resolve_scale(color="independent")))
-    totals = df.groupby(["year", "month"], sort=True).agg(viewings=("viewings", "sum"),
-                                                           partial=("partial", "first")).reset_index()
-    full = totals[~totals["partial"]]
-    peak = totals.loc[totals["viewings"].idxmax()]
-    rising = len(full) > 1 and full["viewings"].is_monotonic_increasing and int(peak["month"]) == int(full["month"].iloc[-1])
-    text = (f"Viewings rose every month to **{int(peak['viewings'])} in {MONTHS[int(peak['month']) - 1]}**" if rising
-            else f"The busiest month was **{MONTHS[int(peak['month']) - 1]} ({int(peak['viewings'])} viewings)**")
-    last = totals.iloc[-1]
-    if bool(last["partial"]):
-        day = pd.Timestamp(df["last_date"].max()).day
-        text += f"; {MONTHS[int(last['month']) - 1]} has {int(last['viewings'])} so far (to {day} {MONTHS[int(last['month']) - 1]})"
-    insight(text + ".")
-    source("gold.fact_viewing, dim_date and dim_office (Databricks), Completed viewings. "
-           "The partial month has a light fill.")
-
-
 def show_offer_rate():
     df = gold_frame(OFFER_RATE_SQL, RATE_COLUMNS)
-    last = gold_frame(MONTHLY_SQL, MONTHLY_COLUMNS)["last_date"].max()
+    last = gold_frame(WEEKLY_SQL, WEEKLY_COLUMNS)["last_date"].max()
     df["month_label"] = [month_label(int(y), int(m), last) for y, m in zip(df["year"], df["month"])]
     df["partial"] = [is_partial(int(y), int(m), last) for y, m in zip(df["year"], df["month"])]
     # Blank (no bar, no number) for a month with 0 Completed viewings.
@@ -477,47 +500,64 @@ def show_offer_gap():
 
 
 def show_price_m2():
-    df = gold_frame(PRICE_M2_SQL, ["property_type", "price_m2", "properties", "all_properties"])
-    df = df.sort_values("price_m2", ascending=False)
-    df["label"] = [f"BHD {v:,.0f} · n={n}" for v, n in zip(df["price_m2"], df["properties"])]
-    top = df.iloc[0]
-    bars = alt.Chart(df).mark_bar().encode(
-        x=alt.X("price_m2:Q", title="Price per m² (BHD)"),
-        y=alt.Y("property_type:N", title="Property type", sort=df["property_type"].tolist()),
-        tooltip=[alt.Tooltip("property_type:N", title="Type"), alt.Tooltip("price_m2:Q", title="Median BHD per m²", format=",.0f"),
-                 alt.Tooltip("properties:Q", title="Properties (n)")],
-    )
-    labels = value_labels(bars, align="left", dx=4).encode(text="label:N")
-    chart = (highlight(bars, "property_type", top["property_type"]) + labels).properties(padding={"right": 90}, height={"step": 40})  # room for the labels
-    st.altair_chart(chart_layout(chart))
-    priced, total = int(df["properties"].sum()), int(df["all_properties"].iloc[0])
-    text = f"**{top['property_type']}** costs the most per m² (BHD {top['price_m2']:,.0f})"
-    if int(top["properties"]) == 1 and len(df) > 1:
-        text += f", from one home; next is {df['property_type'].iloc[1]} (BHD {df['price_m2'].iloc[1]:,.0f})"
-    insight(text + f". {priced} of {total} properties have price and area.")
-    source("gold.dim_property (Databricks). Median asking price ÷ area.")
+    # One dot per home (query A) and a tick at each type's median; the cheapest home per m² is the
+    # one magenta dot. Each row label carries the count and the median, so the chart reads without colour.
+    df = gold_frame(HOMES_SQL, HOMES_COLUMNS)
+    df["price_m2"] = df["price"] / df["area"]
+    df["home"] = [f"{int(p)} · {c}" for p, c in zip(df["property_id"], df["city"])]
+    stats = (df.groupby("type")["price_m2"].agg(["median", "min", "max", "count"]).reset_index()
+             .sort_values("median", ascending=False))
+    stats["row"] = [f"{t} ({n}) · median {m:,.0f}" for t, n, m in zip(stats["type"], stats["count"], stats["median"])]
+    df = df.merge(stats[["type", "row"]], on="type").sort_values(["type", "price_m2"])
+    df["jitter"] = df.groupby("type").cumcount() % 3 - 1  # -1, 0, 1: close prices do not hide each other
+    order = stats["row"].tolist()
+    cheapest = df.loc[df["price_m2"].idxmin()]
+    y = alt.Y("row:N", title=None, sort=order, axis=alt.Axis(labelLimit=240))
+    dots = alt.Chart(df).mark_circle(size=70, opacity=0.9).encode(
+        x=alt.X("price_m2:Q", title="Price per m² (BHD)", scale=alt.Scale(zero=False)),
+        y=y, yOffset=alt.YOffset("jitter:Q", scale=alt.Scale(domain=[-2, 2])),
+        tooltip=[alt.Tooltip("home:N", title="Home"), alt.Tooltip("type:N", title="Type"),
+                 alt.Tooltip("price_m2:Q", title="BHD per m²", format=",.0f"),
+                 alt.Tooltip("area:Q", title="Area (m²)", format=",.0f"),
+                 alt.Tooltip("price:Q", title="Asking price (BHD)", format=",.0f")])
+    ticks = series(alt.Chart(stats).mark_tick(thickness=3, size=26).encode(
+        x="median:Q", y=y,
+        tooltip=[alt.Tooltip("type:N", title="Type"),
+                 alt.Tooltip("median:Q", title="Median BHD per m²", format=",.0f")]), "main series")
+    st.altair_chart(chart_layout((highlight(dots, "property_id", cheapest["property_id"]) + ticks)
+                                 .properties(height=300)))
+    multi = stats[stats["count"] > 1]  # one home is not a type median
+    text = ""
+    if len(multi) > 1:
+        top, low = multi.iloc[0], multi.iloc[-1]
+        widest = multi.loc[(multi["max"] - multi["min"]).idxmax()]
+        text = (f"**{top['type']}s** cost the most per m²{' and vary the most' if widest['type'] == top['type'] else ''} "
+                f"(BHD {top['min']:,.0f}–{top['max']:,.0f}, median {top['median']:,.0f}); "
+                f"**{low['type'].lower()}s** the least (median {low['median']:,.0f}). ")
+    for row in stats[stats["count"] == 1].itertuples():
+        text += f"The one {row.type.lower()} is BHD {row.median:,.0f}. "
+    insight(text + f"Cheapest home: **{cheapest['home'].replace(' · ', ' in ')}** "
+                   f"(BHD {cheapest['price_m2']:,.0f} per m²).")
+    source(f"gold.dim_property (Databricks): {len(df)} homes with an asking price and an area. Asking price ÷ "
+           "area; the tick is each type's median.")
 
 
 show_kpis()
+chart_card("Are viewings picking up or slowing down?", show_weekly)
 left, right = st.columns(2)
 with left:
+    chart_card("How many viewings end in an offer?", show_offer_rate)
+with right:
+    chart_card("Which homes need a follow-up?", show_no_offer)
+left, right = st.columns(2)
+with left:
+    chart_card("Which agents convert best?", show_agents)
+with right:
+    chart_card("What does a m² cost by type?", show_price_m2)
+left, right = st.columns(2)
+with left:
+    chart_card("How close do offers get to the asking price?", show_offer_gap)
+with right:
     with card("What is in the pipeline now?"):
         st.table({"": LABELS, "Now": before})
         source("bronze, staging and gold row counts (Databricks), read when the page opens.")
-with right:
-    chart_card("How many viewings does each office have?", show_offices)
-left, right = st.columns(2)
-with left:
-    chart_card("Are viewings growing each month?", show_monthly)
-with right:
-    chart_card("How many viewings end in an offer?", show_offer_rate)
-left, right = st.columns(2)
-with left:
-    chart_card("Which homes need a follow-up?", show_no_offer)
-with right:
-    chart_card("Which agents convert best?", show_agents)
-left, right = st.columns(2)
-with left:
-    chart_card("What does a m² cost?", show_price_m2)
-with right:
-    chart_card("How close do offers get to the asking price?", show_offer_gap)
