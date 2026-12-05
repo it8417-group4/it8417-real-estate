@@ -175,3 +175,22 @@ The screenshots above are local runs from Week 2; Figures 28 and 37 must be reta
 Captured 2 Dec 2026: [Figure 11](img/S5_2026-12-02_fig11_property_embeddings.png), [Figure 12](img/S5_2026-12-02_fig12_vector_check.png), [Figure 13](img/S5_2026-12-02_fig13_embed_run.png), [Figure 14](img/S5_2026-12-02_fig14_cli_search.png).
 
 **Sources for section 8:** sentence-transformers documentation https://www.sbert.net ; model card https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2 ; PyTorch CPU wheels https://download.pytorch.org/whl/cpu ; remove the Gemini API embeddings entry.
+
+## 13. Week 4 after the freeze (5 Dec 2026)
+
+**Table B1: commits per member on main.** Counted Sat 5 Dec 2026, 08:40, with `git shortlog -sn --no-merges main` at `0eb7aca`, after the feature freeze (Thu 3 Dec 23:59). Two members committed under a second git name once, so their rows add both.
+
+| Member | GitHub | Git author name(s) | Commits | Main folders |
+|---|---|---|---|---|
+| Ahmed (S2) | `Ahmed-bh04` | Ahmed Aqeel Ahmed Ebrahim Ramadhan | 56 | `databricks/` (bronze, staging), `etl/`, `app/ui.py` and the restyle of every page, `docs/` |
+| Sama (S3) | `samanassar30-collab` | Sama | 30 | `databricks/` (gold, job), `app/pages/3_Warehouse.py`, `docs/` |
+| Ammar (S1) | `3mmarz` | Ammar (28), 3mmarz (2) | 30 | `sql/`, `app/pages/1_Operational.py`, `docs/` |
+| Mohammed Sami (S5) | `NotHemo` | NotHemo (25), Mohammed Sami (1) | 26 | `vector/`, `app/Home.py`, `app/pages/5_Semantic_Search.py`, `requirements.txt`, `README.md` |
+| Mohammed Mahmood (S4) | `mohd22731` | mmahmoud | 25 | `mongodb/`, `app/pages/4_Buyer_Interest.py`, `docs/` |
+| **Total** | | | **167** | |
+
+Commits made after 08:40 on 5 Dec (README final, these notes) are not in the count; re-run the command before submission if the numbers must match exactly.
+
+**Figure 38.** Commits per member on main from `git shortlog -sn --no-merges main` at `0eb7aca` (captured 5 Dec 2026). [Image](img/S5_2026-12-05_fig38_commits_per_member.png)
+
+**6.1: design lines (use Ahmed's own two sentences if he has sent them).** Ahmed (S2) restyled every page with one design system, Corona, set in `.streamlit/config.toml` and the shared `app/ui.py`. Each chart now answers a question a website user has, such as space for the money or weekly viewings per office, instead of showing ETL statistics. (38 words. 6.1 + 6.6 was 233 of 200–250 words, so cut about 20 words from 6.1, for example the secret key list, which is in the README.)

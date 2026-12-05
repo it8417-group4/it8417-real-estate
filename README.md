@@ -263,14 +263,18 @@ FROM vector_store.property_embeddings;
 
 **What it holds.** The integration front end in `app/`. Every page reads its secrets from Streamlit secrets only and never displays them.
 
-| Page | File | What it shows | Owner |
+Each page title asks the question the page answers. The sidebar shows each page's database in brackets.
+
+| Page (database) | File | Who it is for and what it shows | Owner |
 |---|---|---|---|
-| Home | `app/Home.py` | Live health check of all four databases (status, row count, response time) | Mohammed Sami (S5) |
-| Operational | `app/pages/1_Operational.py` | Both operational schemas live from Supabase with a two-schema comparison toggle, the `v_listing_activity` view, and an add-a-viewing form | Ammar (S1) |
-| Data Quality | `app/pages/2_Data_Quality.py` | ETL logs from Databricks: rows in and out per step, excluded columns, data quality tests | Ahmed (S2) |
-| Warehouse | `app/pages/3_Warehouse.py` | **Sync now** button with before and after row counts, and a viewings-by-office chart with an office filter | Sama (S3) |
-| Buyer Interest | `app/pages/4_Buyer_Interest.py` | MongoDB favourites, buyer comments, ratings and comment submission | Mohammed Mahmood (S4) |
-| Semantic Search | `app/pages/5_Semantic_Search.py` | Search by meaning, with price and agent from `agency_listings` | Mohammed Sami (S5) |
+| Home (all four) | `app/Home.py` | Links for buyers and office managers, a KPI row (properties, Completed viewings, offer rate, median price per m²), a "space for the money" chart, and a live check of all four databases (status, row count, response time) | Mohammed Sami (S5) |
+| Operational (Supabase PostgreSQL) | `app/pages/1_Operational.py` | Office managers: both schemas live with a comparison toggle, the most-viewed listings from `v_listing_activity`, and an add-a-viewing form | Ammar (S1) |
+| Data Quality (Databricks) | `app/pages/2_Data_Quality.py` | Admin: last ETL run, tests passed, bronze against Supabase, rows in and out per step, excluded columns | Ahmed (S2) |
+| Warehouse (Databricks) | `app/pages/3_Warehouse.py` | Office managers: **Sync now**, viewings per office per week, offer rate, homes to follow up, agent conversion, price per m² by type, offers against asking price | Sama (S3) |
+| Buyer Interest (MongoDB) | `app/pages/4_Buyer_Interest.py` | Buyers: favourites, comments and ratings per home, with the PostgreSQL details next to the MongoDB data and a comment form | Mohammed Mahmood (S4) |
+| Semantic Search (pgvector) | `app/pages/5_Semantic_Search.py` | Buyers: describe a home in your own words (or press an example), get ranked matches with a similarity score, price and agent from `agency_listings` | Mohammed Sami (S5) |
+
+The look (Corona: dark magenta, with a Light/Dark toggle at the top of the sidebar) comes from `.streamlit/config.toml` and the shared helpers in `app/ui.py`, by Ahmed (S2). Page owners keep their page logic and queries.
 
 <table>
   <tr>
@@ -295,7 +299,7 @@ The app is private (decision in `docs/decisions.md`, 24 Nov 2026):
 
 1. Open https://it8417-real-estate-aeur5nczrkxyow4fs4wxs7.streamlit.app. Streamlit shows its sign-in page instead of the app.
 2. Sign in to Streamlit Community Cloud with the group account `it8417.group4@gmail.com`.
-3. The app opens on **Home**. The other five pages are in the sidebar.
+3. The app opens on **Home** in Dark mode. The other five pages are in the sidebar, and the **Light** button at the top of the sidebar switches the theme.
 
 If the app has been idle for 12 hours, Streamlit shows that it is asleep: press the button to wake it and wait about a minute. On Home, the Databricks check can take up to a minute while the SQL warehouse starts.
 
@@ -304,7 +308,7 @@ If the app has been idle for 12 hours, Streamlit shows that it is asleep: press 
 
 - Secret key names: `.streamlit/secrets.toml.example` (`SUPABASE_POOLER_URL`, `MONGODB_URI`, `[databricks]` `host`, `http_path`, `warehouse_id`, `token`, `job_id`)
 - Dependencies: `requirements.txt` (Python 3.12 or newer; CPU-only PyTorch on Linux). Streamlit Cloud runs Python 3.13.
-- Design system and chart plan: `docs/design.md`
+- Design system (Corona), contrast checks and chart plan: `docs/design.md`; theme in `.streamlit/config.toml`; shared look in `app/ui.py`
 
 </details>
 
