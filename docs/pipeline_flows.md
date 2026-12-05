@@ -4,6 +4,12 @@ Final, 25 Nov 2026. Written by Ammar (S1) from `main` at `5dd94bb` (renamed from
 `docs/pipeline_flows_v0.md`, 22 Nov, with `git mv`). The seven flows are the brief's section 5.
 Object names come from the code and docs in this repository.
 
+Updated 6 Dec 2026 for Week 4 by Ammar (S1): flows 5 and 6 now use the local all-MiniLM-L6-v2
+model (384 dimensions; Mohammed Sami (S5), 2 Dec, `docs/embedding_decision.md`), the flow 7
+evidence is the redesigned cloud pages (Figures 28–37, 3–6 Dec), the gold build is
+`databricks/03_gold_star.sql` (Sama (S3), 1 Dec), and the Data Quality arrow in
+the flow 7 detail is solid (Figure 31, 3 Dec).
+
 How to read the diagrams: a solid arrow means the flow is built **and** a dated record of a run
 exists in this repository (the evidence path is in the table and in the evidence section). A
 dashed arrow means built in code, run not recorded. The number on an arrow is the flow number
@@ -18,7 +24,7 @@ flowchart LR
         AL["agency_listings<br/>agent · property · listing · viewing"]
         FO["franchise_office<br/>realtor · unit · prospect · showing"]
         PIS["agency_listings.property_interest_summary<br/>Flow 4 target"]
-        PE["vector_store.property_embeddings<br/>pgvector · gemini-embedding-001<br/>1536 dims · HNSW cosine"]
+        PE["vector_store.property_embeddings<br/>pgvector · all-MiniLM-L6-v2, local<br/>384 dims · HNSW cosine"]
     end
 
     subgraph DBX["Databricks Free Edition · catalog real_estate"]
@@ -28,7 +34,7 @@ flowchart LR
         GLD["gold<br/>fact_viewing · dim_property · dim_agent<br/>dim_date · dim_office"]
         JOB -->|"runs in order"| BR
         BR -->|"02_staging.py"| STG
-        STG -->|"03_gold_star.py"| GLD
+        STG -->|"03_gold_star.sql"| GLD
     end
 
     subgraph MON["MongoDB Atlas · database real_estate"]
@@ -38,7 +44,7 @@ flowchart LR
     end
 
     subgraph ST["Streamlit Community Cloud"]
-        APP["app: Home · 1_Operational · 2_Data_Quality<br/>3_Warehouse · 4_Buyer_Interest · 5_Semantic_Search"]
+        APP["app: Home · 1_Operational · 2_Data_Quality<br/>3_Warehouse · 4_Buyer_Interest · 5_Semantic_Search<br/>one design: .streamlit/config.toml · app/ui.py"]
     end
 
     AL -->|"1 · JDBC pull, 02_extract_bronze.py"| BR
@@ -83,7 +89,7 @@ flowchart LR
         P2["2_Data_Quality · S2<br/>ETL logs and tests"]
         P3["3_Warehouse · S3<br/>Sync now runs sama_sync_now via Jobs API<br/>row counts before and after · viewings by office"]
         P4["4_Buyer_Interest · S4<br/>writes comments and favourites to MongoDB"]
-        P5["5_Semantic_Search · S5<br/>enriched similarity search"]
+        P5["5_Semantic_Search · S5<br/>local MiniLM search, enriched"]
     end
 
     S1 --> P1
@@ -94,7 +100,7 @@ flowchart LR
     S2 --> H
     S3 --> P4
     S3 --> H
-    S4 -.->|"cloud run not recorded (local 19 Nov)"| P2
+    S4 --> P2
     S5 --> P3
     S6 --> H
     S7 --> P3
@@ -104,24 +110,24 @@ flowchart LR
 
 | Flow | From → To | Named objects | Script or notebook (current names) | Trigger | Owner | Recorded run (date, who, evidence path) | Status |
 |---|---|---|---|---|---|---|---|
-| 1 | Supabase PostgreSQL → Databricks bronze → staging → gold | The 8 tables of `agency_listings` and `franchise_office` → `real_estate.bronze.<schema>__<table>` → `staging.stg_property`, `stg_agent`, `stg_viewing` (with `map_property`, `map_agent`, `excluded_columns`) → `gold.fact_viewing` with `dim_property`, `dim_agent`, `dim_date`, `dim_office` | [`databricks/02_extract_bronze.py`](../databricks/02_extract_bronze.py), [`databricks/02_staging.py`](../databricks/02_staging.py), [`databricks/03_gold_star.py`](../databricks/03_gold_star.py); job [`databricks/job_sync_now.json`](../databricks/job_sync_now.json) | Job `sama_sync_now` (bronze → staging → gold, no schedule) from the Jobs UI or Sync now on Warehouse | Ahmed (S2): bronze, staging. Sama (S3): gold, job | Reference run 1053638527435998, 23 Nov 2026 23:18–23:22, Sama (S3): 3 min 56 s, bronze 159, stg_viewing 57, fact_viewing 57 ([`sync_now.md`](sync_now.md), "Reference run"). Live test from the cloud page, 24 Nov 23:37 → 25 Nov 00:12, Sama (S3): job 218 s, bronze 159 → 160, stg_viewing 57 → 58, fact_viewing 57 → 58 ([`S3_2026-11-24_fig32_before.png`](report_notes/img/S3_2026-11-24_fig32_before.png), [`S3_2026-11-25_fig33_after.png`](report_notes/img/S3_2026-11-25_fig33_after.png)) | Solid |
+| 1 | Supabase PostgreSQL → Databricks bronze → staging → gold | The 8 tables of `agency_listings` and `franchise_office` → `real_estate.bronze.<schema>__<table>` → `staging.stg_property`, `stg_agent`, `stg_viewing` (with `map_property`, `map_agent`, `excluded_columns`) → `gold.fact_viewing` with `dim_property`, `dim_agent`, `dim_date`, `dim_office` | [`databricks/02_extract_bronze.py`](../databricks/02_extract_bronze.py), [`databricks/02_staging.py`](../databricks/02_staging.py), [`databricks/03_gold_star.sql`](../databricks/03_gold_star.sql); job [`databricks/job_sync_now.json`](../databricks/job_sync_now.json) | Job `sama_sync_now` (bronze → staging → gold, no schedule) from the Jobs UI or Sync now on Warehouse | Ahmed (S2): bronze, staging. Sama (S3): gold, job | Reference run 1053638527435998, 23 Nov 2026 23:18–23:22, Sama (S3): 3 min 56 s, bronze 159, stg_viewing 57, fact_viewing 57 ([`sync_now.md`](sync_now.md), "Reference run"). Live test from the cloud page, 24 Nov 23:37 → 25 Nov 00:12, Sama (S3): job 218 s, bronze 159 → 160, stg_viewing 57 → 58, fact_viewing 57 → 58 (Week 3 screenshots, removed from main in `33da04d` when Figures 32–34 were retaken). Sync now on the redesigned Warehouse page, 4 Dec 2026 08:34 UTC, Sama (S3): job finished in 194 s, counts unchanged at bronze 161, stg_viewing 59, fact_viewing 59 ([`S3_2026-12-04_fig32_before.png`](report_notes/img/S3_2026-12-04_fig32_before.png), [`S3_2026-12-04_fig33_after.png`](report_notes/img/S3_2026-12-04_fig33_after.png)) | Solid |
 | 2 | Supabase PostgreSQL → MongoDB import | `agency_listings.property` plus `listing.asking_price` → `real_estate.property_interest` (`_id` = `property_id`, `address`, `price`) | [`mongodb/01_import.py`](../mongodb/01_import.py) (upsert, keeps the flow 3 fields) | Manual script | Mohammed Mahmood (S4) | 18 Nov 2026 about 20:22, Mohammed Mahmood (S4): re-import, 18 properties, 0 inserted, 18 updated, 18 documents match ([`docs/img/s4_flow2_import.png`](img/s4_flow2_import.png), Figure 1 of [`S4_mahmood.md`](report_notes/S4_mahmood.md)) | Solid |
 | 3 | Extend in MongoDB | `property_interest.buyer_comments` (buyer, text, rating) and `favorites`; collection `real_estate.inspection_reports` | [`mongodb/02_extend.py`](../mongodb/02_extend.py), [`mongodb/03_inspection_reports.py`](../mongodb/03_inspection_reports.py), [`mongodb/08_add_favorite.py`](../mongodb/08_add_favorite.py) (renamed from `03_add_favorite.py`, 22 Nov); CRUD, aggregation and indexes in [`04_crud.py`](../mongodb/04_crud.py), [`05_aggregations.py`](../mongodb/05_aggregations.py), [`06_indexes.py`](../mongodb/06_indexes.py) | Manual scripts; comment form and Add to Favorites button on Buyer Interest | Mohammed Mahmood (S4) | 18 Nov 2026 20:38, Mohammed Mahmood (S4): 18 properties, 11 inspection reports, re-run adds no duplicates ([`docs/img/s4_flow3_extensions.png`](img/s4_flow3_extensions.png), Figure 2 of [`S4_mahmood.md`](report_notes/S4_mahmood.md)) | Solid |
 | 4 | MongoDB → Supabase PostgreSQL totals | `property_interest` aggregate per property → `agency_listings.property_interest_summary` (`property_id`, `comment_count`, `avg_rating`, `favorites_count`, `synced_at`) | [`mongodb/07_sync_back.py`](../mongodb/07_sync_back.py); target [`sql/07_sync_back_target.sql`](../sql/07_sync_back_target.sql), contract [`sync_back_target.md`](sync_back_target.md) | Manual script, one upsert transaction per refresh | Mohammed Mahmood (S4): writer. Ammar (S1): target table | 18 Nov 2026 18:43 (`synced_at` 15:43:35 UTC), Mohammed Mahmood (S4): 18 rows written ([`docs/img/s4_flow4_supabase.png`](img/s4_flow4_supabase.png), Figure 7 of [`S4_mahmood.md`](report_notes/S4_mahmood.md)); the same 18 rows counted by Ammar (S1) on 24 Nov 12:55 ([`schema_design.md`](schema_design.md), section 8) | Solid |
-| 5 | Supabase PostgreSQL → pgvector | `agency_listings.property.description` → `gemini-embedding-001`, 1536 dimensions, `RETRIEVAL_DOCUMENT` → `vector_store.property_embeddings` | [`vector/01_embed_properties.py`](../vector/01_embed_properties.py) (skips unchanged descriptions; HNSW cosine index) | Manual script | Mohammed Sami (S5) | Vectors written 17 Nov 2026 (`embedded_at`), re-run 24 Nov (18 read, 0 embedded, 18 unchanged), Mohammed Sami (S5) ([`S5_2026-11-24_fig11_property_embeddings.png`](report_notes/img/S5_2026-11-24_fig11_property_embeddings.png), [`S5_2026-11-24_fig12_vector_check.png`](report_notes/img/S5_2026-11-24_fig12_vector_check.png), [`S5_2026-11-24_fig13_embed_run.png`](report_notes/img/S5_2026-11-24_fig13_embed_run.png)) | Solid |
-| 6 | pgvector → Supabase PostgreSQL enrichment | Search text embedded with `RETRIEVAL_QUERY` → cosine `<=>` top-k on `vector_store.property_embeddings` → joined to `agency_listings.property`, its latest `listing` and that listing's `agent` | [`vector/semantic_search.py`](../vector/semantic_search.py), command line [`vector/02_search.py`](../vector/02_search.py) | Search button on Semantic Search, or the command line | Mohammed Sami (S5) | 24 Nov 2026, Mohammed Sami (S5): "3-bedroom near the beach with a garden", the same top 5 (1018, 1006, 1013, 1003, 1009) from the command line and the cloud page ([`S5_2026-11-24_fig14_cli_search.png`](report_notes/img/S5_2026-11-24_fig14_cli_search.png), [`S5_2026-11-24_fig37_semantic_search.png`](report_notes/img/S5_2026-11-24_fig37_semantic_search.png)) | Solid |
-| 7 | All four → Streamlit app | Supabase (both schemas, `v_listing_activity`), Databricks (`staging` and `bronze` logs; counts of the bronze tables, `stg_viewing`, `fact_viewing`; `fact_viewing` by `dim_office`), MongoDB (`property_interest`), pgvector (`property_embeddings`) → the app pages | [`app/Home.py`](../app/Home.py), [`1_Operational`](../app/pages/1_Operational.py) (S1), [`2_Data_Quality`](../app/pages/2_Data_Quality.py) (S2), [`3_Warehouse`](../app/pages/3_Warehouse.py) (S3), [`4_Buyer_Interest`](../app/pages/4_Buyer_Interest.py) (S4), [`5_Semantic_Search`](../app/pages/5_Semantic_Search.py) (S5) | Page load, Refresh, Sync now, Search, forms | Each page owner; Mohammed Sami (S5) deploys | 24 Nov 2026, Mohammed Sami (S5): Home on the cloud URL, all four databases green, 18 rows each ([`S5_2026-11-24_fig28_home_checks.png`](report_notes/img/S5_2026-11-24_fig28_home_checks.png)); 24–25 Nov, Sama (S3): Warehouse Sync now and Viewings by office on the cloud URL (Figures 32–34, [`S3_2026-11-25_fig34_combined.png`](report_notes/img/S3_2026-11-25_fig34_combined.png)); 21 Nov, Ammar (S1): Operational on the cloud ([`S1_2026-11-21_operational_page_cloud.png`](report_notes/img/S1_2026-11-21_operational_page_cloud.png)) | Solid (Data Quality page: cloud run not recorded) |
+| 5 | Supabase PostgreSQL → pgvector | `agency_listings.property.description` → local `all-MiniLM-L6-v2` (sentence-transformers), 384 dimensions, L2-normalised → `vector_store.property_embeddings` (`vector(384)`; HNSW index `property_embeddings_embedding_hnsw_idx`, `vector_cosine_ops`) | [`vector/01_embed_properties.py`](../vector/01_embed_properties.py) (skips rows whose description and model are unchanged; `--rebuild` re-embeds every row in one transaction) | Manual script | Mohammed Sami (S5) | Rebuild 2 Dec 2026, Mohammed Sami (S5): 18 read, 18 embedded, 0 skipped; 18 rows, 384 dimensions, norm 1.0; a normal re-run embeds 0 ([`S5_2026-12-02_fig11_property_embeddings.png`](report_notes/img/S5_2026-12-02_fig11_property_embeddings.png), [`S5_2026-12-02_fig12_vector_check.png`](report_notes/img/S5_2026-12-02_fig12_vector_check.png), [`S5_2026-12-02_fig13_embed_run.png`](report_notes/img/S5_2026-12-02_fig13_embed_run.png); [`S5_sami.md`](report_notes/S5_sami.md), section 12) | Solid |
+| 6 | pgvector → Supabase PostgreSQL enrichment | Search text embedded by the same model and function (`embed()` in `vector/semantic_search.py`) → cosine `<=>` top-k on `vector_store.property_embeddings` → joined to `agency_listings.property`, its latest `listing` and that listing's `agent` | [`vector/semantic_search.py`](../vector/semantic_search.py), command line [`vector/02_search.py`](../vector/02_search.py) | Search button on Semantic Search, or the command line | Mohammed Sami (S5) | 5 Dec 2026, Mohammed Sami (S5): "3-bedroom near the beach with a garden", the same top 5 (1006, 1018, 1014, 1007, 1011) from the command line and the redesigned cloud page ([`S5_2026-12-05_fig14_cli_search.png`](report_notes/img/S5_2026-12-05_fig14_cli_search.png), [`S5_2026-12-05_fig37_semantic_search.png`](report_notes/img/S5_2026-12-05_fig37_semantic_search.png)) | Solid |
+| 7 | All four → Streamlit app | Supabase (both schemas, `v_listing_activity`), Databricks (`staging` and `bronze` logs; counts of the bronze tables, `stg_viewing`, `fact_viewing`; `fact_viewing` by `dim_office`), MongoDB (`property_interest`), pgvector (`property_embeddings`) → the app pages | [`app/Home.py`](../app/Home.py), [`1_Operational`](../app/pages/1_Operational.py) (S1), [`2_Data_Quality`](../app/pages/2_Data_Quality.py) (S2), [`3_Warehouse`](../app/pages/3_Warehouse.py) (S3), [`4_Buyer_Interest`](../app/pages/4_Buyer_Interest.py) (S4), [`5_Semantic_Search`](../app/pages/5_Semantic_Search.py) (S5) | Page load, Refresh, Sync now, Search, forms | Each page owner; Mohammed Sami (S5) deploys | Every page retaken on the cloud URL after the redesign: Home, 5 Dec 2026, Mohammed Sami (S5), all four databases green ([`S5_2026-12-05_fig28_home_checks.png`](report_notes/img/S5_2026-12-05_fig28_home_checks.png)); Operational, 6 Dec, Ammar (S1) ([`S1_2026-12-06_fig29_schema_toggle.png`](report_notes/img/S1_2026-12-06_fig29_schema_toggle.png), [`S1_2026-12-06_fig30_add_viewing.png`](report_notes/img/S1_2026-12-06_fig30_add_viewing.png)); Data Quality, 3 Dec, Ahmed (S2) ([`S2_2026-12-03_fig31_data_quality.png`](report_notes/img/S2_2026-12-03_fig31_data_quality.png)); Warehouse, 4 Dec, Sama (S3) ([`S3_2026-12-04_fig34_weekly_by_office.png`](report_notes/img/S3_2026-12-04_fig34_weekly_by_office.png)); Buyer Interest, 4 Dec, Mohammed Mahmood (S4) ([`S4_2026-12-04_fig35_buyer_interest.png`](report_notes/img/S4_2026-12-04_fig35_buyer_interest.png)); Semantic Search, 5 Dec, Mohammed Sami (S5) ([`S5_2026-12-05_fig37_semantic_search.png`](report_notes/img/S5_2026-12-05_fig37_semantic_search.png)) | Solid |
 
-## Evidence behind each status (25 November 2026)
+## Evidence behind each status (25 November 2026, updated 6 December 2026)
 
-- **Flow 1.** `docs/sync_now.md`, "Reference run": run 1053638527435998 of `sama_sync_now`, Mon 23 Nov 2026 23:18–23:22 Bahrain, 3 min 56 s, all three tasks succeeded; bronze 159 = the 8 Supabase tables counted on 24 Nov 12:55 (`docs/schema_design.md`, section 8). The live test on the cloud URL (Figures 32–33, 24 Nov 23:37 and 25 Nov 00:12) ran the same job from Sync now in 218 s and raised bronze, `stg_viewing` and `fact_viewing` by one each.
+- **Flow 1.** `docs/sync_now.md`, "Reference run": run 1053638527435998 of `sama_sync_now`, Mon 23 Nov 2026 23:18–23:22 Bahrain, 3 min 56 s, all three tasks succeeded; bronze 159 = the 8 Supabase tables counted on 24 Nov 12:55 (`docs/schema_design.md`, section 8). The live test on the cloud URL (24 Nov 23:37 and 25 Nov 00:12, the Week 3 Figures 32–33) ran the same job from Sync now in 218 s and raised bronze, `stg_viewing` and `fact_viewing` by one each. The retake on the redesigned Warehouse page (4 Dec, `S3_2026-12-04_fig32_before.png` and `_fig33_after.png`) ran it again in 194 s with no new row, so the counts stayed at 161, 59 and 59.
 - **Flow 2.** `docs/img/s4_flow2_import.png` (Figure 1 in `docs/report_notes/S4_mahmood.md`), 18 Nov 2026: `01_import.py` read 18 properties and matched 18 documents.
 - **Flow 3.** `docs/img/s4_flow3_extensions.png` (Figure 2 in `docs/report_notes/S4_mahmood.md`), 18 Nov 2026 20:38: `02_extend.py` and `03_inspection_reports.py`, 18 properties and 11 inspection reports, no duplicates on re-run.
 - **Flow 4.** `docs/img/s4_flow4_supabase.png` (Figure 7 in `docs/report_notes/S4_mahmood.md`): 18 rows in `agency_listings.property_interest_summary` with `synced_at` 18 Nov 2026 15:43:35 UTC; 18 rows again on 24 Nov 12:55 (`docs/schema_design.md`, section 8).
-- **Flow 5.** `docs/report_notes/img/S5_2026-11-24_fig11_property_embeddings.png`, `_fig12_vector_check.png` and `_fig13_embed_run.png`: 18 vectors, 1536 dimensions, norm 1.0, HNSW cosine index; re-run on 24 Nov embedded 0 and kept 18.
-- **Flow 6.** `docs/report_notes/img/S5_2026-11-24_fig14_cli_search.png` and `_fig37_semantic_search.png`, 24 Nov 2026: the same top 5 from the command line and from the cloud page, each with address, price and agent.
-- **Flow 7.** `docs/report_notes/img/S5_2026-11-24_fig28_home_checks.png` (all four databases green on the cloud URL), Figures 32–34 (Warehouse), `docs/report_notes/img/S1_2026-11-21_operational_page_cloud.png` (Operational), `docs/img/s4_buyer_interest_cloud.png` (Buyer Interest, committed 18 Nov), Figure 37 (Semantic Search). Data Quality has only a local screenshot (`docs/report_notes/img/S2_2026-11-19_data_quality_page.png`), so its arrow in the detail diagram stays dashed.
-- **Add a viewing.** The +1 in the live test is viewing 4031 (listing 508, 24 Nov 2026 23:15, Completed), added through the form on Operational before Sync now was clicked; it is recorded in `docs/report_notes/S1_week3_factpack.md` (FP-4). Report counts stay at the reference-run figures (159); the test row is reported apart.
+- **Flow 5.** `docs/report_notes/img/S5_2026-12-02_fig11_property_embeddings.png`, `_fig12_vector_check.png` and `_fig13_embed_run.png`, 2 Dec 2026: model all-MiniLM-L6-v2, 18 vectors, 384 dimensions, norm 1.0, HNSW cosine index; the `--rebuild` run embedded 18 and a normal re-run embeds 0.
+- **Flow 6.** `docs/report_notes/img/S5_2026-12-05_fig14_cli_search.png` and `_fig37_semantic_search.png`, 5 Dec 2026: the same top 5 from the command line and from the redesigned cloud page, each with address, price and agent.
+- **Flow 7.** Figures 28–37, retaken on the cloud URL after the redesign (3–6 Dec 2026, address bar visible): Home (28), Operational (29–30), Data Quality (31), Warehouse (32–34), Buyer Interest (35–36) and Semantic Search (37). Figure 31 gives the Data Quality page a dated cloud screenshot, so its arrow in the detail diagram is now solid.
+- **Add a viewing.** The +1 in the live test is viewing 4031 (listing 508, 24 Nov 2026 23:15, Completed), added through the form on Operational before Sync now was clicked; it is recorded in `docs/report_notes/S1_week3_factpack.md` (FP-4). Report counts stay at the reference-run figures (159); the test row is reported apart. Figure 30 (6 Dec 2026) adds TEST viewing 4033 through the same form; it is not in the report counts either.
 
 ## Changes since version 0 (22 Nov)
 
@@ -134,9 +140,19 @@ flowchart LR
 | `[databricks]` secrets on Streamlit Cloud | Missing ("not configured") | Set: Home shows Databricks green on 24 Nov (Figure 28) |
 | Layout | Top to bottom | Left to right, one block per platform, for a wide Figure 25 |
 
+## Changes in Week 4 (6 Dec)
+
+| Item | Week 3 final (25 Nov) | Week 4 (6 Dec) |
+|---|---|---|
+| Embedding model, flows 5 and 6 | The Week 1 external embedding API (history in [`embedding_decision.md`](embedding_decision.md)) | Local `all-MiniLM-L6-v2`, 384 dimensions, one model for descriptions and queries (Mohammed Sami (S5), 2 Dec) |
+| Gold build file, flow 1 | `databricks/03_gold_star.py` (notebook export) | `databricks/03_gold_star.sql`, Databricks SQL source (Sama (S3), 1 Dec) |
+| Data Quality page in the flow 7 detail | Dashed: cloud run not recorded | Solid: Figure 31 on the cloud URL (Ahmed (S2), 3 Dec) |
+| App evidence for flow 7 | Week 3 screenshots | Figures 28–37 retaken on the redesigned pages; one design system in `.streamlit/config.toml` and `app/ui.py` (Ahmed (S2)) |
+
 ## Still open
 
 | Item | Owner | What closes it |
 |---|---|---|
-| End-to-end integration test of flows 1–7 (`docs/integration_test.md`) | Mohammed Mahmood (S4) | One row per flow with result, tester and date |
-| Data Quality page screenshot on the cloud URL | Ahmed (S2) | A dated screenshot of `2_Data_Quality` on Streamlit Cloud |
+| `docs/integration_test.md`: the flow 5 details still give the Week 1 embedding model and dimensions | Mohammed Mahmood (S4) | Flow 5 details updated to all-MiniLM-L6-v2, 384 dimensions |
+
+Closed since 25 Nov: the end-to-end integration test (`docs/integration_test.md`, all seven flows PASS, Mohammed Mahmood (S4), 27 Nov) and the Data Quality page on the cloud URL (Figure 31, Ahmed (S2), 3 Dec).
