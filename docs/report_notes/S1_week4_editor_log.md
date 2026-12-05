@@ -65,3 +65,30 @@ Status at 23:47: 4,073 words of body text · figures 32/38 · tables 11/12 compl
 35 items: S1 9, S2 3, S3 6, S4 9, S5 8. Whole team: app figures only after Ahmed's "screenshots ready" (by Thu 3 Dec 23:59); content complete Fri 4 Dec 20:00; 0 open comments Sat 5 Dec 20:00; final PDF Sun 6 Dec 18:00.
 
 Decision D12: the draft v1 missing-items list is page 1 of the PDF and this section of the editor log on main, not text added to the shared document, so every owner sees what is left without anything being written under their headings.
+
+## References (Sun 6 Dec 2026)
+
+Section 8 was checked against every in-text citation in a fresh snapshot of the shared document (6 Dec 2026, 01:52). The rule is one citation, one entry: an entry nobody cites is removed after the Fri 4 Dec 18:00 deadline. Section 8 now has 10 entries in APA 7th style. They are in alphabetical order, ignoring "The". The hanging indent is kept and titles are in italics. The only same-author, same-year pair is the two PostgreSQL pages, which 2.1 already cites as (n.d.-a) and (n.d.-b), so no in-text citation changed. Every URL loaded on 6 Dec 2026 and its page title matched.
+
+| Date | Section | What changed | Old → new |
+|---|---|---|---|
+| 6 Dec 2026 | 8 References, course brief entry | Editor note deleted | "… [Unpublished course brief]. (Check the wording against the brief before submission.)" → "… [Unpublished course brief]." |
+| 6 Dec 2026 | 8 References, Databricks medallion entry | Site name added (template pattern) | "… architecture? Retrieved November 24, 2026, …" → "… architecture? Databricks documentation. Retrieved November 24, 2026, …" |
+| 6 Dec 2026 | 8 References, both PostgreSQL entries | Site name taken out of brackets (template pattern) | "5.5. Constraints (PostgreSQL 17 documentation)." → "5.5. Constraints. PostgreSQL 17 documentation." (the same for "3.4. Transactions") |
+| 6 Dec 2026 | 8 References, all entries | Titles set in italics (APA 7th) | plain → italic. For Reimers & Gurevych the proceedings title is italic. "[Model card]" and "[Unpublished course brief]" stay plain. |
+| 6 Dec 2026 | 8 References | Uncited entries removed | MongoDB, Inc. (n.d.) "CRUD operations", "Explain results", "Indexes", "Transform your data with aggregation"; Databricks (2026) "Query PostgreSQL with Databricks", "Secret management"; The Apache Software Foundation (2026) "Spark SQL built-in functions" → removed |
+| 6 Dec 2026 | 8 References | Placeholder and empty line removed | "[Reference added by its owner]" → – |
+
+Why the Databricks and MongoDB pages counted as uncited: section 1's "(Databricks, 2026)" is about the bronze, staging and gold layers, which is the medallion page. Its "(MongoDB, Inc., n.d.)" is about embedding comments per property, which is the data modeling page. No other section cites Databricks, MongoDB or Apache Spark.
+
+A removed entry comes back once its owner cites it in their own section. The letters then follow the titles: Databricks 2026a–c and MongoDB n.d.-a–e, with section 1's citations changed to match. The removed entries, word for word:
+
+- Databricks. (2026). Query PostgreSQL with Databricks. Databricks documentation. Retrieved November 25, 2026, from https://docs.databricks.com/aws/en/connect/external-systems/postgresql
+- Databricks. (2026). Secret management. Databricks documentation. Retrieved November 25, 2026, from https://docs.databricks.com/aws/en/security/secrets/
+- MongoDB, Inc. (n.d.). CRUD operations. MongoDB Docs. Retrieved December 2, 2026, from https://www.mongodb.com/docs/languages/python/pymongo-driver/current/crud/
+- MongoDB, Inc. (n.d.). Explain results. MongoDB Docs. Retrieved December 2, 2026, from https://www.mongodb.com/docs/manual/reference/explain-results/
+- MongoDB, Inc. (n.d.). Indexes. MongoDB Docs. Retrieved December 2, 2026, from https://www.mongodb.com/docs/languages/python/pymongo-driver/current/indexes/
+- MongoDB, Inc. (n.d.). Transform your data with aggregation. MongoDB Docs. Retrieved December 2, 2026, from https://www.mongodb.com/docs/languages/python/pymongo-driver/current/aggregation/
+- The Apache Software Foundation. (2026). Spark SQL built-in functions. Apache Spark documentation. Retrieved November 25, 2026, from https://spark.apache.org/docs/latest/api/sql/index.html
+
+Checked with the report check on that snapshot (6 Dec 2026, 01:53): 10 in-text citations and 10 entries. No citation is missing an entry, and no same-author, same-year pair is missing its letters. No placeholder, editor note or Gemini entry is left in section 8.
