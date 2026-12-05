@@ -16,11 +16,9 @@ Two real estate offices, an agency and a franchise, keep their own listings, age
 
 ## Quick links
 
-| | |
-|---|---|
-| Live dashboard | https://it8417-real-estate-aeur5nczrkxyow4fs4wxs7.streamlit.app (private: sign in first, see [below](#signing-in-to-the-dashboard)) |
-| Repository | https://github.com/it8417-group4/it8417-real-estate |
-| Group account | `it8417.group4@gmail.com` on every platform. The password is handed over as the tutor specifies and is **not** in this repository. |
+- **Live dashboard:** https://it8417-real-estate-aeur5nczrkxyow4fs4wxs7.streamlit.app (private: sign in first, see [below](#signing-in-to-the-dashboard))
+- **Repository:** https://github.com/it8417-group4/it8417-real-estate
+- **Group account:** `it8417.group4@gmail.com` on every platform. The password is handed over as the tutor specifies and is **not** in this repository.
 
 ## Contents
 
@@ -67,7 +65,7 @@ Sign in to each platform with the group account, then open:
 The brief defines seven data flows. Arrow numbers match the flow numbers; the full diagram with every named object and the dated evidence for each run is in [`docs/pipeline_flows.md`](docs/pipeline_flows.md).
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'IBM Plex Sans, Segoe UI, sans-serif', 'primaryColor': '#191C24', 'primaryTextColor': '#E8EAF0', 'primaryBorderColor': '#2C2F3E', 'lineColor': '#8F94A3', 'clusterBkg': '#0F1015', 'clusterBorder': '#2C2F3E', 'titleColor': '#F06AA6', 'edgeLabelBackground': '#262A3B', 'tertiaryTextColor': '#E8EAF0', 'textColor': '#E8EAF0'}}}%%
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#191C24', 'primaryTextColor': '#E8EAF0', 'primaryBorderColor': '#2C2F3E', 'lineColor': '#8F94A3', 'clusterBkg': '#0F1015', 'clusterBorder': '#2C2F3E', 'titleColor': '#F06AA6', 'edgeLabelBackground': '#262A3B', 'tertiaryTextColor': '#E8EAF0', 'textColor': '#E8EAF0'}}}%%
 flowchart LR
     subgraph SUPA["Supabase PostgreSQL"]
         AL["agency_listings"]
