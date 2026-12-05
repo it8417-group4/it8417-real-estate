@@ -152,9 +152,9 @@ psql "<SUPABASE_POOLER_URL>" -f sql/03_verify_operational.sql
 **What it holds.** One 384-dimension embedding per property description, made locally with `all-MiniLM-L6-v2` (sentence-transformers) and L2-normalised. The dashboard uses it to search properties by meaning, then joins back the price and agent from `agency_listings`.
 
 <p align="center">
-  <img src="docs/report_notes/img/S5_2026-12-02_fig14_cli_search.png" width="900" alt="Command-line search results for 3-bedroom near the beach with a garden">
+  <img src="docs/report_notes/img/S5_2026-12-05_fig14_cli_search.png" width="900" alt="Command-line search results for 3-bedroom near the beach with a garden">
   <br>
-  <sub>Command-line search for "3-bedroom near the beach with a garden": top 5 with similarity, price and agent (2 Dec 2026).</sub>
+  <sub>Command-line search for "3-bedroom near the beach with a garden": top 5 with similarity, price and agent (5 Dec 2026).</sub>
 </p>
 
 <details>

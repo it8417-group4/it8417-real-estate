@@ -172,7 +172,7 @@ The screenshots above are local runs from Week 2; Figures 28 and 37 must be reta
 | 13 | Embedding run with the local model | Terminal: `python vector/01_embed_properties.py`, normal re-run after the `--rebuild` (18 read, 0 embedded, 18 skipped). The rebuild itself printed 18 embedded |
 | 14 | CLI search | Terminal: `python vector/02_search.py "3-bedroom near the beach with a garden"` |
 
-Captured 2 Dec 2026: [Figure 11](img/S5_2026-12-02_fig11_property_embeddings.png), [Figure 12](img/S5_2026-12-02_fig12_vector_check.png), [Figure 13](img/S5_2026-12-02_fig13_embed_run.png), [Figure 14](img/S5_2026-12-02_fig14_cli_search.png).
+Captured 2 Dec 2026: [Figure 11](img/S5_2026-12-02_fig11_property_embeddings.png), [Figure 12](img/S5_2026-12-02_fig12_vector_check.png), [Figure 13](img/S5_2026-12-02_fig13_embed_run.png); [Figure 14](img/S5_2026-12-05_fig14_cli_search.png) retaken 5 Dec 2026 without the terminal tab bar.
 
 **Sources for section 8:** sentence-transformers documentation https://www.sbert.net ; model card https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2 ; PyTorch CPU wheels https://download.pytorch.org/whl/cpu ; remove the Gemini API embeddings entry.
 
