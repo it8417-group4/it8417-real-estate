@@ -1,18 +1,17 @@
-# IT8417 Real Estate Listings: multi-database integration (Group 4)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/banner_dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/readme/banner_light.png">
+  <img src="docs/readme/banner_dark.png" alt="IT8417 Group 4, Real estate listings: Find the right home. Run the offices with confidence. Four databases: Supabase PostgreSQL, Databricks, MongoDB Atlas and pgvector.">
+</picture>
 
-Two real estate offices, an agency and a franchise, keep their own listings, agents and viewings, with duplicates and dirty data between them (brief, Appendix H). We bring them together across four databases and show the result in one Streamlit dashboard:
+# IT8417 Real Estate Listings (Group 4)
 
-| Database | Role in the project |
-|---|---|
-| **Supabase PostgreSQL** | Operational source data: one schema per office |
-| **Databricks** | Warehouse: bronze → staging → gold star schema |
-| **MongoDB Atlas** | Buyer interest: comments, favourites, inspection reports |
-| **pgvector** | Semantic search over property descriptions |
+Two real estate offices, an agency and a franchise, keep their own listings, agents and viewings, with duplicates and dirty data between them (brief, Appendix H). We bring them together across four databases and show the result in one Streamlit dashboard. The README uses the dashboard's own look: each section opens with the question it answers.
 
 <p align="center">
-  <img src="docs/report_notes/img/S5_2026-11-24_fig28_home_checks.png" width="560" alt="Home page of the dashboard with four green database checks">
+  <img src="docs/readme/page_home.png" width="100%" alt="Home page of the dashboard: links for buyers and office managers, KPI cards and the space-for-the-money chart">
   <br>
-  <sub>Home page on the cloud URL: one live check per database (24 Nov 2026, before the Week 4 redesign).</sub>
+  <sub><b>REAL ESTATE DASHBOARD · HOME</b> on the cloud URL in Dark mode (5 Dec 2026)</sub>
 </p>
 
 ## Quick links
@@ -42,6 +41,10 @@ Two real estate offices, an agency and a franchise, keep their own listings, age
 
 ## Where to look (for the marker)
 
+<sub><b>FOR THE MARKER</b></sub>
+
+**Where is each piece, and how do I get in?**
+
 Sign in to each platform with the group account, then open:
 
 | Platform | Sign in at | Open |
@@ -57,9 +60,14 @@ Sign in to each platform with the group account, then open:
 
 ## How the pieces connect
 
+<sub><b>SEVEN FLOWS</b></sub>
+
+**How does data move between the four databases?**
+
 The brief defines seven data flows. Arrow numbers match the flow numbers; the full diagram with every named object and the dated evidence for each run is in [`docs/pipeline_flows.md`](docs/pipeline_flows.md).
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'IBM Plex Sans, Segoe UI, sans-serif', 'primaryColor': '#191C24', 'primaryTextColor': '#E8EAF0', 'primaryBorderColor': '#2C2F3E', 'lineColor': '#8F94A3', 'clusterBkg': '#0F1015', 'clusterBorder': '#2C2F3E', 'titleColor': '#F06AA6', 'edgeLabelBackground': '#262A3B', 'tertiaryTextColor': '#E8EAF0', 'textColor': '#E8EAF0'}}}%%
 flowchart LR
     subgraph SUPA["Supabase PostgreSQL"]
         AL["agency_listings"]
@@ -89,6 +97,8 @@ flowchart LR
     DBX -->|7| APP
     MON -->|7| APP
     APP -->|Sync now| BR
+    classDef app fill:#D92674,stroke:#D92674,color:#FFFFFF
+    class APP app
 ```
 
 | Flow | What happens | Script or notebook |
@@ -105,7 +115,17 @@ flowchart LR
 
 ## Supabase PostgreSQL
 
+<sub><b>OPERATIONAL SOURCE</b> · Ammar (S1)</sub>
+
+**What do the two offices have on record?**
+
 **What it holds.** The operational source data: two normalised schemas with deliberate cross-schema duplicates and dirty data for the ETL to clean.
+
+<p align="center">
+  <img src="docs/readme/page_operational.png" width="100%" alt="Operational page: both schemas live with KPI cards and row counts per schema">
+  <br>
+  <sub><b>FOR OFFICE MANAGERS · OPERATIONAL POSTGRESQL</b>: both schemas live from Supabase (5 Dec 2026)</sub>
+</p>
 
 <p align="center">
   <img src="docs/erd_operational_v0.png" width="760" alt="Entity relationship diagram of the agency_listings and franchise_office schemas">
@@ -149,7 +169,17 @@ psql "<SUPABASE_POOLER_URL>" -f sql/03_verify_operational.sql
 
 ## pgvector
 
+<sub><b>SEMANTIC SEARCH</b> · Mohammed Sami (S5)</sub>
+
+**Which homes match what a buyer describes?**
+
 **What it holds.** One 384-dimension embedding per property description, made locally with `all-MiniLM-L6-v2` (sentence-transformers) and L2-normalised. The dashboard uses it to search properties by meaning, then joins back the price and agent from `agency_listings`.
+
+<p align="center">
+  <img src="docs/readme/page_semantic_search.png" width="100%" alt="Semantic Search page: search box, number of results and three example searches">
+  <br>
+  <sub><b>FOR BUYERS · SEMANTIC SEARCH</b>: describe a home in your own words or press an example (5 Dec 2026)</sub>
+</p>
 
 <p align="center">
   <img src="docs/report_notes/img/S5_2026-12-05_fig14_cli_search.png" width="900" alt="Command-line search results for 3-bedroom near the beach with a garden">
@@ -195,7 +225,22 @@ FROM vector_store.property_embeddings;
 
 ## Databricks
 
+<sub><b>WAREHOUSE</b> · Ahmed (S2), Sama (S3)</sub>
+
+**Can we trust the numbers, and how are viewings going?**
+
 **What it holds.** The warehouse: a raw copy of both Supabase schemas (bronze), typed, cleansed and de-duplicated data (staging), and a star schema for analysis (gold).
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/readme/page_warehouse.png" alt="Warehouse page: Sync now, KPI cards and weekly viewings per office"></td>
+    <td width="50%"><img src="docs/readme/page_data_quality.png" alt="Data Quality page: last run, tests passed, bronze against Supabase and rows removed"></td>
+  </tr>
+  <tr>
+    <td><sub><b>FOR OFFICE MANAGERS · WAREHOUSE</b>: Sync now and how viewings are going</sub></td>
+    <td><sub><b>ADMIN · DATA QUALITY</b>: can we trust the numbers?</sub></td>
+  </tr>
+</table>
 
 <p align="center">
   <img src="docs/report_notes/img/S3_2026-11-29_fig22_job_run.png" width="700" alt="Databricks job sama_sync_now with tasks bronze, staging and gold succeeded">
@@ -236,6 +281,16 @@ FROM vector_store.property_embeddings;
 
 ## MongoDB Atlas
 
+<sub><b>BUYER INTEREST</b> · Mohammed Mahmood (S4)</sub>
+
+**Which homes do buyers love?**
+
+<p align="center">
+  <img src="docs/readme/page_buyer_interest.png" width="100%" alt="Buyer Interest page: favourites, comments, average rating and the homes buyers talk about">
+  <br>
+  <sub><b>FOR BUYERS · BUYER INTEREST</b>: favourites, comments and ratings from MongoDB (5 Dec 2026)</sub>
+</p>
+
 **What it holds.** Buyer interest data that suits documents: each property with its embedded buyer comments and a favourites counter, plus inspection reports with embedded findings.
 
 <details>
@@ -261,6 +316,10 @@ FROM vector_store.property_embeddings;
 
 ## Streamlit dashboard
 
+<sub><b>DASHBOARD</b> · Mohammed Sami (S5), design Ahmed (S2)</sub>
+
+**One page per question: who is it for, and what does it answer?**
+
 **What it holds.** The integration front end in `app/`. Every page reads its secrets from Streamlit secrets only and never displays them.
 
 Each page title asks the question the page answers. The sidebar shows each page's database in brackets.
@@ -276,22 +335,7 @@ Each page title asks the question the page answers. The sidebar shows each page'
 
 The look (Corona: dark magenta, with a Light/Dark toggle at the top of the sidebar) comes from `.streamlit/config.toml` and the shared helpers in `app/ui.py`, by Ahmed (S2). Page owners keep their page logic and queries.
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/report_notes/img/S5_2026-12-02_readme_semantic_search.png" alt="Semantic Search page with five results"></td>
-    <td width="50%"><img src="docs/img/s4_buyer_interest_cloud.png" alt="Buyer Interest page for property 1001"></td>
-  </tr>
-  <tr>
-    <td><sub>Semantic Search on the cloud URL with MiniLM (2 Dec 2026)</sub></td>
-    <td><sub>Buyer Interest: one property's favourites, comments and ratings</sub></td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="docs/report_notes/img/S1_2026-11-26_fig29_schema_toggle.png" alt="Operational page comparing agency_listings and franchise_office side by side"></td>
-  </tr>
-  <tr>
-    <td colspan="2"><sub>Operational: the two offices side by side, with their different column names and formats (Figure 29)</sub></td>
-  </tr>
-</table>
+Screenshots of every page are in the database sections above, all taken on the cloud URL in Dark mode on 5 Dec 2026.
 
 ### Signing in to the dashboard
 
@@ -316,12 +360,17 @@ If the app has been idle for 12 hours, Streamlit shows that it is asleep: press 
 - All secret keys, including `[databricks]` with the `job_id` of `sama_sync_now`, are set in the Cloud app settings (24 Nov 2026).
 - Cloud check on 24 Nov 2026, signed in as the group account: Home showed four green checks and all six app files loaded.
 - Semantic Search on the cloud URL returns results with the local MiniLM model (2 Dec 2026).
+- After the feature freeze (5 Dec 2026): all six redesigned pages load on the cloud URL.
 
 **Owner.** Mohammed Sami (S5), with each page owned by the student listed above.
 
 ---
 
 ## GitHub
+
+<sub><b>CODE</b> · Mohammed Sami (S5)</sub>
+
+**Who built what?**
 
 **What it holds.** All code, SQL, notebook sources and design documents. No secrets.
 
