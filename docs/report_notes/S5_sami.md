@@ -194,3 +194,7 @@ Commits made after 08:40 on 5 Dec (README final, these notes) are not in the cou
 **Figure 38.** Commits per member on main from `git shortlog -sn --no-merges main` at `0eb7aca` (captured 5 Dec 2026). [Image](img/S5_2026-12-05_fig38_commits_per_member.png)
 
 **6.1: design lines (use Ahmed's own two sentences if he has sent them).** Ahmed (S2) restyled every page with one design system, Corona, set in `.streamlit/config.toml` and the shared `app/ui.py`. Each chart now answers a question a website user has, such as space for the money or weekly viewings per office, instead of showing ETL statistics. (38 words. 6.1 + 6.6 was 233 of 200–250 words, so cut about 20 words from 6.1, for example the secret key list, which is in the README.)
+
+**Figures 28 and 37 (retaken 5 Dec 2026 on the cloud URL, Dark mode, address bar visible).**
+- **Figure 28.** Home page after the redesign: four green live checks for Supabase PostgreSQL, Databricks, MongoDB Atlas and pgvector (captured 5 Dec 2026). [Image](img/S5_2026-12-05_fig28_home_checks.png)
+- **Figure 37.** Semantic Search: results for "3-bedroom near the beach with a garden" from the local all-MiniLM-L6-v2 model, with match score, address, price and agent (captured 5 Dec 2026). [Image](img/S5_2026-12-05_fig37_semantic_search.png)

@@ -358,7 +358,7 @@ If the app has been idle for 12 hours, Streamlit shows that it is asleep: press 
 - All secret keys, including `[databricks]` with the `job_id` of `sama_sync_now`, are set in the Cloud app settings (24 Nov 2026).
 - Cloud check on 24 Nov 2026, signed in as the group account: Home showed four green checks and all six app files loaded.
 - Semantic Search on the cloud URL returns results with the local MiniLM model (2 Dec 2026).
-- After the feature freeze (5 Dec 2026): all six redesigned pages load on the cloud URL.
+- After the feature freeze (5 Dec 2026): all six redesigned pages load on the cloud URL, and Home shows four green checks (Supabase PostgreSQL, Databricks, MongoDB Atlas, pgvector).
 
 **Owner.** Mohammed Sami (S5), with each page owned by the student listed above.
 
