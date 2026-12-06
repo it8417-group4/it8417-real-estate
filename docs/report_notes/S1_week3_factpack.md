@@ -1,5 +1,5 @@
 # S1 Week 3 fact pack (Ammar)
-Generated: 25 Nov 2026 22:45 (Bahrain, UTC+3) from main at 408d14a (Figures 1–3 and 23 in FP-12; index names in FP-5); updated 26 Nov 2026 18:10 (Figures 29–30 in FP-12, TEST viewing 4032 in FP-3, D7–D8 in FP-9, cloud check in FP-13); refreshed 28 Nov 2026 23:00 for the Saturday consistency pass from main at 491ec9e (FP-4 re-read from docs/sync_now.md, FP-11 integration results from docs/integration_test.md)
+Generated: 25 Nov 2026 22:45 (Bahrain, UTC+3) from main at 408d14a (Figures 1–3 and 23 in FP-12; index names in FP-5); updated 26 Nov 2026 18:10 (Figures 29–30 in FP-12, TEST viewing 4032 in FP-3, D7–D8 in FP-9, cloud check in FP-13); refreshed 28 Nov 2026 23:00 for the Saturday consistency pass from main at 491ec9e (FP-4 re-read from docs/sync_now.md, FP-11 integration results from docs/integration_test.md); updated 6 Dec 2026 for Week 4 (FP-5 pgvector line and secret key names: all-MiniLM-L6-v2, 384 dimensions, live DB 6 Dec 02:55)
 
 Source tags: [live DB] = read-only query on Supabase, 24 Nov 2026 12:42 Bahrain; [repo <path>] = file on main at d453fd3; [git] = git history on origin/main; [Team Trail] = read 24 Nov 2026 12:48; [package 22 Nov] = Week 3 work package figures not re-checked. VERIFY = not confirmed yet.
 
@@ -68,10 +68,10 @@ Counted at 24 Nov 2026 12:55:50 Bahrain with sql/03_verify_operational.sql, 99/9
 - MongoDB: Atlas cluster realestatedb, database real_estate, collections property_interest (_id = PostgreSQL property_id) and inspection_reports; index favorites_desc_id_asc on property_interest and property_id_1 on inspection_reports (mongodb/03_inspection_reports.py) [repo docs/mongo_model.md] [repo docs/decisions.md]
 - MongoDB scripts: mongodb/01_import, 02_extend, 03_inspection_reports, 04_crud, 05_aggregations, 06_indexes, 07_sync_back, 08_add_favorite (.py), plus test_*.py [repo mongodb/]
 - MongoDB property_interest documents: 18 [package 22 Nov] VERIFY
-- pgvector: model gemini-embedding-001, 1536 dimensions, L2-normalised, task types RETRIEVAL_DOCUMENT and RETRIEVAL_QUERY; table vector_store.property_embeddings with HNSW cosine index property_embeddings_embedding_hnsw_idx (vector_cosine_ops; live DB 25 Nov: vector(1536), 18 rows) [repo docs/embedding_decision.md] [live DB]
+- pgvector: model all-MiniLM-L6-v2 (sentence-transformers, run locally since 2 Dec 2026), 384 dimensions, L2-normalised, one model and one function (embed() in vector/semantic_search.py) for descriptions and queries; table vector_store.property_embeddings, column vector(384), HNSW cosine index property_embeddings_embedding_hnsw_idx (vector_cosine_ops); live DB 6 Dec 2026 02:55: 18 rows, 384 dimensions, norm 1.0000, model all-MiniLM-L6-v2 [repo docs/embedding_decision.md] [live DB 6 Dec]
 - pgvector scripts: vector/01_embed_properties.py, vector/02_search.py, vector/semantic_search.py [repo vector/]
 - Streamlit files: app/Home.py; app/pages/1_Operational.py, 2_Data_Quality.py, 3_Warehouse.py, 4_Buyer_Interest.py, 5_Semantic_Search.py [repo app/]
-- Secret key names (names only): SUPABASE_POOLER_URL, MONGODB_URI, GEMINI_API_KEY; a [databricks] block with host, http_path, warehouse_id, job_id and an access credential entry [repo .streamlit/secrets.toml.example]
+- Secret key names (names only): SUPABASE_POOLER_URL, MONGODB_URI; a [databricks] block with host, http_path, warehouse_id, job_id and an access credential entry [repo .streamlit/secrets.toml.example]
 
 ## FP-6 My commits on origin/main since 16 Nov [git]
 13 commits by 3mmarz (12 own commits and 1 merged pull request).
