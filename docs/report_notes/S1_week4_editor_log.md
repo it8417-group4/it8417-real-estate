@@ -92,3 +92,97 @@ A removed entry comes back once its owner cites it in their own section. The let
 - The Apache Software Foundation. (2026). Spark SQL built-in functions. Apache Spark documentation. Retrieved November 25, 2026, from https://spark.apache.org/docs/latest/api/sql/index.html
 
 Checked with the report check on that snapshot (6 Dec 2026, 01:53): 10 in-text citations and 10 entries. No citation is missing an entry, and no same-author, same-year pair is missing its letters. No placeholder, editor note or Gemini entry is left in section 8.
+
+## Sat 5 Dec – second consistency pass
+
+Run on Sun 6 Dec 2026, 02:47–06:10 (Bahrain), after the Saturday slot was missed, so the comments to owners are due Sun 6 Dec 12:00 instead of Sat 5 Dec 20:00. Snapshots of the shared document, each checked with the report check: 6 Dec 02:59 (before), 03:35 (after the editor fixes), 03:52 (after the first 12 comments) and 06:00 (after the last comment). Repository: main at 5c74c27.
+
+### What was checked
+
+- Headings 1–8 and Appendices A–C in order; Figures 1–38 and Tables 1–10, A1 and B1 in order, each with its caption and each cited in the text.
+- Every caption ends with its capture date; each figure image compared with the image files on main.
+- British English, spacing, punctuation and stray Markdown in the body text.
+- Named objects against Table 1 and the repository, and the Week 4 names: all-MiniLM-L6-v2, 384 dimensions, run 1053638527435998, 23 Nov 2026.
+- Words per section against the guidance boxes, and the body total.
+- Tables 2, 3 and 6 against the reference run (expected.json, docs/sync_now.md): Table 2 nine values match; Table 6 three values and 17 context values match; Table 3 matches the run and now uses the step names of real_estate.staging.etl_step_log.
+- The pgvector facts against the live database (read only, 6 Dec 02:55): 18 rows, 384 dimensions, norm 1.0000, model all-MiniLM-L6-v2, HNSW index with vector_cosine_ops.
+
+### Fixes by type
+
+28 lines in the edit table below: 27 editor fixes in other owners' sections and one change to my own Figure 25.
+
+| Type | Lines | What |
+|---|---|---|
+| Stray Markdown | 4 | 63 code marks (backticks; 2.3: 29, 5.2: 34), one bold pair, one "## 5.2 Flows 1–7" line |
+| Paragraph style and alignment | 8 | 16 body paragraphs in 5.2; captions of Figures 9, 10, 31, 32 and 36; picture paragraphs of Figures 10 and 27; alignment of the Figure 26 and 27 captions |
+| Empty paragraphs | 1 | 24 removed in 5.2 |
+| Captions | 2 | Figure 9 capture date moved to the end; Figure 25 new image and date (my own figure) |
+| Figure reference | 1 | "the figures 35 and 36" in 6.5 |
+| Typos, spacing and punctuation | 7 | 2.3, 5.1, 5.2, Table 9 |
+| British spelling | 5 | favoured, favourites, synchronisation, synchronised (5.2, 5.3, 7) |
+
+### Comments to owners (counts only)
+
+| Owner | New this pass | Resolved this pass (mine, fix checked in the text) | Open at 06:00 |
+|---|---|---|---|
+| Ammar (S1) | 0 | 0 | 0 |
+| Ahmed (S2) | 0 | 2 | 0 |
+| Sama (S3) | 2 | 1 | 2 |
+| Mohammed Mahmood (S4) | 11 | 0 | 11 |
+| Mohammed Sami (S5) | 0 | 0 | 0 |
+| Total | 13 | 3 | 13 |
+
+All 13 new comments are due Sun 6 Dec 12:00. Two items are in the repository, not in the document, so they go to their owners by message only: Ahmed (S2), the Sat 5 free-tier check in docs/keep_awake.md; Mohammed Sami (S5), a dated record that the exposed Databricks token was revoked and replaced (no token value).
+
+### Definition of finished (Section 4 of the Week 4 plan), 6 Dec 06:00
+
+| # | Item | Where it stands | Owner, due |
+|---|---|---|---|
+| 1 | Every section filled and within target; body about 4,000–4,500 words; no placeholders | Not yet. Section 5 has 885 words (600–750) and 6.5 has 98 (68–92): comments to Mohammed Mahmood. Section 7 has 350 (200–300): my trim of the conclusion is waiting for approval. 6.4 still holds eight bracket placeholders: comment to Sama. Every other section is within its range. Body total 5,131; with 5, 6.5 and 7 cut to their upper limits it is about 4,940, so the total needs cuts towards the middle of each range or a team decision on Sun 6. | Mohammed Mahmood, Sama, Ammar · Sun 6 12:00 |
+| 2 | 38/38 figures, captions end with the capture date; app figures retaken after the redesign | Not yet. 38/38 figures with dated captions. Figures 32–34 are still the Week 3 images (24–25 Nov); the 4 Dec retakes are on main (33da04d): comment to Sama. Figures 28–31 and 35–37 were captured 3–6 Dec, after "screenshots ready" (Thu 3). | Sama · Sun 6 12:00 |
+| 3 | 12 tables complete; Tables 2, 3 and 6 match run 1053638527435998 (23 Nov 2026) | Ticked. 12/12 complete; values as under "What was checked". | – |
+| 4 | 0 open comments | Not yet. 13 open: Mohammed Mahmood 11, Sama 2. | owners · Sun 6 12:00 |
+| 5 | References clean | Ticked (6 Dec 01:53, section "References" above): 10 entries, every citation matched, letters correct, no Gemini entry, no editor note. | – |
+| 6 | Cover complete; Appendix C agreed by all five | Cover ticked (five IDs, tutor, submission date). Appendix C v2 has been in the document since 1 Dec 00:37; the four team OKs are not logged yet. | Ammar · Sun 6 12:00 |
+| 7 | Guidance boxes, How-to page, legend and checklist removed; contents updated; final PDF and .docx | Open (Task 7): 30 guidance boxes and the working pages are still in. | Ammar · Sun 6 18:00 |
+| 8 | README final | Ticked: README.md on main has no TBC, TODO, gemini or 1536. | – |
+| 9 | Gold build is source; the job passes run_id = {{job.run_id}} | Ticked: databricks/03_gold_star.sql is the Databricks SQL source since 1 Dec (50aeea6), replacing the JSON export 03_gold_star.py; databricks/job_sync_now.json passes {{job.run_id}} to all three tasks. | – |
+| 10 | Cloud app redesigned; Semantic Search works with MiniLM (384 dimensions, 18 rows) | Ticked apart from Figures 32–34 (item 2): "screenshots ready" is Done on Team Trail (Thu 3); live database 6 Dec 02:55: 18 rows, 384 dimensions, model all-MiniLM-L6-v2. | – |
+| 11 | Tutor access tested from a clean private window | Ticked: docs/decisions.md line of 5 Dec 2026. | – |
+| 12 | Exposed Databricks token revoked and replaced; free tiers awake (Wed 2, Sat 5 checks logged) | Not yet. docs/keep_awake.md logs Wed 2 as done, but Sat 5 is still "planned"; the repository has no dated record of the token being revoked and replaced. | Ahmed (Sat 5 line), Mohammed Sami (token record) · Sun 6 12:00 |
+| 13 | Table B1 and Figure 38 recounted after the freeze; five Week 4 Report PDFs by Sun 6 20:00 | B1 and Figure 38 ticked (recounted 5 Dec). The five Week 4 Report PDFs are due Sun 6 20:00. | each member · Sun 6 20:00 |
+
+### Edits
+
+| Date | Section | What changed | Old → new |
+|---|---|---|---|
+| 6 Dec 2026 | 2.3 (Mohammed Mahmood) | Markdown code marks removed (29) | "\`mongodb/01_import.py\`", "\`$push\`", "\`favorites_desc_id_asc\`" and the other names → the same names in plain text, as in the rest of the report |
+| 6 Dec 2026 | 5.2 (Mohammed Mahmood) | Markdown code marks removed (34) | "\`agency_listings\`", "\`mongodb/07_sync_back.py\`" and the other names → plain text |
+| 6 Dec 2026 | 5.2 | Markdown bold marks removed | "\*\*Flow 6 — Semantic Search\*\*" → "Flow 6 — Semantic Search" |
+| 6 Dec 2026 | 5.2 | Stray Markdown heading line under the real heading deleted | "## 5.2 Flows 1–7" → – |
+| 6 Dec 2026 | 5.2 | 16 body paragraphs restyled | Caption, centred → Normal, left |
+| 6 Dec 2026 | 5.2 | Empty paragraphs removed | 24 (19 between the flow paragraphs and after Table 8, 5 above Figure 27) → – |
+| 6 Dec 2026 | 5.2 | Figure 27 picture paragraph restyled | Caption → Normal |
+| 6 Dec 2026 | 5.2 | Figure 26 and Figure 27 captions aligned like every other caption | centred → left |
+| 6 Dec 2026 | 2.3 | Figure 9 caption restyled | Normal → Caption |
+| 6 Dec 2026 | 2.3 | Figure 10 caption and its picture paragraph restyled (both showed in the headings list) | Heading 2 → Caption; Heading 2 → Normal |
+| 6 Dec 2026 | 6.3 (Ahmed) | Figure 31 caption restyled | Normal → Caption |
+| 6 Dec 2026 | 6.4 (Sama) | Figure 32 caption restyled | Normal → Caption |
+| 6 Dec 2026 | 6.5 (Mohammed Mahmood) | Figure 36 caption restyled (showed in the headings list) | Heading 2 → Caption |
+| 6 Dec 2026 | 2.3 | Figure 9 caption: capture date moved to the end | "… (c) IXSCAN execution plan captured on 1 Dec 2026, and (d) earlier collection scan and indexed execution comparison." → "… (c) IXSCAN execution plan, and (d) earlier collection scan and indexed execution comparison from 18 Nov 2026 (captured 1 Dec 2026)." |
+| 6 Dec 2026 | 5.1 (my own figure) | Figure 25 image replaced with docs/report_notes/img/S1_2026-12-06_fig25_pipeline.png (5c74c27); caption date | "(captured 25 Nov 2026)" → "(captured 6 Dec 2026)" |
+| 6 Dec 2026 | 6.5 | Figure reference | "are shown in the figures 35 and 36" → "are shown in Figures 35 and 36" |
+| 6 Dec 2026 | 2.3 | Stray number beside the Figure 9 image removed | "6.5" → – |
+| 6 Dec 2026 | 5.1 | Missing space | "to the MongoDB andFlow 3 extends" → "to the MongoDB and Flow 3 extends" |
+| 6 Dec 2026 | 5.1 | Missing space | "prices and agents.These data sources" → "prices and agents. These data sources" |
+| 6 Dec 2026 | 5.2 | Sentence typed twice | "Use Flow 1 to connect to Databricks from PostgreSQL.Use Flow 1 to connect to Databricks from PostgreSQL." → "Use Flow 1 to connect to Databricks from PostgreSQL." |
+| 6 Dec 2026 | 5.2 | Double full stop | "This test data was then deleted.." → "This test data was then deleted." |
+| 6 Dec 2026 | 5.2 | Capital letter | "postgreSQL property_id is kept as MongoDB _id" → "PostgreSQL property_id is kept as MongoDB _id" |
+| 6 Dec 2026 | 5.3, Table 9 Date cell | Stray bracket | "24 Nov 2026]" → "24 Nov 2026" |
+| 6 Dec 2026 | 2.3 | British spelling | "most favored properties" → "most favoured properties" |
+| 6 Dec 2026 | 5.1 | British spelling | "buyer comments and favorites." → "buyer comments and favourites." |
+| 6 Dec 2026 | 5.2 | British spelling (three words) | "for synchronization", "summaries synchronized", "18 synchronized PostgreSQL summaries" → "synchronisation", "synchronised", "synchronised" |
+| 6 Dec 2026 | 5.3 | British spelling | "18 synchronized PostgreSQL summaries" → "18 synchronised PostgreSQL summaries" |
+| 6 Dec 2026 | 7 | British spelling | "the synchronization of buyer" → "the synchronisation of buyer" |
+
+Checked with the report check on the 06:00 snapshot: 0 backticks left, 38/38 figures with dated captions, 12/12 tables complete, every table cited, no American spelling left outside object names (favorites_desc_id_asc, favorites, Catalog) and reference titles. Figures 9 and 10 are still not cited in the text: that is one of the comments to Mohammed Mahmood. Still open: 13 comments (Stage C, Sun 6 09:00 and 12:00).
