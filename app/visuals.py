@@ -188,6 +188,9 @@ _PAIR_CSS = """
 .st-pair .st-value { color: var(--text); font-size: 1.12rem; line-height: 1.35; overflow-wrap: anywhere; }
 .st-pair .st-col { color: var(--muted); font-size: .8rem; line-height: 1.4; }
 .st-pair .st-gap { margin-left: 1.25rem; }
+@media (max-width: 640px) { .st-pair { grid-template-columns: 4.5rem 1fr 1fr; } .st-pair > div { padding-right: .6rem; }
+    .st-pair .st-gap { margin-left: 0; } .st-pair .st-value { font-size: 1rem; } .st-pair .st-col, .st-pair small { overflow-wrap: anywhere; }
+    .st-pair .st-office { overflow-wrap: anywhere; } }
 </style>
 """
 

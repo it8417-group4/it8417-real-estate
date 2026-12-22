@@ -162,7 +162,7 @@ with panel:
         st.success(f"Job finished in {res[1]}s")
         sync_counts(LABELS[:3], res[2], res[3])
         source(f"bronze, staging and gold row counts (Databricks). {last_run_label(res[2][3])} before the sync, "
-               f"{last_run_label(res[3][3]).lower()} after it.")
+               f"{last_run_label(res[3][3]).replace('Last', 'last')} after it.")
     else:
         if res and res[0] == "fail":
             st.error(f"Job ended with: {res[1]}")
