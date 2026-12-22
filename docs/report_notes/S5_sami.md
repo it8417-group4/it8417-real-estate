@@ -178,22 +178,22 @@ Captured 2 Dec 2026: [Figure 11](img/S5_2026-12-02_fig11_property_embeddings.png
 
 **Sources for section 8:** sentence-transformers documentation https://www.sbert.net ; model card https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2 ; PyTorch CPU wheels https://download.pytorch.org/whl/cpu ; remove the Gemini API embeddings entry.
 
-## 13. Week 4 after the freeze (5 Dec 2026)
+## 13. Week 4 after the freeze (5 Dec 2026, updated 22 Dec 2026)
 
-**Table B1: commits per member on main.** Counted Sat 5 Dec 2026, 08:40, with `git shortlog -sn --no-merges main` at `0eb7aca`, after the feature freeze (Thu 3 Dec 23:59). Two members committed under a second git name once, so their rows add both.
+**Table B1: commits per member on main.** Counted 22 Dec 2026 with `git shortlog -sn --no-merges main` at `5e292fc`. The count includes the completion work of 22 Dec, which Ahmed (S2) committed for all five areas by agreement with the team. Two members committed under a second git name once, so their rows add both.
 
 | Member | GitHub | Git author name(s) | Commits | Main folders |
 |---|---|---|---|---|
-| Ahmed (S2) | `Ahmed-bh04` | Ahmed Aqeel Ahmed Ebrahim Ramadhan | 56 | `databricks/` (bronze, staging), `etl/`, `app/ui.py` and the restyle of every page, `docs/` |
-| Sama (S3) | `samanassar30-collab` | Sama | 30 | `databricks/` (gold, job), `app/pages/3_Warehouse.py`, `docs/` |
-| Ammar (S1) | `3mmarz` | Ammar (28), 3mmarz (2) | 30 | `sql/`, `app/pages/1_Operational.py`, `docs/` |
-| Mohammed Sami (S5) | `NotHemo` | NotHemo (25), Mohammed Sami (1) | 26 | `vector/`, `app/Home.py`, `app/pages/5_Semantic_Search.py`, `requirements.txt`, `README.md` |
+| Ahmed (S2) | `Ahmed-bh04` | Ahmed Aqeel Ahmed Ebrahim Ramadhan | 70 | `databricks/` (bronze, staging), `etl/`, `app/ui.py` and the restyle of every page, `docs/` |
+| Sama (S3) | `samanassar30-collab` | Sama | 33 | `databricks/` (gold, job), `app/pages/3_Warehouse.py`, `docs/` |
+| Ammar (S1) | `3mmarz` | Ammar (35), 3mmarz (2) | 37 | `sql/`, `app/pages/1_Operational.py`, `docs/` |
+| Mohammed Sami (S5) | `NotHemo` | NotHemo (31), Mohammed Sami (1) | 32 | `vector/`, `app/Home.py`, `app/pages/5_Semantic_Search.py`, `requirements.txt`, `README.md` |
 | Mohammed Mahmood (S4) | `mohd22731` | mmahmoud | 25 | `mongodb/`, `app/pages/4_Buyer_Interest.py`, `docs/` |
-| **Total** | | | **167** | |
+| **Total** | | | **197** | |
 
-Commits made after 08:40 on 5 Dec (README final, these notes) are not in the count; re-run the command before submission if the numbers must match exactly.
+Commits made after `5e292fc` (this table, final notes) are not in the count.
 
-**Figure 38.** Commits per member on main from `git shortlog -sn --no-merges main` at `0eb7aca` (captured 5 Dec 2026). [Image](img/S5_2026-12-05_fig38_commits_per_member.png)
+**Figure 38.** Commits per member on main from `git shortlog -sn --no-merges main` at `5e292fc` (captured 22 Dec 2026). [Image](img/S5_2026-12-22_fig38_commits_per_member.png)
 
 **6.1: design lines of 5 Dec, replaced on 22 Dec by the design in `docs/design.md` (use Ahmed's own two sentences if he has sent them).** Ahmed (S2) restyled every page with one design system, Corona, set in `.streamlit/config.toml` and the shared `app/ui.py`. Each chart now answers a question a website user has, such as space for the money or weekly viewings per office, instead of showing ETL statistics. (38 words. 6.1 + 6.6 was 233 of 200–250 words, so cut about 20 words from 6.1, for example the secret key list, which is in the README.)
 
