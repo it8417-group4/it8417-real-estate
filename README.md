@@ -1,15 +1,15 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/banner_dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/readme/banner_light.png">
-  <img src="docs/readme/banner_dark.png" alt="IT8417 Group 4, Real estate listings: Find the right home. Run the offices with confidence. Four databases: Supabase PostgreSQL, Databricks, MongoDB Atlas and pgvector.">
+  <img src="docs/readme/banner_dark.png" alt="IT8417 Group 4, Real estate listings: Find the right home. Run both offices well. Two offices, four databases: Supabase PostgreSQL, Databricks, MongoDB Atlas and pgvector. A lit home is still waiting for an offer.">
 </picture>
 
 # IT8417 Real Estate Listings (Group 4)
 
-Two real estate offices, an agency and a franchise, keep their own listings, agents and viewings, with duplicates and dirty data between them (brief, Appendix H). We bring them together across four databases and show the result in one Streamlit dashboard. The README uses the dashboard's own look: each section opens with the question it answers.
+Two real estate offices, an agency and a franchise, keep their own listings, agents and viewings, with duplicates and dirty data between them (brief, Appendix H). We bring them together across four databases and show the result in one Streamlit dashboard. Each section below opens with the question it answers.
 
 <p align="center">
-  <img src="docs/readme/page_home.png" width="100%" alt="Home page of the dashboard: links for buyers and office managers, KPI cards and the space-for-the-money chart">
+  <img src="docs/readme/page_home.png" width="100%" alt="Home page of the dashboard: a street with one building per home, taller for a higher price, with the lights on in the homes that have no offer yet">
   <br>
   <sub><b>REAL ESTATE DASHBOARD · HOME</b> on the cloud URL in Dark mode (5 Dec 2026)</sub>
 </p>
@@ -120,7 +120,7 @@ flowchart LR
 **What it holds.** The operational source data: two normalised schemas with deliberate cross-schema duplicates and dirty data for the ETL to clean.
 
 <p align="center">
-  <img src="docs/readme/page_operational.png" width="100%" alt="Operational page: both schemas live with KPI cards and row counts per schema">
+  <img src="docs/readme/page_operational.png" width="100%" alt="Operational page: the same home as each office stores it, side by side, read live from both schemas">
   <br>
   <sub><b>FOR OFFICE MANAGERS · OPERATIONAL POSTGRESQL</b>: both schemas live from Supabase (5 Dec 2026)</sub>
 </p>
@@ -174,7 +174,7 @@ psql "<SUPABASE_POOLER_URL>" -f sql/03_verify_operational.sql
 **What it holds.** One 384-dimension embedding per property description, made locally with `all-MiniLM-L6-v2` (sentence-transformers) and L2-normalised. The dashboard uses it to search properties by meaning, then joins back the price and agent from `agency_listings`.
 
 <p align="center">
-  <img src="docs/readme/page_semantic_search.png" width="100%" alt="Semantic Search page: search box, number of results and three example searches">
+  <img src="docs/readme/page_semantic_search.png" width="100%" alt="Semantic Search page: search box, three example searches and the ranked homes with a match bar">
   <br>
   <sub><b>FOR BUYERS · SEMANTIC SEARCH</b>: describe a home in your own words or press an example (5 Dec 2026)</sub>
 </p>
@@ -231,8 +231,8 @@ FROM vector_store.property_embeddings;
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/readme/page_warehouse.png" alt="Warehouse page: Sync now, KPI cards and weekly viewings per office"></td>
-    <td width="50%"><img src="docs/readme/page_data_quality.png" alt="Data Quality page: last run, tests passed, bronze against Supabase and rows removed"></td>
+    <td width="50%"><img src="docs/readme/page_warehouse.png" alt="Warehouse page: Sync now with the row counts, the key figures and the two offices from viewing to offer"></td>
+    <td width="50%"><img src="docs/readme/page_data_quality.png" alt="Data Quality page: the rows that flow through the ETL steps and the duplicates that are taken out"></td>
   </tr>
   <tr>
     <td><sub><b>FOR OFFICE MANAGERS · WAREHOUSE</b>: Sync now and how viewings are going</sub></td>
@@ -324,14 +324,14 @@ Each page title asks the question the page answers. The sidebar shows each page'
 
 | Page (database) | File | Who it is for and what it shows | Owner |
 |---|---|---|---|
-| Home (all four) | `app/Home.py` | Links for buyers and office managers, a KPI row (properties, Completed viewings, offer rate, median price per m²), a "space for the money" chart, and a live check of all four databases (status, row count, response time) | Mohammed Sami (S5) |
-| Operational (Supabase PostgreSQL) | `app/pages/1_Operational.py` | Office managers: both schemas live with a comparison toggle, the most-viewed listings from `v_listing_activity`, and an add-a-viewing form | Ammar (S1) |
-| Data Quality (Databricks) | `app/pages/2_Data_Quality.py` | Admin: last ETL run, tests passed, bronze against Supabase, rows in and out per step, excluded columns | Ahmed (S2) |
-| Warehouse (Databricks) | `app/pages/3_Warehouse.py` | Office managers: **Sync now**, viewings per office per week, offer rate, homes to follow up, agent conversion, price per m² by type, offers against asking price | Sama (S3) |
+| Home (all four) | `app/Home.py` | Every home drawn as a street (height = asking price, lights on = no offer yet), the key figures, a schematic map of the price per m² by area, price against area, viewings by weekday, the most-watched homes, and a live check of all four databases (status, row count, response time) | Mohammed Sami (S5) |
+| Operational (Supabase PostgreSQL) | `app/pages/1_Operational.py` | Office managers: one home as each office stores it, both schemas live with a comparison toggle, the most-viewed listings from `v_listing_activity`, and an add-a-viewing form | Ammar (S1) |
+| Data Quality (Databricks) | `app/pages/2_Data_Quality.py` | Admin: where the ETL takes rows out, the last run, tests passed, bronze against Supabase, excluded columns, rows in and out per step | Ahmed (S2) |
+| Warehouse (Databricks) | `app/pages/3_Warehouse.py` | Office managers: **Sync now** with row counts before and after, viewings to offers per office, homes to follow up, viewings per week with an office filter, viewings by weekday and month, offer rate, agent conversion, offers against asking price, price per m² by type | Sama (S3) |
 | Buyer Interest (MongoDB) | `app/pages/4_Buyer_Interest.py` | Buyers: favourites, comments and ratings per home, with the PostgreSQL details next to the MongoDB data and a comment form | Mohammed Mahmood (S4) |
 | Semantic Search (pgvector) | `app/pages/5_Semantic_Search.py` | Buyers: describe a home in your own words (or press an example), get ranked matches with a similarity score, price and agent from `agency_listings` | Mohammed Sami (S5) |
 
-The look (Corona: dark magenta, with a Light/Dark toggle at the top of the sidebar) comes from `.streamlit/config.toml` and the shared helpers in `app/ui.py`, by Ahmed (S2). Page owners keep their page logic and queries.
+The look ("Lights on": dusk colours, amber for the one thing to look at, with a Light/Dark toggle at the top of the sidebar) comes from `.streamlit/config.toml`, `app/ui.py` and `app/visuals.py`, by Ahmed (S2). Page owners keep their page logic and queries.
 
 Screenshots of every page are in the database sections above, all taken on the cloud URL in Dark mode on 5 Dec 2026.
 
@@ -350,7 +350,7 @@ If the app has been idle for 12 hours, Streamlit shows that it is asleep: press 
 
 - Secret key names: `.streamlit/secrets.toml.example` (`SUPABASE_POOLER_URL`, `MONGODB_URI`, `[databricks]` `host`, `http_path`, `warehouse_id`, `token`, `job_id`)
 - Dependencies: `requirements.txt` (Python 3.12 or newer; CPU-only PyTorch on Linux). Streamlit Cloud runs Python 3.13.
-- Design system (Corona), contrast checks and chart plan: `docs/design.md`; theme in `.streamlit/config.toml`; shared look in `app/ui.py`
+- Design ("Lights on"), contrast checks and chart plan: `docs/design.md`; theme in `.streamlit/config.toml`; shared look in `app/ui.py`, drawings in `app/visuals.py`. The earlier design is kept under the tag `design-corona`.
 
 </details>
 
@@ -406,7 +406,7 @@ The command-line scripts in `mongodb/` and `etl/` read their values from a git-i
 ```
 .devcontainer/     dev container for GitHub Codespaces (S5)
 .streamlit/        config.toml (theme) and secrets.toml.example: secret key names only (S5)
-app/               Streamlit dashboard: Home.py (S5), ui.py (shared look), pages/ (one page per owner)
+app/               Streamlit dashboard: Home.py (S5), ui.py and visuals.py (shared look), pages/ (one page per owner)
 databricks/        catalog setup, bronze/staging notebooks (S2), Sync now job and gold (S3)
 docs/              design docs, decisions, report notes and screenshots (each file by its owner)
 etl/               extraction spike (S2)

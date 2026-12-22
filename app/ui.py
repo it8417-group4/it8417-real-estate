@@ -1,21 +1,18 @@
-"""Corona design system: shared helpers for the Streamlit pages.
+"""Shared pieces of the "Lights on" design for the Streamlit pages (docs/design.md).
 
-.streamlit/config.toml gives every page the two themes: dark (the main look, dark
-magenta, also used for report screenshots) and light (derived from it), and the two Google
-fonts (Fraunces for headings and big numbers, IBM Plex Sans for body text). This
-module adds what the config cannot do. Every helper is optional: a page that does
-not call them keeps working as before.
+.streamlit/config.toml holds the two themes (dark is the main look) and the two fonts: Reem Kufi
+for headings and large figures, Readex Pro for the rest. This module adds what the config cannot
+do. Colours that differ between the themes are written as CSS light-dark(), so the browser picks
+the right one without a rerun. Chart colours come from the theme's chartCategoricalColors (see
+SERIES_ROLES), so charts follow Light and Dark as well.
 
-Colours that differ between light and dark are written as CSS light-dark(), so
-the browser picks the right one for the active theme without a rerun. Chart
-colours come from the theme's chartCategoricalColors (see SERIES_ROLES), so charts
-follow the active theme as well. Palette, contrast checks and page structure:
-docs/design.md.
-
-    from ui import apply_theme, page_header, kpi_card
+    from ui import apply_theme, card, insight, page_header, stat_strip
 
     apply_theme()
-    page_header("For office managers · Warehouse", "How are the offices doing?")
+    page_header("For office managers", "How are viewings going?")
+    with card("Are viewings picking up?"):   # a section: question, answer, chart, source
+        st.altair_chart(chart_layout(chart))
+        insight("**Slowing down** since October.")
 """
 
 import json
@@ -24,40 +21,31 @@ from html import escape
 
 import streamlit as st
 
-# --- Palette "Corona" ------------------------------------------------------------------
-# Dark is the main look; light is derived from it. The accent (magenta) goes only on
-# the most important element: the main button, the selected page, the one highlighted
-# item in a chart. Text on the accent is white. Errors keep their own red, never magenta.
-TEXT_ON_ACCENT = "#FFFFFF"
-SIDEBAR = "#191C24"          # the sidebar is dark in both themes
-SIDEBAR_TEXT = "#E8EAF0"
-STATUS_OK = "#198754"        # status only (the tick in status_dot)
+# --- Palette ---------------------------------------------------------------------------
+# Amber is the lit window: it goes only on the one item to look at, the main button and the
+# selected page. Agency and franchise keep their own colour on every page. Errors have their own red.
+AMBER = "#F2B33D"
+TEXT_ON_AMBER = "#1B1405"
 
-DARK = {  # the main look
-    "background": "#0F1015", "card": "#191C24", "feature": "#262A3B", "text": "#E8EAF0",
-    "muted": "#8F94A3", "border": "#2C2F3E", "track": "#24273A",
-    "accent": "#D92674", "accent_hover": "#B51E5F", "accent_text": "#F06AA6", "accent_tint": "#3A1830",
-    "grid_line": "#24273A", "other_bars": "#6C7183", "second_series": "#0DCAF0", "main_series": "#B5B9C6",
-    "ok": STATUS_OK, "failed": "#FF9AA2",
+DARK = {  # evening: the main look
+    "background": "#0B1A20", "surface": "#12262D", "raised": "#1A333C", "text": "#F2EFE6",
+    "muted": "#9FB3B5", "line": "#27434D", "accent": AMBER, "accent_text": "#F6C566",
+    "agency": "#E0708A", "franchise": "#3E9BD1", "other": "#64828A", "ok": "#5CC493", "failed": "#FF9AA2",
 }
-LIGHT = {  # derived from dark
-    "background": "#F4F5F8", "card": "#FFFFFF", "feature": "#ECEEF4", "text": "#191C24",
-    "muted": "#5C6070", "border": "#E1E3EA", "track": "#EEF0F4",
-    "accent": "#AF1763", "accent_hover": "#8F1252", "accent_text": "#AF1763", "accent_tint": "#FBE3EE",
-    "grid_line": "#EEF0F4", "other_bars": "#84899A", "second_series": "#0A8FB0", "main_series": "#191C24",
-    "ok": STATUS_OK, "failed": "#A61B29",
+LIGHT = {  # daylight
+    "background": "#F1F4F2", "surface": "#FFFFFF", "raised": "#E6ECEA", "text": "#10262D",
+    "muted": "#4C6167", "line": "#CDD8D6", "accent": "#A86200", "accent_text": "#8F5300",
+    "agency": "#9C2F4F", "franchise": "#1877A0", "other": "#7B9197", "ok": "#18794E", "failed": "#A61B29",
 }
+SIDEBAR_TEXT = DARK["text"]    # the sidebar is dark in both themes
+SIDEBAR_MUTED = DARK["muted"]
 # Order of chartCategoricalColors in config.toml. A chart that colours a field with
-# alt.Scale(domain=list(SERIES_ROLES)) gets the active theme's colour for each role,
-# so it follows Light and Dark in the browser without a rerun.
-SERIES_ROLES = ("main series", "second series", "other bars", "text", "accent")
+# alt.Scale(domain=list(SERIES_ROLES)) gets the active theme's colour for each role, so it follows
+# Light and Dark in the browser without a rerun. The first two are the offices: agency, franchise.
+SERIES_ROLES = ("main series", "second series", "other bars", "text", "accent", "land", "muted", "on accent")
 
-HEADING_FONT = "Fraunces, serif"
-BODY_FONT = "IBM Plex Sans, sans-serif"
-
-_HOUSE = ("url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' "
-          "fill='none' stroke='%23E8EAF0' stroke-width='2' stroke-linejoin='round'%3E%3Cpath "
-          "d='M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z'/%3E%3C/svg%3E\")")
+HEADING_FONT = "'Reem Kufi', 'Segoe UI', sans-serif"
+BODY_FONT = "'Readex Pro', 'Segoe UI', sans-serif"
 
 
 def _both(name):
@@ -65,7 +53,21 @@ def _both(name):
     return f"light-dark({LIGHT[name]}, {DARK[name]})"
 
 
-SIDEBAR_MUTED = DARK["muted"]  # the sidebar is dark in both themes
+def icon_url(paths, fill=False):
+    """A 24 x 24 line icon as a CSS url(), for mask-image. paths is the inside of the SVG with
+    single quotes. (st.html removes inline SVG, so icons are drawn as masks.)"""
+    style = "fill='%23000'" if fill else ("fill='none' stroke='%23000' stroke-width='1.8' "
+                                          "stroke-linecap='round' stroke-linejoin='round'")
+    body = paths.replace("<", "%3C").replace(">", "%3E")
+    return (f"url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' {style}%3E"
+            f"{body}%3C/svg%3E\")")
+
+
+# The mark of the app: a window with one of its four panes lit.
+_WINDOW = ("url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E"
+           "%3Cg fill='%2364828A'%3E%3Cpath d='M3 3h8v8H3zM3 13h8v8H3zM13 13h8v8h-8z'/%3E%3C/g%3E"
+           "%3Cpath fill='%23F2B33D' d='M13 3h8v8h-8z'/%3E%3C/svg%3E\")")
+
 # The database behind each page, shown in brackets after its name in the sidebar.
 NAV_DATABASES = {
     "Home": "All four",
@@ -81,127 +83,154 @@ _NAV_DATABASES = "\n".join(
 
 _CSS = f"""
 <style>
-/* Sidebar (dark in both themes): a small house icon and the app name above the page
-   links; the selected page is a magenta pill with white text. */
+:root {{
+    --bg: {_both("background")}; --surface: {_both("surface")}; --raised: {_both("raised")};
+    --text: {_both("text")}; --muted: {_both("muted")}; --line: {_both("line")};
+    --accent: {_both("accent")}; --accent-text: {_both("accent_text")}; --amber: {AMBER};
+    --agency: {_both("agency")}; --franchise: {_both("franchise")}; --other: {_both("other")};
+    --head: {HEADING_FONT}; --body: {BODY_FONT};
+}}
+[data-testid="stMainBlockContainer"] {{ padding-top: 4.25rem; padding-bottom: 4rem; }}
+[data-testid="stMain"] h1, [data-testid="stMain"] h2, [data-testid="stMain"] h3 {{ word-spacing: .08em; }}
+
+/* Sidebar (dark in both themes): the window mark and the app name above the page links. The
+   selected page has an amber edge, like light under a door. */
 [data-testid="stSidebarNav"]::before {{
-    content: "Real Estate Dashboard"; display: block; margin: .25rem 1rem .75rem;
-    padding-left: 1.6rem; background: {_HOUSE} no-repeat left center / 1.1rem;
-    color: {SIDEBAR_TEXT}; font: 600 1rem/1.6 {HEADING_FONT};
+    content: "Real Estate Dashboard"; display: block; margin: .25rem 1rem 1rem;
+    padding-left: 1.75rem; background: {_WINDOW} no-repeat left center / 1.15rem;
+    color: {SIDEBAR_TEXT}; font: 600 1.02rem/1.6 {HEADING_FONT}; white-space: nowrap;
 }}
 [data-testid="stSidebarNavLink"] * {{ color: {SIDEBAR_TEXT} !important; }}
-[data-testid="stSidebarNavLink"] {{ border-radius: 999px !important; }}
+[data-testid="stSidebarNavLink"] {{ border-radius: 4px !important; border-left: 3px solid transparent;
+    height: auto !important; min-height: 2.2rem; padding-top: .35rem; padding-bottom: .35rem;
+    transition: background .15s, border-color .15s; }}
+[data-testid="stSidebarNavLink"]:hover {{ background: {DARK["raised"]} !important; }}
 [data-testid="stSidebarNavLink"][aria-current="page"],
-[data-testid="stSidebarNavLink"][aria-current="page"]:hover {{ background: {_both("accent")} !important; }}
-[data-testid="stSidebarNavLink"][aria-current="page"] * {{ color: {TEXT_ON_ACCENT} !important; }}
+[data-testid="stSidebarNavLink"][aria-current="page"]:hover {{ background: {DARK["raised"]} !important;
+    border-left-color: {AMBER}; }}
+[data-testid="stSidebarNavLink"][aria-current="page"] p {{ font-weight: 600; }}
 /* Each page's database after its name, smaller and muted (a label only: file names and
    URLs stay the same). Streamlit puts the page name in the span's label attribute. A long
    name wraps to a second line instead of being cut off. */
-[data-testid="stSidebarNavLink"] {{ height: auto !important; min-height: 2rem; padding-top: .3rem; padding-bottom: .3rem; }}
 [data-testid="stSidebarNavLink"] .stMarkdownEllipsis,
 [data-testid="stSidebarNavLink"] .stMarkdownEllipsis p {{ white-space: normal !important; overflow: visible !important;
-    text-overflow: clip !important; line-height: 1.3; }}
+    text-overflow: clip !important; line-height: 1.35; }}
 {_NAV_DATABASES}
-[data-testid="stSidebarNavLink"] p::after {{ font-size: .85em; color: {SIDEBAR_MUTED} !important; }}
-[data-testid="stSidebarNavLink"][aria-current="page"] p::after {{ color: {TEXT_ON_ACCENT} !important; }}
+[data-testid="stSidebarNavLink"] p::after {{ font-size: .84em; font-weight: 400; color: {SIDEBAR_MUTED} !important; }}
 
-/* Main buttons: white text on the accent, a darker accent on hover (more contrast). */
-button[data-testid^="stBaseButton-primary"],
-button[data-testid^="stBaseButton-primary"] * {{ color: {TEXT_ON_ACCENT} !important; }}
-button[data-testid^="stBaseButton-primary"]:hover,
-button[data-testid^="stBaseButton-primary"]:active {{
-    background: {_both("accent_hover")} !important;
-    border-color: {_both("accent_hover")} !important;
-}}
-/* The selected option of a segmented control: a magenta pill with white text. */
+/* Buttons: amber with dark text in both themes; the others are outlined. */
+button[data-testid^="stBaseButton-primary"] {{ background: {AMBER} !important; border-color: {AMBER} !important;
+    transition: background .15s, transform .15s; }}
+button[data-testid^="stBaseButton-primary"], button[data-testid^="stBaseButton-primary"] * {{
+    color: {TEXT_ON_AMBER} !important; font-weight: 600; }}
+button[data-testid^="stBaseButton-primary"]:hover {{ background: #FFC960 !important; border-color: #FFC960 !important; }}
+button[data-testid^="stBaseButton-primary"]:disabled {{ opacity: .55; }}
+/* The chosen option of a segmented control: inverted, so amber stays free for the data. */
 button[data-variant="segmented_control"][aria-checked="true"],
 button[data-variant="segmented_control"][aria-checked="true"]:hover {{
-    background: {_both("accent")} !important; border-color: {_both("accent")} !important;
-}}
+    background: var(--text) !important; border-color: var(--text) !important; }}
 button[data-variant="segmented_control"][aria-checked="true"],
-button[data-variant="segmented_control"][aria-checked="true"] * {{ color: {TEXT_ON_ACCENT} !important; }}
-
-/* The accent as text needs its own tone (dark #F06AA6): other buttons keep their text
-   colour on hover, and the selected tab and slider values use the body text colour.
-   The accent line under the selected tab stays. */
+button[data-variant="segmented_control"][aria-checked="true"] * {{ color: var(--bg) !important; }}
+button[data-testid^="stBaseButton-secondary"] {{ background: transparent !important; transition: border-color .15s; }}
+button[data-testid^="stBaseButton-secondary"]:hover {{ border-color: var(--accent) !important; }}
 button[data-testid^="stBaseButton-secondary"]:hover,
 button[data-testid^="stBaseButton-secondary"]:hover *,
 [data-testid="stTab"][aria-selected="true"],
 [data-testid="stTab"][aria-selected="true"] *,
-[data-testid="stSliderThumbValue"] {{ color: {_both("text")} !important; }}
-[data-testid="stPageLink-NavLink"] {{ border: 1px solid {_both("border")}; border-radius: 10px; }}
+[data-testid="stSliderThumbValue"] {{ color: var(--text) !important; }}
 
-/* Chart text (Altair and st.bar_chart) in the muted grey, and a quiet grid. Value labels
+/* Chart text (Altair and st.bar_chart) in the muted tone, and a quiet grid. Value labels
    take their colour in the chart itself (value_labels), so they need no CSS. */
 .vega-embed .role-axis-label text, .vega-embed .role-axis-title text,
-.vega-embed .role-legend-label text, .vega-embed .role-legend-title text {{
-    fill: {_both("muted")} !important;
-}}
-.vega-embed .role-axis-grid path, .vega-embed .role-axis-grid line {{ stroke: {_both("grid_line")} !important; }}
-/* Legend symbols with no colour of their own (a shape legend; Vega draws them black) take the
-   grey of the other marks, so they show in both themes. */
-.vega-embed .role-legend-symbol path[fill="black"] {{ fill: {_both("other_bars")} !important; }}
+.vega-embed .role-legend-label text, .vega-embed .role-legend-title text {{ fill: var(--muted) !important; }}
+.vega-embed .role-axis-grid path, .vega-embed .role-axis-grid line {{ stroke: var(--line) !important; }}
+/* Legend symbols with no colour of their own (a shape legend; Vega draws them black). */
+.vega-embed .role-legend-symbol path[fill="black"] {{ fill: var(--other) !important; }}
 
-/* Cards: card() containers, 14px corners. Feature cards are a step lighter (dark) or
-   darker (light); accent cards have a 2px magenta border. Forms get the same corners. */
-[class*="st-key-ui-card-"] {{ background: {_both("card")}; }}
-[class*="st-key-ui-card-feature-"] {{ background: {_both("feature")}; }}
-[class*="st-key-ui-card-"],
-[data-testid="stForm"] {{
-    border-color: {_both("border")} !important;
-    border-radius: 14px !important;
-}}
-[class*="st-key-ui-card-accent-"] {{ border: 2px solid {_both("accent")} !important; }}
+/* Sections: card() draws an open section under a hairline. feature=True fills the one panel of the
+   page; accent=True gives it an amber edge. */
+[class*="st-key-ui-card-"] {{ border: none !important; border-top: 1px solid var(--line) !important;
+    border-radius: 0 !important; padding: 1.1rem 0 .75rem !important; background: transparent; }}
+[class*="st-key-ui-card-feature-"], [class*="st-key-ui-card-accent-"] {{ background: var(--surface);
+    border: 1px solid var(--line) !important; border-radius: 4px !important; padding: 1.35rem 1.5rem !important; }}
+[class*="st-key-ui-card-accent-"] {{ border-top: 3px solid var(--accent) !important; }}
+[class*="st-key-ui-card-"] h3 {{ font-size: 1.45rem; line-height: 1.2; padding: 0 0 .35rem; }}
+[data-testid="stForm"] {{ border-color: var(--line) !important; border-radius: 4px !important; background: var(--surface); }}
+
+/* Page links: plain text with an amber icon, underlined on hover. */
+[data-testid="stPageLink-NavLink"] {{ padding: .35rem 0 !important; background: transparent !important; }}
+[data-testid="stPageLink-NavLink"] .stMarkdownEllipsis, [data-testid="stPageLink-NavLink"] .stMarkdownEllipsis p {{
+    white-space: normal !important; overflow: visible !important; }}
+[data-testid="stPageLink-NavLink"] p {{ font-size: 1rem; border-bottom: 1px solid transparent; transition: border-color .15s; }}
+[data-testid="stPageLink-NavLink"]:hover p {{ border-bottom-color: var(--accent); }}
+[data-testid="stPageLink-NavLink"] [data-testid="stIconMaterial"] {{ color: var(--accent) !important; }}
 
 /* Small HTML pieces used by the pages. */
-.ui-muted {{ color: {_both("muted")}; }}
-.ui-insight {{ margin: .25rem 0 0; color: {_both("muted")}; font: 400 .9rem/1.45 {BODY_FONT}; }}
-.ui-insight strong {{ color: {_both("text")}; font-weight: 600; }}
-.ui-source {{ margin: .35rem 0 0; color: {_both("muted")}; font: 400 .78rem/1.4 {BODY_FONT}; }}
-.ui-label {{ margin: 0 0 .5rem; color: {_both("muted")}; font: 600 .78rem/1.4 {BODY_FONT};
-    letter-spacing: .08em; text-transform: uppercase; }}
-.ui-chip {{ display: inline-block; padding: .3rem .75rem; border: 1px solid {_both("border")};
-    border-radius: 999px; background: {_both("card")}; color: {_both("muted")};
-    font: 500 .85rem/1.3 {BODY_FONT}; }}
-/* Ranked lists (ranked_list): rank, name and detail on one line, an inline bar under it.
-   The first row is the one highlighted item: magenta rank and bar. */
-.ui-list {{ list-style: none; margin: 0 !important; padding: 0 !important; font-family: {BODY_FONT}; }}
-.ui-list li {{ padding: .5rem .25rem; border-bottom: 1px solid {_both("border")}; }}
+.ui-head {{ max-width: 62rem; }}
+.ui-head .ui-for {{ margin: 0 0 .55rem; color: var(--muted); font: 400 .95rem/1.4 var(--body); }}
+.ui-head h1 {{ margin: 0; padding: 0; color: var(--text); font: 600 clamp(1.9rem, 1.1rem + 1.8vw, 2.9rem)/1.14 var(--head);
+    word-spacing: .08em; text-wrap: balance; }}
+.ui-head .ui-sub {{ margin: .8rem 0 0; max-width: 68ch; color: var(--muted); font: 400 1rem/1.6 var(--body); }}
+.ui-insight {{ margin: 0; max-width: 72ch; color: var(--text); font: 400 1rem/1.55 var(--body); }}
+.ui-insight strong {{ font-weight: 600; }}
+.ui-source {{ overflow-wrap: anywhere; margin: .4rem 0 0; color: var(--muted); font: 400 .8rem/1.5 var(--body); max-width: 95ch; }}
+.ui-label {{ margin: 0 0 .5rem; color: var(--text); font: 600 1.1rem/1.4 var(--head); word-spacing: .08em; }}
+.ui-chip {{ display: inline-block; padding: .3rem 0; color: var(--muted); font: 400 .9rem/1.3 var(--body); }}
+.ui-accent-text {{ color: var(--accent-text); }}
+/* Figures in one strip with thin dividers (stat_strip). */
+.ui-stats {{ display: flex; flex-wrap: wrap; row-gap: 1.1rem; margin: 0 !important; padding: .5rem 0 !important; font-family: var(--body); }}
+.ui-stats > div {{ flex: 1 1 7.5rem; min-width: 7.5rem; padding: .1rem 1.4rem; border-left: 1px solid var(--line); }}
+.ui-stats > div:first-child {{ padding-left: 0 !important; border-left: none; }}
+.ui-stats dt {{ color: var(--muted); font-size: .9rem; line-height: 1.4; }}
+.ui-stats dd {{ margin: 0; }}
+.ui-stats .ui-value {{ display: flex; align-items: flex-end; gap: .8rem; color: var(--text);
+    font: 600 2.1rem/1.25 var(--head); word-spacing: .08em; font-variant-numeric: tabular-nums; }}
+.ui-stats .ui-hot .ui-value {{ color: var(--accent-text); }}
+.ui-stats .ui-note {{ color: var(--muted); font-size: .82rem; line-height: 1.45; }}
+.ui-spark {{ display: flex; align-items: flex-end; gap: 2px; width: 6.5rem; height: 2rem; margin-bottom: .35rem; }}
+.ui-spark span {{ flex: 1; min-height: 1px; background: var(--other); }}
+.ui-spark span.ui-peak {{ background: var(--accent); }}
+/* Ranked lists: rank, name and detail on one line, a bar under it. The first row is the lit one. */
+.ui-list {{ list-style: none; margin: 0 !important; padding: 0 !important; font-family: var(--body); }}
+.ui-list li {{ margin: 0; padding: .6rem 0; border-bottom: 1px solid var(--line); }}
 .ui-list li:last-child {{ border-bottom: none; }}
 .ui-list .ui-line {{ display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: .75rem;
     row-gap: .1rem; align-items: baseline; }}
-.ui-list .ui-rank {{ color: {_both("muted")}; font-weight: 600; margin-right: .5rem; }}
-.ui-list .ui-detail {{ margin-left: auto; color: {_both("muted")}; font-size: .88rem; text-align: right;
-    white-space: nowrap; }}
-.ui-list .ui-top .ui-rank, .ui-accent-text {{ color: {_both("accent_text")}; }}
-.ui-list .ui-top .ui-track > span {{ background: {_both("accent")}; }}
-/* Highlighted rows (rows_highlighted): accent tint with a magenta edge, the detail under
-   the title. */
-.ui-list li.ui-row-hl {{ background: {_both("accent_tint")}; border-left: 3px solid {_both("accent")};
-    border-bottom: none; border-radius: 8px; margin-bottom: .4rem; padding: .6rem .75rem; }}
-.ui-list li.ui-row-hl .ui-detail {{ display: block; margin-top: .15rem; color: {_both("text")}; text-align: left; }}
-/* Search results (result_cards): one card per match with a score bar; the best match has a
-   2px magenta border and a magenta bar. */
-.ui-results {{ list-style: none; margin: 0 !important; padding: 0 !important; font-family: {BODY_FONT}; }}
-.ui-result {{ padding: .9rem 1rem; margin-bottom: .75rem; border: 1px solid {_both("border")};
-    border-radius: 14px; background: {_both("card")}; font-family: {BODY_FONT}; }}
-.ui-result.ui-best {{ border: 2px solid {_both("accent")}; padding: calc(.9rem - 1px) calc(1rem - 1px); }}
-.ui-result h4 {{ margin: 0 0 .25rem; padding: 0; font: 600 1.05rem/1.3 {HEADING_FONT}; }}
-.ui-result .ui-rank {{ color: {_both("muted")}; margin-right: .5rem; }}
-.ui-result.ui-best .ui-rank {{ color: {_both("accent_text")}; }}
-.ui-result .ui-detail {{ margin: 0; color: {_both("muted")}; font-size: .9rem; }}
-.ui-score {{ display: flex; align-items: center; gap: .75rem; margin-top: .5rem;
-    color: {_both("text")}; font-size: .85rem; font-weight: 500; white-space: nowrap; }}
-.ui-score .ui-track {{ flex: 1; margin: 0; }}
-/* The big search box in a feature panel (Semantic Search). */
-[class*="st-key-ui-card-feature-"] [data-testid="stTextInput"] input {{ font-size: 1.1rem; padding: .7rem .9rem; }}
-.ui-track {{ height: 6px; border-radius: 999px; background: {_both("track")}; overflow: hidden; margin: .35rem 0 0; }}
-.ui-track > span {{ display: block; height: 100%; border-radius: 999px; background: {_both("other_bars")}; }}
-.ui-best .ui-track > span {{ background: {_both("accent")}; }}
-/* KPI sparkline (kpi_card spark=...): one small bar per value in grey, the peak in the accent.
-   Plain HTML, because st.html removes inline SVG. */
-.ui-spark {{ display: flex; align-items: flex-end; gap: 2px; width: 46%; height: 2.4rem; }}
-.ui-spark span {{ flex: 1; min-height: 1px; border-radius: 2px 2px 0 0; background: {_both("other_bars")}; }}
-.ui-spark span.ui-peak {{ background: {_both("accent")}; }}
+.ui-list .ui-rank {{ display: inline-block; min-width: 1.6rem; color: var(--muted); font: 600 1rem/1.3 var(--head); }}
+.ui-list .ui-detail {{ margin-left: auto; color: var(--muted); font-size: .88rem; text-align: right; white-space: nowrap; }}
+.ui-list .ui-top .ui-rank {{ color: var(--accent-text); }}
+.ui-list .ui-top .ui-track > span {{ background: var(--accent); }}
+.ui-list li.ui-row-hl {{ border-left: 3px solid var(--accent); padding: .35rem 0 .35rem 1rem; margin-bottom: .9rem; border-bottom: none; }}
+.ui-list li.ui-row-hl strong {{ font: 600 1.15rem/1.3 var(--head); word-spacing: .08em; }}
+.ui-list li.ui-row-hl .ui-detail {{ display: block; margin-top: .15rem; text-align: left; white-space: normal; }}
+.ui-track {{ height: 5px; background: var(--raised); overflow: hidden; margin: .45rem 0 0; }}
+.ui-track > span {{ display: block; height: 100%; background: var(--other); transform-origin: left; }}
+/* Search results (result_cards): one home per row, the best match with an amber edge and bar. */
+.ui-results {{ list-style: none; margin: 0 !important; padding: 0 !important; font-family: var(--body); }}
+.ui-result {{ display: grid; grid-template-columns: 3.4rem 1fr minmax(9rem, 17rem); gap: .2rem 1.25rem; align-items: center;
+    margin: 0; padding: 1rem 0; border-bottom: 1px solid var(--line); }}
+.ui-result .ui-type {{ width: 2.6rem; height: 2.6rem; background: var(--other); -webkit-mask: var(--icon) center / contain no-repeat;
+    mask: var(--icon) center / contain no-repeat; }}
+.ui-result.ui-best .ui-type {{ background: var(--accent); }}
+.ui-result h4 {{ margin: 0; padding: 0; color: var(--text); font: 600 1.25rem/1.25 var(--head); word-spacing: .08em; }}
+.ui-result.ui-best h4 {{ font-size: 1.6rem; }}
+.ui-result .ui-detail {{ margin: .15rem 0 0; color: var(--muted); font-size: .92rem; line-height: 1.5; }}
+.ui-score {{ color: var(--text); font-size: .9rem; font-weight: 500; text-align: right; }}
+.ui-best .ui-track > span {{ background: var(--accent); }}
+/* The search box in a filled panel (Semantic Search). */
+[class*="st-key-ui-card-feature-"] [data-testid="stTextInput"] input {{ font-size: 1.15rem; padding: .8rem 1rem; }}
+@media (max-width: 760px) {{ .ui-result {{ grid-template-columns: 2.6rem 1fr; }} .ui-score {{ grid-column: 1 / -1; text-align: left; }}
+    .ui-stats > div {{ border-left: none; padding: 0; }} }}
+
+/* Motion: once per load, under 600 ms, and none with prefers-reduced-motion. */
+@media (prefers-reduced-motion: no-preference) {{
+    @keyframes ui-in {{ from {{ opacity: 0; transform: translateY(10px); }} to {{ opacity: 1; transform: none; }} }}
+    @keyframes ui-grow {{ from {{ transform: scaleX(0); }} to {{ transform: none; }} }}
+    @keyframes ui-open {{ from {{ clip-path: inset(0 100% 0 0); }} to {{ clip-path: inset(0 0 0 0); }} }}
+    .ui-head, .ui-stats, [class*="st-key-ui-card-"] {{ animation: ui-in .4s ease-out backwards; }}
+    .ui-track > span {{ animation: ui-grow .5s ease-out backwards; }}
+    [data-testid="stVegaLiteChart"] {{ animation: ui-open .55s ease-out; }}
+}}
 
 /* Light/Dark toggle at the top left of the sidebar (in the header row, beside the
    collapse arrow). Without :has() it stays under the menu. */
@@ -209,11 +238,11 @@ button[data-testid^="stBaseButton-secondary"]:hover *,
 .ui-theme-toggle {{
     position: absolute; top: 16px; left: 20px; z-index: 1;
     display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .8rem;
-    border: 1px solid {DARK["muted"]}; border-radius: 999px; background: transparent;
-    color: {SIDEBAR_TEXT}; font: 500 .85rem/1.2 {BODY_FONT}; cursor: pointer;
+    border: 1px solid {DARK["other"]}; border-radius: 4px; background: transparent;
+    color: {SIDEBAR_TEXT}; font: 500 .85rem/1.2 {BODY_FONT}; cursor: pointer; transition: background .15s;
 }}
-.ui-theme-toggle:hover {{ background: rgba(255, 255, 255, .12); }}
-.ui-theme-toggle:focus-visible {{ outline: 2px solid {SIDEBAR_TEXT}; outline-offset: 2px; }}
+.ui-theme-toggle:hover {{ background: {DARK["raised"]}; }}
+.ui-theme-toggle:focus-visible {{ outline: 2px solid {AMBER}; outline-offset: 2px; }}
 .ui-theme-toggle[hidden] {{ display: none; }}
 .ui-theme-toggle svg {{ width: 1rem; height: 1rem; }}
 /* The toggle opens the app menu for a moment to pick the theme; keep it out of sight. */
@@ -388,73 +417,64 @@ def _run_context():
         return None
 
 
-def page_header(eyebrow, title, subtitle=""):
-    """A small uppercase eyebrow ("For buyers · Buyer interest") above a big Fraunces
-    title that asks a question, with an optional one-line subtitle."""
-    sub = (f'<p style="margin:.4rem 0 0; color:{_both("muted")}; font:400 1rem/1.5 {BODY_FONT};">'
-           f"{escape(str(subtitle))}</p>") if subtitle else ""
-    st.html(
-        f'<p style="margin:0 0 .3rem; color:{_both("accent_text")}; font-family:{BODY_FONT}; '
-        f'font-size:.78rem; font-weight:600; letter-spacing:.08em; text-transform:uppercase;">'
-        f"{escape(str(eyebrow))}</p>"
-        f'<h1 style="margin:0; padding:0; color:inherit; font-family:{HEADING_FONT}; '
-        f'font-size:clamp(1.75rem, 1.2rem + 2vw, 2.5rem); font-weight:600; line-height:1.15;">'
-        f"{escape(str(title))}</h1>{sub}"
-    )
+def page_header(audience, title, subtitle=""):
+    """The page's question in large type, with who it is for above it and one line under it."""
+    sub = f'<p class="ui-sub">{escape(str(subtitle))}</p>' if subtitle else ""
+    st.html(f'<div class="ui-head"><p class="ui-for">{escape(str(audience))}</p>'
+            f"<h1>{escape(str(title))}</h1>{sub}</div>")
 
 
 def card(question, feature=False, accent=False):
-    """A card with 14px corners for one chart, table or panel. Its heading states the
-    question the content answers. feature=True gives the feature card colour (dark
-    #262A3B); accent=True a 2px magenta border. Use it as a with block:
+    """A section for one chart, table or panel. Its heading states the question, and the first
+    insight() inside it is shown right under the heading, so the answer comes before the chart.
+    feature=True fills the panel (one per page); accent=True adds an amber edge. Use it as a with block:
 
         with card("Which agents convert best?"):
             st.altair_chart(chart_layout(chart))
+            insight("**Ahmed Jameel** leads.")
 
-    The question also names the card, so use each question once per page."""
+    The question also names the section, so use each question once per page."""
     kind = "feature-" if feature else "accent-" if accent else ""
     key = "ui-card-" + kind + re.sub(r"[^a-z0-9]+", "-", str(question).lower()).strip("-")
     box = st.container(border=True, key=key)
     box.subheader(question, anchor=False)
+    ctx = _run_context()
+    if ctx is not None:  # the place for the answer, filled by the first insight() in this section
+        ctx._ui_answer = box.empty()
     return box
 
 
 def insight(text):
-    """One short line under a chart that says what it shows. **bold** marks the key part."""
+    """One short line that answers the section's question. **bold** marks the key part."""
     html = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", escape(str(text)))
-    st.html(f'<p class="ui-insight">{html}</p>')
+    ctx = _run_context()
+    place = getattr(ctx, "_ui_answer", None) or st
+    if ctx is not None:
+        ctx._ui_answer = None
+    place.html(f'<p class="ui-insight">{html}</p>')
 
 
 def chip(text):
-    """A small rounded label, for example "Last run 30 Nov 22:04 UTC"."""
+    """A short muted note beside a button, for example "Last run 30 Nov 22:04 UTC"."""
     st.html(f'<span class="ui-chip">{escape(str(text))}</span>', width="content")
 
 
 def source(text):
-    """The data source of a card in small muted text, under the insight, for example
+    """The data source of a section in small muted text, for example
     source("gold.fact_viewing and gold.dim_date (Databricks)")."""
     st.html(f'<p class="ui-source">Source: {escape(str(text))}</p>')
 
 
 def label(text):
-    """A small uppercase label above a group of items, for example "System checks"."""
+    """A small heading above a group of items, for example "System checks"."""
     st.html(f'<p class="ui-label">{escape(str(text))}</p>')
 
 
-def big_number(value, note=""):
-    """One big Fraunces number inside a card, with a short muted note under it: for a
-    card whose answer is a single number rather than a chart."""
-    note_html = f'<p class="ui-insight">{escape(str(note))}</p>' if note else ""
-    st.html(f'<p style="margin:.25rem 0 0; color:{_both("text")}; font-family:{HEADING_FONT}; '
-            f'font-size:2.6rem; font-weight:600; line-height:1.1;">{escape(str(value))}</p>{note_html}')
-
-
 def ranked_list(rows, name):
-    """A ranked list with an inline bar under each row. rows are (title, detail, value)
-    tuples, best first; each bar is value ÷ the largest value. The first row is the one
-    highlighted item (magenta rank and bar), the others are grey. name labels the list
-    for screen readers. The detail text carries the numbers, so the list reads without
-    colour."""
+    """A ranked list with a bar under each row. rows are (title, detail, value) tuples, best first;
+    each bar is value ÷ the largest value. The first row is the lit one, the others are grey. name
+    labels the list for screen readers. The detail text carries the numbers, so the list reads
+    without colour."""
     rows = list(rows)
     top = max([float(value) for _, _, value in rows] + [0]) or 1
     items = "".join(
@@ -469,8 +489,8 @@ def ranked_list(rows, name):
 
 
 def rows_highlighted(rows, name):
-    """Rows that need attention, each on an accent tint with a magenta edge, for example
-    homes to follow up. rows are (title, detail) tuples."""
+    """Rows that need attention, each with an amber edge, for example homes to follow up.
+    rows are (title, detail) tuples."""
     items = "".join(
         f'<li class="ui-row-hl"><strong>{escape(str(title))}</strong>'
         f'<span class="ui-detail">{escape(str(detail))}</span></li>'
@@ -479,77 +499,71 @@ def rows_highlighted(rows, name):
     st.html(f'<ul class="ui-list" aria-label="{escape(str(name))}">{items}</ul>')
 
 
+# One line icon per property type (the search results and the property panel).
+TYPE_ICONS = {
+    "Apartment": icon_url("<path d='M5 21V4h14v17M2 21h20M9 8h2M13 8h2M9 12h2M13 12h2M10.5 21v-4h3v4'/>"),
+    "Villa": icon_url("<path d='M3 21V9h11V5h7v16M2 21h20M7 21v-4a2 2 0 0 1 4 0v4M6 12.5h2M10 12.5h2M16.5 9h2M16.5 13h2'/>"),
+    "Townhouse": icon_url("<path d='M4 21V8h8v13M12 21V8h8v13M2 21h20M7 21v-4h2v4M15 21v-4h2v4M7 12h2M15 12h2'/>"),
+    "Penthouse": icon_url("<path d='M5 21V10h14v11M2 21h20M8 10V4h8v6M10 7h4M9 14h2M13 14h2M10.5 21v-3h3v3'/>"),
+}
+
+
 def result_cards(rows, name):
-    """Search results as cards, best first. rows are (title, detail, score) tuples with the
-    score from 0 to 1; each card shows it as a bar and as a percentage, so it reads
-    without colour. The best match has a magenta border and bar. name labels the list
-    for screen readers."""
+    """Search results, best first. rows are (title, detail, score, property type) tuples with the
+    score from 0 to 1; each row shows it as a bar and as a percentage, so it reads without colour.
+    name labels the list for screen readers."""
     items = "".join(
         f'<li class="ui-result{" ui-best" if rank == 1 else ""}">'
-        f'<h4><span class="ui-rank">{rank}</span>{escape(str(title))}</h4>'
-        f'<p class="ui-detail">{escape(str(detail))}</p>'
-        f'<div class="ui-score"><div class="ui-track" aria-hidden="true">'
-        f'<span style="width:{max(0.0, min(1.0, float(score))) * 100:.1f}%"></span></div>'
-        f"<span>Match {float(score):.0%}</span></div></li>"
-        for rank, (title, detail, score) in enumerate(rows, start=1)
+        f'<span class="ui-type" aria-hidden="true" style="--icon:{escape(TYPE_ICONS.get(kind, TYPE_ICONS["Villa"]))}"></span>'
+        f'<div><h4>{escape(str(title))}</h4><p class="ui-detail">{escape(str(detail))}</p></div>'
+        f'<div class="ui-score">Match {float(score):.0%}<div class="ui-track" aria-hidden="true">'
+        f'<span style="width:{max(0.0, min(1.0, float(score))) * 100:.1f}%"></span></div></div></li>'
+        for rank, (title, detail, score, kind) in enumerate(rows, start=1)
     )
     st.html(f'<ol class="ui-results" aria-label="{escape(str(name))}">{items}</ol>')
 
 
 def _sparkline(values, description):
-    # Small bars from 0 up to the largest value, one per value, with the (first) peak in the accent.
+    # Small bars from 0 up to the largest value, one per value, with the (first) peak in amber.
     values = [float(v) for v in values]
     top = max(values + [1.0])
     peak = values.index(max(values))
     peak_class = ' class="ui-peak"'
     bars = "".join(f'<span{peak_class if i == peak else ""} style="height:{100 * v / top:.1f}%"></span>'
                    for i, v in enumerate(values))
-    return f'<div class="ui-spark" role="img" aria-label="{escape(str(description))}">{bars}</div>'
+    return f'<span class="ui-spark" role="img" aria-label="{escape(str(description))}">{bars}</span>'
 
 
-def kpi_card(label, value, note="", feature=False, accent=False, dark=False, spark=None, spark_label=""):
-    """One KPI as a card. feature=True (or the older dark=True) is the feature card
-    (dark #262A3B, light #ECEEF4); accent=True gives a 2px magenta border, for the one
-    KPI that matters most. spark (a list of numbers, oldest first) adds small bars
-    beside the value, the peak in the accent; spark_label describes them for screen
-    readers. Put three or four in a row with st.columns; every kind has the same outer
-    size."""
-    feature = feature or dark
-    background = _both("feature") if feature else _both("card")
-    if accent:
-        box = f"background:{background}; border:2px solid {_both('accent')}; padding:1rem 1.25rem;"
-    else:
-        box = (f"background:{background}; border:1px solid {_both('border')}; "
-               "padding:calc(1rem + 1px) calc(1.25rem + 1px);")
-    small = f"margin:.25rem 0 0; color:{_both('muted')}; font-family:{BODY_FONT}; font-size:.85rem;"
-    note_html = f'<p style="{small}">{escape(str(note))}</p>' if note else ""
-    spark_html = _sparkline(spark, spark_label) if spark else ""
-    st.html(
-        f'<div style="{box} border-radius:14px;">'
-        f'<p style="{small} margin-top:0; font-weight:500;">{escape(str(label))}</p>'
-        f'<div style="display:flex; align-items:flex-end; justify-content:space-between; gap:.75rem;">'
-        f'<p style="margin:.25rem 0 0; color:{_both("text")}; font-family:{HEADING_FONT}; '
-        f'font-size:2rem; font-weight:600; line-height:1.2;">{escape(str(value))}</p>{spark_html}</div>'
-        f"{note_html}</div>"
-    )
+def stat_strip(items):
+    """Key figures in one strip with thin dividers. Each item is a dict with label, value and note;
+    hot=True lights the one figure that matters most, and spark (a list of numbers, oldest first)
+    with spark_label adds small bars beside the value."""
+    cells = "".join(
+        f'<div class="{"ui-hot" if i.get("hot") else ""}"><dt>{escape(str(i["label"]))}</dt>'
+        f'<dd class="ui-value"><span>{escape(str(i["value"]))}</span>'
+        f'{_sparkline(i["spark"], i.get("spark_label", "")) if i.get("spark") else ""}</dd>'
+        f'<dd class="ui-note">{escape(str(i.get("note", "")))}</dd></div>'
+        for i in items)
+    st.html(f'<dl class="ui-stats">{cells}</dl>')
 
 
 def chart_layout(chart):
-    """Return an Altair chart in the Corona style: transparent background, IBM Plex
-    Sans, the legend at the bottom and no title inside the chart (the card heading
-    asks the question). Axis, grid and series colours come from the active theme, so
-    the chart follows light and dark.
+    """Return an Altair chart in the app's style: transparent background, Readex Pro, the legend at
+    the bottom and no title inside the chart (the section heading asks the question). Axis, grid
+    and series colours come from the active theme, so the chart follows light and dark.
 
     Call it last: st.altair_chart(chart_layout(chart)). Altair cannot layer or
     concatenate a chart after this step."""
     untitled = chart.copy(deep=False)
     untitled.title = _altair().Undefined
-    guide = {"labelFont": BODY_FONT, "titleFont": BODY_FONT, "titleFontWeight": 500}
+    guide = {"labelFont": "Readex Pro", "titleFont": "Readex Pro", "titleFontWeight": 400,
+             "labelFontSize": 12, "titleFontSize": 12}
     return (
-        untitled.configure(background="transparent", font=BODY_FONT)
-        .configure_axis(**guide)
+        untitled.configure(background="transparent", font="Readex Pro")
+        .configure_axis(domain=False, ticks=False, labelPadding=6, **guide)
         .configure_legend(orient="bottom", **guide)
         .configure_view(stroke=None)
+        .configure_text(fontSize=12)
     )
 
 
@@ -566,8 +580,7 @@ def _js(value):
 
 def highlight(chart, field, value, others="other bars"):
     """Return a bar (or dot) chart with the one mark where field equals value in the
-    accent (light #AF1763, dark #D92674) and the others in the theme's grey (light
-    #84899A, dark #6C7183). Both colours come from the active theme in the browser.
+    accent and the others in the theme's grey. Both colours come from the active theme in the browser.
     Use it on the bars before adding a text layer, for example
     st.altair_chart(chart_layout(highlight(bars, "agent", best_agent) + labels))."""
     test = f"datum[{_js(field)}] === {_js(value)}"
@@ -578,7 +591,8 @@ def highlight(chart, field, value, others="other bars"):
 
 def series(chart, role):
     """Return a chart with every mark in one theme colour, named by its role:
-    "main series", "second series", "other bars", "text" or "accent" (see SERIES_ROLES).
+    "main series" (agency), "second series" (franchise), "other bars", "text", "accent", "land",
+    "muted" or "on accent" (see SERIES_ROLES).
     Use it for lines, rules and dots that need a fixed role, for example a median line."""
     if role not in SERIES_ROLES:
         raise ValueError(f"role must be one of {SERIES_ROLES}")
@@ -586,9 +600,8 @@ def series(chart, role):
 
 
 def value_labels(chart, **mark):
-    """Return text labels for a chart in the active theme's body text colour (light
-    #191C24, dark #E8EAF0), set in the chart itself, so they follow Light and Dark at
-    once with no rerun and no CSS. Pass the mark settings and encode the text, for
+    """Return text labels for a chart in the active theme's body text colour,
+    set in the chart itself, so they follow Light and Dark at once with no rerun and no CSS. Pass the mark settings and encode the text, for
     example value_labels(bars, align="left", dx=4).encode(text="label:N").
     If the bars have their own colour scale (agency against franchise), layer with
     .resolve_scale(color="independent")."""

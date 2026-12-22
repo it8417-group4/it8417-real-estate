@@ -8,14 +8,15 @@ import psycopg2
 from pymongo import MongoClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
-from ui import (apply_theme, card, count_label, insight, kpi_card, label, page_header,  # noqa: E402
-                ranked_list, short_home, source)
+from ui import (apply_theme, card, count_label, insight, label, page_header, ranked_list,  # noqa: E402
+                short_home, source, stat_strip)
+from visuals import quotes  # noqa: E402
 
-st.set_page_config(page_title="Buyer Interest", page_icon="🏠", layout="wide")
+st.set_page_config(page_title="Buyer Interest", page_icon=":material/window:", layout="wide")
 apply_theme()
 
-page_header("For buyers · Buyer interest", "Which homes do buyers love?",
-            "Property details from PostgreSQL and buyer interest from MongoDB.")
+page_header("For home buyers", "Which homes do buyers love?",
+            "The facts of each home come from PostgreSQL; the favourites, comments and ratings are what buyers added in MongoDB.")
 
 # Secure connections using Streamlit secrets
 try:
@@ -63,8 +64,8 @@ def load_interest():
 
 
 def rating_text(avg, n):
-    # "★ 4.3 from 3 ratings"; the count says how much each average is worth.
-    return f"★ {avg:.1f} from {count_label(n, 'rating')}" if n else "no rating yet"
+    # "4.3 of 5 from 3 ratings"; the count says how much each average is worth.
+    return f"{avg:.1f} of 5 from {count_label(n, 'rating')}" if n else "no rating yet"
 
 
 def show_kpis(df):
@@ -74,34 +75,32 @@ def show_kpis(df):
     # Top rated: highest average; with equal averages, more ratings first.
     rated = df[df["ratings"] > 0].sort_values(["avg_rating", "ratings", "property_id"],
                                              ascending=[False, False, True])
-    columns = st.columns(4)
-    with columns[0]:
-        kpi_card("Favourites", f"{int(df['favourites'].sum())}",
-                 f"on {count_label(int((df['favourites'] > 0).sum()), 'home')}")
-    with columns[1]:
-        kpi_card("Comments", f"{int(df['comments'].sum())}",
-                 f"on {count_label(int((df['comments'] > 0).sum()), 'home')}")
-    with columns[2]:
-        kpi_card("Average rating", f"{average:.1f} / 5" if average is not None else "No ratings",
-                 f"from {count_label(n_ratings, 'rating')}")
-    with columns[3]:
-        if rated.empty:
-            kpi_card("Top rated", "—", "no ratings yet", feature=True)
-        else:
-            top = rated.iloc[0]
-            tied = int(((rated["avg_rating"] == top["avg_rating"]) & (rated["ratings"] == top["ratings"])).sum())
-            place = top["home"].split(" · ", 1)[-1]  # the short address, e.g. "Villa 7, Saar"
-            note = f"{place} · {rating_text(float(top['avg_rating']), int(top['ratings']))}"
-            if tied > 1:
-                note += f"; {tied} homes tied"
-            kpi_card("Top rated", f"{top['property_id']}", note, feature=True)
+    items = [
+        {"label": "Favourites", "value": int(df["favourites"].sum()),
+         "note": f"on {count_label(int((df['favourites'] > 0).sum()), 'home')}"},
+        {"label": "Comments", "value": int(df["comments"].sum()),
+         "note": f"on {count_label(int((df['comments'] > 0).sum()), 'home')}"},
+        {"label": "Average rating", "value": f"{average:.1f} of 5" if average is not None else "No ratings",
+         "note": f"from {count_label(n_ratings, 'rating')}"},
+    ]
+    if rated.empty:
+        items.append({"label": "Top rated", "value": "—", "note": "no ratings yet"})
+    else:
+        top = rated.iloc[0]
+        tied = int(((rated["avg_rating"] == top["avg_rating"]) & (rated["ratings"] == top["ratings"])).sum())
+        place = top["home"].split(" · ", 1)[-1]  # the short address, e.g. "Villa 7, Saar"
+        note = f"{place}, {rating_text(float(top['avg_rating']), int(top['ratings']))}"
+        if tied > 1:
+            note += f"; {tied} homes tied"
+        items.append({"label": "Top rated", "value": top["property_id"], "note": note})
+    stat_strip(items)
 
 
 def show_talked_about(df):
     # One ranked list: favourites plus comments, most first; ties by favourites, then by ID.
     ranked = df.assign(interest=df["favourites"] + df["comments"]).sort_values(
         ["interest", "favourites", "property_id"], ascending=[False, False, True])
-    shown = ranked.head(10)
+    shown = ranked.head(6)
     ranked_list(((r.home, f"♥ {int(r.favourites)} · {count_label(int(r.comments), 'comment')} · "
                   f"{rating_text(r.avg_rating, int(r.ratings))}", r.interest) for r in shown.itertuples()),
                 "Homes buyers are talking about")
@@ -179,27 +178,29 @@ if not properties:
     st.warning("No properties found in PostgreSQL.")
     st.stop()
 
-label("Look up one home")
-selected = st.selectbox(
-    "Select a property",
-    properties,
-    format_func=lambda p: f"{p[0]} - {p[1]}"
-)
+with card("What is known about one home?"):
+    selected = st.selectbox(
+        "Select a property",
+        properties,
+        format_func=lambda p: f"{p[0]} - {p[1]}",
+        width=520,
+    )
+    insight("Choose a home to see its facts from PostgreSQL beside what buyers wrote in MongoDB. **Both share one property ID.**")
 
 property_id, address, city, price = selected
 
 # The property panel: PostgreSQL on the left, what buyers added in MongoDB on the right.
-postgres_col, mongo_col = st.columns([2, 3])
+postgres_col, mongo_col = st.columns([1, 1.7], gap="large")
 
 # STEP 3: Display PostgreSQL data
 with postgres_col:
     with card("What does PostgreSQL hold for this home?"):
-        st.write("**Property ID:**", property_id)
-        st.write("**Address:**", address)
-        st.write("**City:**", city)
+        st.markdown(f"**Property ID:** {property_id}")
+        st.markdown(f"**Address:** {address}")
+        st.markdown(f"**City:** {city}")
 
         if price is not None:
-            kpi_card("Asking price", f"BHD {price:,.2f}")
+            stat_strip([{"label": "Asking price", "value": f"BHD {price:,.0f}", "note": "from its latest listing"}])
         else:
             st.info("No listing price available.")
         source("Supabase PostgreSQL: agency_listings.property and its latest listing.")
@@ -236,33 +237,22 @@ with mongo_col:
 
         average_rating = sum(ratings) / len(ratings) if ratings else 0
 
-        col1, col2, col3 = st.columns(3)
-
-        with col1:
-            kpi_card("Favourites", favorites)
-        with col2:
-            kpi_card("Comments", len(comments))
-        with col3:
-            kpi_card(
-                "Average rating",
-                f"{average_rating:.1f} / 5" if ratings else "No ratings"
-            )
+        stat_strip([
+            {"label": "Favourites", "value": favorites},
+            {"label": "Comments", "value": len(comments)},
+            {"label": "Average rating", "value": f"{average_rating:.1f} of 5" if ratings else "No ratings"},
+        ])
 
         label("Buyer comments")
 
         if comments:
-            for comment in comments:
-                st.write("**Buyer:**", comment.get("buyer", "Unknown"))
-                st.write("**Comment:**", comment.get("text", ""))
-                st.write("**Rating:**", comment.get("rating", "N/A"))
-                st.divider()
+            quotes((comment.get("text", ""), comment.get("buyer", "Unknown"),
+                    comment["rating"] if valid_rating(comment) else None) for comment in comments)
         else:
             st.info("No buyer comments yet.")
 
         # STEP 6: Add to Favorites
-        label("Favourite this property")
-
-        if st.button("❤️ Add to Favorites", key=f"favorite_{property_id}"):
+        if st.button("Add to favourites", icon=":material/favorite:", key=f"favorite_{property_id}"):
             try:
                 with MongoClient(
                     mongo_uri,
@@ -284,15 +274,14 @@ with mongo_col:
                 st.error(f"Failed to add favorite: {type(error).__name__}")
 
         # STEP 7: Add a buyer comment
-        st.divider()
         label("Add a buyer comment")
 
         with st.form(key=f"comment_form_{property_id}"):
-            buyer_name = st.text_input("Buyer Name")
-            comment_text = st.text_area("Your Comment")
+            buyer_name = st.text_input("Your name")
+            comment_text = st.text_area("Your comment")
             rating = st.slider("Rating", min_value=1, max_value=5, value=5)
 
-            submitted = st.form_submit_button("Submit Comment")
+            submitted = st.form_submit_button("Submit comment", type="primary")
 
         if submitted:
             if not buyer_name.strip() or not comment_text.strip():
