@@ -24,9 +24,10 @@ try:
             ("_id", ASCENDING)
         ]).limit(5)
 
-    # Explain query performance before adding the index
-    before = favorite_query().explain()
-    print("BEFORE INDEX")
+    # The same query without an index: $natural forces a collection scan, so the comparison also
+    # works on a re-run, when the index already exists
+    before = favorite_query().hint({"$natural": 1}).explain()
+    print("FAVOURITES - COLLECTION SCAN")
     print("Documents examined:",
           before["executionStats"]["totalDocsExamined"])
     print("Keys examined:",
@@ -38,9 +39,9 @@ try:
         name="favorites_desc_id_asc"
     )
 
-    # Explain query performance after adding the index
+    # Explain query performance with the index
     after = favorite_query().explain()
-    print("\nAFTER INDEX")
+    print("\nFAVOURITES - WITH INDEX")
     print("Documents examined:",
           after["executionStats"]["totalDocsExamined"])
     print("Keys examined:",

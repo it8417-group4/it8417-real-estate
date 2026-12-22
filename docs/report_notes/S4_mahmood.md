@@ -133,9 +133,11 @@ The following evidence should be included in the final report:
 
 ### Evidence Screenshots
 
+Figures 1, 4, 5 and 7 were captured again on 22 December 2026 (completed by Ahmed); Figures 2, 3, 6 and 8 are the November captures, cropped to the project content.
+
 **Figure 1 — Flow 2 Import**
 
-![Flow 2](../img/s4_flow2_import.png)
+![Flow 2](img/S4_2026-12-22_fig26_import.png)
 
 **Figure 2 — Flow 3 Extensions**
 
@@ -147,11 +149,11 @@ The following evidence should be included in the final report:
 
 **Figure 4 — Aggregations**
 
-![Aggregations](../img/s4_aggregations.png)
+![Aggregations](img/S4_2026-12-22_fig10_aggregations.png)
 
 **Figure 5 — Indexing**
 
-![Indexes](../img/s4_indexes.png)
+![Indexes](img/S4_2026-12-22_fig09d_explain_counts.png)
 
 **Figure 6 — Buyer Interest Dashboard**
 
@@ -159,7 +161,7 @@ The following evidence should be included in the final report:
 
 **Figure 7 — Flow 4 Sync-back**
 
-![Supabase](../img/s4_flow4_supabase.png)
+![Supabase](img/S4_2026-12-22_fig27_sync_back.png)
 
 **Figure 8 — GitHub Commits**
 

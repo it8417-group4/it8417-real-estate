@@ -30,11 +30,11 @@ try:
 
     results = list(collection.aggregate(pipeline))
 
+    print("COMMENTS AND AVERAGE RATING PER PROPERTY")
+
     for property_doc in results:
-        print("Property ID:", property_doc["_id"])
-        print("Comments:", property_doc["comment_count"])
-        print("Average Rating:", round(property_doc["average_rating"], 2))
-        print("----------------------")
+        print(f"Property ID: {property_doc['_id']} | comments: {property_doc['comment_count']} | "
+              f"average rating: {round(property_doc['average_rating'], 2)}")
 
     # Aggregation 2: Most favorited properties
     favorites_pipeline = [
@@ -49,9 +49,7 @@ try:
     print("\nTOP 5 MOST FAVORITED PROPERTIES")
 
     for doc in collection.aggregate(favorites_pipeline):
-        print("Property ID:", doc["_id"])
-        print("Favorites:", doc["favorites"])
-        print("----------------------")
+        print(f"Property ID: {doc['_id']} | favorites: {doc['favorites']}")
 
 finally:
     client.close()
