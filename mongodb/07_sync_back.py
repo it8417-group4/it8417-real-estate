@@ -1,4 +1,5 @@
-
+# Flow 4 (S4): aggregates comments, ratings and favourites per property in MongoDB and upserts the totals
+# into agency_listings.property_interest_summary in one transaction (docs/sync_back_target.md).
 import tomllib
 from pathlib import Path
 import psycopg2

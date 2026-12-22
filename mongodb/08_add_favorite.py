@@ -1,4 +1,4 @@
-
+# Flow 3 (S4): adds one favourite to a property from the command line, like the button on Buyer Interest.
 import os
 from dotenv import load_dotenv
 from pymongo import MongoClient, ReturnDocument

@@ -1,4 +1,5 @@
-
+# Indexes (S4): creates favorites_desc_id_asc and the inspection_reports property_id index if they are
+# missing, and prints explain() counts with and without them.
 import os
 from dotenv import load_dotenv
 from pymongo import MongoClient, ASCENDING, DESCENDING
@@ -72,7 +73,7 @@ try:
     if report_index is None:
         report_index = reports.create_index(
             [("property_id", ASCENDING)],
-            name="inspection_property_id_asc"
+            name="property_id_1"
         )
 
     # Test the query using the property_id index

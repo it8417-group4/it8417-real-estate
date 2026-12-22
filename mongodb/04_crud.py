@@ -1,3 +1,5 @@
+# CRUD on the extended documents (S4): adds a test comment ($push), changes its rating ($set), raises
+# favorites ($inc), reads the document, then undoes every change.
 from datetime import datetime, timezone
 import os
 from dotenv import load_dotenv

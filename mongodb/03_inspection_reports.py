@@ -1,4 +1,5 @@
-
+# Flow 3 (S4): upserts the sample inspection reports in their own collection,
+# real_estate.inspection_reports; each report references its property through property_id.
 import os
 from datetime import datetime, timezone
 from dotenv import load_dotenv

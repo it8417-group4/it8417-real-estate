@@ -1,4 +1,5 @@
-
+# Aggregation pipelines (S4): comment count and average rating per property, then the five most
+# favourited properties. Read only.
 import os
 from dotenv import load_dotenv
 from pymongo import MongoClient

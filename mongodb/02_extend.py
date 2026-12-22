@@ -1,4 +1,5 @@
-
+# Flow 3, step 2 of the MongoDB load (S4): adds buyer_comments and favorites to the documents that
+# 01_import.py created in real_estate.property_interest. Safe to re-run: existing comments stay.
 import os
 from datetime import datetime, timezone
 from dotenv import load_dotenv

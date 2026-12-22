@@ -11,9 +11,9 @@
 | 2 | Re-run MongoDB property import | PASS | 25 Nov 2026 | Mohammed Mahmood (S4) |
 | 3 | Add buyer comment and favourite | PASS | 25 Nov 2026 | Mohammed Mahmood (S4) |
 | 4 | Run MongoDB to PostgreSQL sync-back | PASS | 27 Nov 2026 | Mohammed Mahmoud (S4) |
-| 5 | Verify pgvector property embeddings | PASS (S5 evidence) | 25 Nov 2026 | Mohammed Sami (S5) |
-| 6 | Run semantic property search | PASS (S5 evidence) | 17 Nov 2026 | Mohammed Sami (S5) |
-| 7 | Verify all Streamlit Cloud pages | PASS (S5 page-load evidence) | 24 Nov 2026 | Mohammed Sami (S5) |
+| 5 | Verify pgvector property embeddings | PASS (S5 evidence) | 25 Nov 2026; MiniLM rebuild 2 Dec 2026 | Mohammed Sami (S5) |
+| 6 | Run semantic property search | PASS (S5 evidence) | 17 Nov 2026; MiniLM search 5 Dec 2026 | Mohammed Sami (S5) |
+| 7 | Verify all Streamlit Cloud pages | PASS (S5 page-load evidence) | 24 Nov 2026; redesigned pages 3–13 Dec 2026 | Mohammed Sami (S5) |
 
 ## Evidence and Notes
 Flows 1–7 have recorded PASS results within their tested scopes.
@@ -199,14 +199,16 @@ after the Databricks configuration issue was fixed.
 
 ## Re-test before submission (22 December 2026)
 
-**Tester:** Ahmed (S2). The scripts were run again from a clean checkout of `main` against the live databases.
+**Tester:** Ahmed (S2). The scripts were run again from `main` against the live databases, and flows 1 and 7 on the cloud URL.
 
 | Flow | Command | Result on 22 Dec 2026 | Status |
 |---|---|---|---|
+| 1 | Sync now on the live Warehouse page | Job succeeded in 181 s; bronze 162, `stg_viewing` 60 and `fact_viewing` 60 before and after (no new source rows); last run 22 Dec 06:59 UTC | PASS |
 | 2 | `python mongodb/01_import.py` | 18 properties read, 0 inserted, 18 updated, 18 matching documents; property 1001 keeps 3 comments and 3 favourites | PASS |
 | 3 | `python mongodb/04_crud.py` | Test comment added, rating changed, favourite raised by one, then all three undone | PASS |
 | 4 | `python mongodb/07_sync_back.py` | 18 summaries synchronised, 0 invalid property references | PASS |
 | 5 | `python vector/01_embed_properties.py` | 18 read, 0 embedded, 18 skipped as unchanged; 18 rows, 384 dimensions, norm 1.0 | PASS |
 | 6 | `python vector/02_search.py "3-bedroom near the beach with a garden"` | Top 5 with price and agent: 1006 (0.634), 1018 (0.627), 1014 (0.578), 1007 (0.543), 1011 (0.514) | PASS |
+| 7 | All six pages on the cloud URL | Every page loads live data; Home shows four green checks | PASS |
 
 Indexes on the same day (`python mongodb/06_indexes.py`): the inspection query examines 11 documents with a collection scan and 2 with `property_id_1`; the favourites query examines 0 documents and 5 index keys.
