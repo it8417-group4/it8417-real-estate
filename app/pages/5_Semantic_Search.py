@@ -20,13 +20,13 @@ EXAMPLE_QUERY = "3-bedroom near the beach with a garden"
 # The example buttons under the search box: each fills the box and runs the same search.
 EXAMPLES = [EXAMPLE_QUERY, "villa with a private pool", "small apartment for a single professional"]
 
-st.set_page_config(page_title="Semantic Search", layout="wide")
+st.set_page_config(page_title="Semantic Search", page_icon=":material/window:", layout="wide")
 apply_theme()
 page_header(
-    "For buyers · Semantic search",
+    "For home buyers",
     "Which homes match what you are looking for?",
-    "Searches property descriptions by meaning (MiniLM embeddings in pgvector, ranked by "
-    "cosine distance) and enriches each match with price and agent from agency_listings.",
+    "Write it the way you would say it. The search compares the meaning of your words with every home's "
+    "description (MiniLM vectors in pgvector) and adds the price and the agent from agency_listings.",
 )
 
 
@@ -113,7 +113,7 @@ def match_detail(r):
 def show_results(results):
     # The matches as ranked cards with a score bar (best match first), then the full table.
     with card("Which homes match your search best?"):
-        result_cards(((f"{r['property_id']} · {r['address']}", match_detail(r), r["similarity"]) for r in results),
+        result_cards(((f"{r['property_id']} · {r['address']}", match_detail(r), r["similarity"], r["property_type"]) for r in results),
                      "Search results")
         best = results[0]
         text = f"Best match: **{best['property_id']} in {best['city']}**, {best['similarity']:.0%} similar"
@@ -125,7 +125,8 @@ def show_results(results):
         else:
             text += f", {gap:.0f} points ahead of the next."
         insight(text)
-        st.dataframe(results_table(results), hide_index=True, width="stretch")
+        with st.expander("The same results as a table"):
+            st.dataframe(results_table(results), hide_index=True, width="stretch")
         source("pgvector (vector_store.property_embeddings) with price and agent from agency_listings "
                "(Supabase). Match = similarity = 1 − cosine distance.")
 
@@ -144,7 +145,7 @@ with card("What are you looking for?", feature=True):
         search_clicked = st.button("Search", type="primary")
         for i, example in enumerate(EXAMPLES):
             st.button(example, key=f"example_{i}", on_click=use_example, args=(example,))
-    st.caption("Local model all-MiniLM-L6-v2 · 384 dimensions · cosine similarity · no external API")
+    st.caption("Local model all-MiniLM-L6-v2, 384 dimensions, cosine similarity, no external API")
 
 # --- Search ---
 if search_clicked or st.session_state.pop("run_example", False):

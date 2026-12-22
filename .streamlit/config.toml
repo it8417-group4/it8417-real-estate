@@ -1,49 +1,51 @@
-# Corona theme. Palette, contrast checks and page structure: docs/design.md.
-# Dark (dark magenta) is the main look and the mode for report screenshots; light is
-# derived from it. Streamlit first follows the visitor's system setting; the Light/Dark
-# button at the top of the sidebar (app/ui.py) or the app menu switches it, and the
-# choice is kept for the whole app.
+# Theme "Lights on". Palette, contrast and page structure: docs/design.md.
+# Dark is the main look and the mode for report screenshots; light is the daylight version.
+# Streamlit first follows the visitor's system setting; the Light/Dark button at the top of the
+# sidebar (app/ui.py) or the app menu switches it, and the choice is kept for the whole app.
 
 [theme]
 base = "dark"
-# Google Fonts, written as "<family>:<stylesheet URL>". Streamlit adds a sans-serif
-# fallback itself; the heading font names its serif fallback before the colon.
-font = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"
-headingFont = "Fraunces, serif:https://fonts.googleapis.com/css2?family=Fraunces:wght@600&display=swap"
+# Google Fonts, written as "<family>:<stylesheet URL>". Both families cover Latin and Arabic.
+font = "Readex Pro:https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600&display=swap"
+headingFont = "Reem Kufi:https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@600&display=swap"
 headingFontWeights = 600
+baseRadius = "4px"
 
 [theme.dark]
-backgroundColor = "#0F1015"
-secondaryBackgroundColor = "#191C24"  # cards and inputs
-primaryColor = "#D92674"              # accent: main buttons, selected page, the one highlighted item
-textColor = "#E8EAF0"
-borderColor = "#2C2F3E"
-redTextColor = "#FF9AA2"              # error text (st.error): never the accent
-greenTextColor = "#5BC88F"
-blueTextColor = "#4FA6F4"             # info text (st.info): Streamlit's #3D9DF3 is 4.3:1 in a card
-# Chart colours in the order of ui.SERIES_ROLES: main series (agency), second series
-# (franchise), other bars, text (value labels), accent (the one highlighted item).
-chartCategoricalColors = ["#B5B9C6", "#0DCAF0", "#6C7183", "#E8EAF0", "#D92674"]
+backgroundColor = "#0B1A20"
+secondaryBackgroundColor = "#12262D"  # panels and inputs
+primaryColor = "#F2B33D"              # amber: the one item to look at
+textColor = "#F2EFE6"
+borderColor = "#27434D"
+redTextColor = "#FF9AA2"
+greenTextColor = "#5CC493"
+blueTextColor = "#7CC0EA"
+# Chart colours in the order of ui.SERIES_ROLES: main series (agency), second series (franchise),
+# other bars, text (value labels), accent (the one highlighted item), land (the map), muted, text on the accent.
+# The sequential colours stop early, so the numbers inside a heatmap cell stay readable.
+chartCategoricalColors = ["#E0708A", "#3E9BD1", "#64828A", "#F2EFE6", "#F2B33D", "#1A333C", "#9FB3B5", "#1B1405"]
+chartSequentialColors = ["#122A33", "#15313C", "#183845", "#1B404E", "#1E4757", "#214F60", "#245669", "#285E73", "#2C657C", "#306D85"]
 
 [theme.dark.sidebar]
-backgroundColor = "#191C24"
-secondaryBackgroundColor = "#262A3B"
-textColor = "#E8EAF0"
-borderColor = "#2C2F3E"
+backgroundColor = "#0F2229"
+secondaryBackgroundColor = "#1A333C"
+textColor = "#F2EFE6"
+borderColor = "#27434D"
 
 [theme.light]
-backgroundColor = "#F4F5F8"
-secondaryBackgroundColor = "#FFFFFF"  # cards and inputs
-primaryColor = "#AF1763"
-textColor = "#191C24"
-borderColor = "#E1E3EA"
+backgroundColor = "#F1F4F2"
+secondaryBackgroundColor = "#FFFFFF"  # panels and inputs
+primaryColor = "#A86200"
+textColor = "#10262D"
+borderColor = "#CDD8D6"
 redTextColor = "#A61B29"
 greenTextColor = "#18794E"
-yellowTextColor = "#8C6805"           # warning text (st.warning): Streamlit's #926C05 is 4.4:1 on the page
-chartCategoricalColors = ["#191C24", "#0A8FB0", "#84899A", "#191C24", "#AF1763"]
+yellowTextColor = "#7A5700"
+chartCategoricalColors = ["#9C2F4F", "#1877A0", "#7B9197", "#10262D", "#A86200", "#DCE5E2", "#4C6167", "#FFFFFF"]
+chartSequentialColors = ["#EAF1F3", "#DEEBEF", "#D2E5EB", "#C6DFE7", "#BAD9E3", "#AED2DF", "#A2CCDB", "#96C5D6", "#8ABED1", "#7DB6CB"]
 
 [theme.light.sidebar]
-backgroundColor = "#191C24"  # the sidebar stays dark, with light text
-secondaryBackgroundColor = "#262A3B"
-textColor = "#E8EAF0"
-borderColor = "#2C2F3E"
+backgroundColor = "#0F2229"  # the sidebar stays dark, with light text
+secondaryBackgroundColor = "#1A333C"
+textColor = "#F2EFE6"
+borderColor = "#27434D"

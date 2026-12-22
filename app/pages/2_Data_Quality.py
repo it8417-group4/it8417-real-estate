@@ -6,16 +6,15 @@
 import sys
 from pathlib import Path
 
-import altair as alt
 import pandas as pd
 import streamlit as st
 from databricks import sql as databricks_sql
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
-from ui import (apply_theme, card, chart_layout, highlight, insight, kpi_card, page_header,  # noqa: E402
-                series, source, value_labels)
+from ui import apply_theme, card, chart_layout, insight, page_header, source, stat_strip  # noqa: E402
+from visuals import channel  # noqa: E402
 
-st.set_page_config(layout="wide", page_title="Data Quality")
+st.set_page_config(layout="wide", page_icon=":material/window:", page_title="Data Quality")
 apply_theme()
 
 CATALOG = "real_estate"
@@ -23,10 +22,10 @@ STEP_ORDER = ["bronze_load", "typing", "cleansing", "dedup", "reconciliation"]
 NOT_BUILT = "Not built yet — created by the staging notebook (databricks/02_staging.py)."
 
 page_header(
-    "Admin · Data quality",
+    "For the data administrator",
     "Can we trust the numbers?",
-    "ETL logs from the Databricks warehouse (catalog real_estate): rows in and out per step, "
-    "excluded columns and data quality tests. Results are cached for 60 seconds.",
+    "The ETL writes a log of every run in Databricks (catalog real_estate): the rows in and out of each step, the "
+    "columns left out and the data quality tests. Results are cached for 60 seconds.",
 )
 
 
@@ -95,11 +94,11 @@ def table_exists(schema, name):
     return not run_query(f"SHOW TABLES IN {CATALOG}.{schema} LIKE '{name}'").empty
 
 
-def run_section(title, show_fn):
+def run_section(title, show_fn, feature=False):
     # Each section is a card with its own spinner and its own error box, so one failing table
     # never breaks the rest of the page. Only the error TYPE is shown: messages can contain the
     # host name.
-    with card(title):
+    with card(title, feature=feature):
         _run(show_fn)
 
 
@@ -136,9 +135,6 @@ BRONZE_SQL = f"""
     WHERE run_at = (SELECT max(run_at) FROM {CATALOG}.bronze.etl_load_log)
     ORDER BY source_table
 """
-# Plain names for the staging tables in the chart.
-TABLE_NAMES = {"staging.stg_property": "Homes", "staging.stg_agent": "Agents", "staging.stg_viewing": "Viewings"}
-
 
 def last_run_time():
     # Latest staging run once the staging log exists; until then the latest bronze extract.
@@ -149,79 +145,56 @@ def last_run_time():
     return df["t"][0], "bronze extract only (bronze.etl_load_log), staging not built yet"
 
 
-def show_last_run():
+def show_key_figures():
+    # The last run and the three answers, from the same cached queries as the sections below.
     t, source_name = last_run_time()
-    # The date as the big value and the time in the note, so the card stays one line high.
-    when = "" if pd.isna(t) else f"{t:%H:%M} UTC · "
-    kpi_card("Last run", "—" if pd.isna(t) else f"{t:%d %b}", f"{when}Source: {source_name}", feature=True)
+    items = [{"label": "Last run", "value": "—" if pd.isna(t) else f"{t:%d %b}",
+              "note": ("" if pd.isna(t) else f"{t:%H:%M} UTC, ") + source_name}]
+    if table_exists("staging", "dq_checks"):
+        df = run_query(CHECKS_SQL)
+        passed = int((df["failed_rows"] == 0).sum())
+        items.append({"label": "Tests passed", "value": f"{passed} of {len(df)}", "hot": True,
+                      "note": f"{len(df) - passed} failed in the latest run"})
+    else:
+        items.append({"label": "Tests passed", "value": "—", "note": "staging not built yet"})
+    if table_exists("bronze", "etl_load_log"):
+        df = run_query(BRONZE_SQL)
+        items.append({"label": "Bronze matches Supabase", "value": f"{int(df['match'].sum())} of {len(df)}",
+                      "note": f"tables, {int(df['bronze_rows'].sum())} rows copied"})
+    else:
+        items.append({"label": "Bronze matches Supabase", "value": "—", "note": "bronze not built yet"})
+    if table_exists("staging", "etl_step_log"):
+        df = run_query(STEP_LOG_SQL)
+        removed = df[df["rows_in"] > df["rows_out"]]
+        steps = ", ".join(sorted(removed["step"].unique()))
+        items.append({"label": "Rows removed", "value": int((removed["rows_in"] - removed["rows_out"]).sum()),
+                      "note": f"by {steps} in the latest run" if steps else "no step removed rows"})
+    else:
+        items.append({"label": "Rows removed", "value": "—", "note": "staging not built yet"})
+    stat_strip(items)
 
 
-def show_tests_kpi():
-    if not table_exists("staging", "dq_checks"):
-        kpi_card("Tests passed", "—", "staging not built yet")
-        return
-    df = run_query(CHECKS_SQL)
-    passed = int((df["failed_rows"] == 0).sum())
-    kpi_card("Tests passed", f"{passed} / {len(df)}", f"{len(df) - passed} failed in the latest run", accent=True)
-
-
-def show_bronze_kpi():
-    if not table_exists("bronze", "etl_load_log"):
-        kpi_card("Bronze matches Supabase", "—", "bronze not built yet")
-        return
-    df = run_query(BRONZE_SQL)
-    kpi_card("Bronze matches Supabase", f"{int(df['match'].sum())} / {len(df)}",
-             f"tables · {int(df['bronze_rows'].sum())} rows copied")
-
-
-def show_removed_kpi():
-    if not table_exists("staging", "etl_step_log"):
-        kpi_card("Rows removed", "—", "staging not built yet")
-        return
-    df = run_query(STEP_LOG_SQL)
-    removed = df[df["rows_in"] > df["rows_out"]]
-    steps = ", ".join(sorted(removed["step"].unique()))
-    kpi_card("Rows removed", f"{int((removed['rows_in'] - removed['rows_out']).sum())}",
-             f"by {steps} (latest run)" if steps else "no step removed rows (latest run)")
-
-
-def show_where_rows_change():
+def show_channel():
     if not table_exists("staging", "etl_step_log"):
         st.info(NOT_BUILT)
         return
     df = run_query(STEP_LOG_SQL)
-    changed = df[df["rows_in"] != df["rows_out"]].copy()
-    if changed.empty:
-        st.info("Every step kept every row in the latest run.")
-        return
-    changed["change"] = changed["rows_out"] - changed["rows_in"]
-    changed["name"] = [TABLE_NAMES.get(t, t) for t in changed["table_name"]]
-    changed["row"] = [f"{name} · {step}" for name, step in zip(changed["name"], changed["step"])]
-    changed["label"] = [f"{i} → {o} ({c:+d})".replace("-", "−") for i, o, c in
-                        zip(changed["rows_in"], changed["rows_out"], changed["change"])]
-    changed = changed.sort_values(["change", "row"])  # the biggest drop first
-    order = changed["row"].tolist()
-    # Dumbbell: a ring at rows in, a dot at rows out, joined by a line; the biggest drop in magenta.
-    base = alt.Chart(changed).encode(y=alt.Y("row:N", title=None, sort=order, axis=alt.Axis(labelLimit=220)))
-    x_in = alt.X("rows_in:Q", title="Rows (count)", scale=alt.Scale(zero=False, nice=True), axis=alt.Axis(tickCount=6))
-    tips = [alt.Tooltip("table_name:N", title="Table"), alt.Tooltip("step:N", title="Step"),
-            alt.Tooltip("rows_in:Q", title="Rows in"), alt.Tooltip("rows_out:Q", title="Rows out"),
-            alt.Tooltip("note:N", title="Note")]
-    line = series(base.mark_rule(strokeWidth=3), "other bars").encode(x=x_in, x2="rows_out:Q")
-    ring = series(base.mark_point(filled=False, size=120, strokeWidth=2), "other bars").encode(x="rows_in:Q",
-                                                                                               tooltip=tips)
-    dot = highlight(base.mark_point(filled=True, size=120, opacity=1), "row", order[0],
-                    others="main series").encode(x="rows_out:Q", tooltip=tips)
-    labels = value_labels(base, align="left", dx=12).encode(x="rows_in:Q", text="label:N")
-    chart = (line + ring + dot + labels).properties(height={"step": 46}, padding={"right": 120})
+    chart, cuts = channel(df)
     st.altair_chart(chart_layout(chart))
-    steps = list(dict.fromkeys(changed["step"]))
-    parts = ", ".join(f"{-int(c)} {n.lower()}" for c, n in zip(changed["change"], changed["name"]) if c < 0)
-    removed = -int(changed.loc[changed["change"] < 0, "change"].sum())
-    rows_in = int(changed.loc[changed["change"] < 0, "rows_in"].sum())
-    lead = f"Only **{steps[0]}** changes the row count" if len(steps) == 1 else f"**{', '.join(steps)}** change the row count"
-    insight(f"{lead}: {removed} of {rows_in} rows removed ({parts}). Every other step keeps every row.")
-    source("staging.etl_step_log (Databricks), latest run. Ring: rows in; dot: rows out.")
+    if cuts:
+        steps = list(dict.fromkeys(c["step"] for c in cuts))
+        removed, rows_in = sum(c["before"] - c["after"] for c in cuts), sum(c["before"] for c in cuts)
+        parts = ", ".join(f"{c['before'] - c['after']} {c['name'].lower()}"
+                          for c in sorted(cuts, key=lambda c: c["after"] - c["before"]))
+        lead = (f"Only **{steps[0]}** changes the row count" if len(steps) == 1
+                else f"**{', '.join(steps)}** change the row count")
+        insight(f"{lead}: {removed} of {rows_in} rows are duplicates and leave the channel ({parts}). "
+                "Every other step keeps every row.")
+    else:
+        insight("Every step kept every row in the latest run.")
+    source("staging.etl_step_log (Databricks), latest run. The width of a band is its number of rows. Homes = property "
+           "and unit, agents = agent and realtor, viewings = viewing and showing; listing and prospect rows are "
+           "joined into the viewings.")
 
 
 def show_step_counts():
@@ -257,7 +230,9 @@ def show_dq_checks():
         return
     df = run_query(CHECKS_SQL).copy()
     # Contract rule: failed_rows = 0 means the check passed.
-    df.insert(0, "result", df["failed_rows"].map(lambda n: "✅ passed" if n == 0 else "❌ failed"))
+    df.insert(0, "result", df["failed_rows"].map(lambda n: "✓ passed" if n == 0 else "✕ failed"))
+    passed = int((df["failed_rows"] == 0).sum())
+    insight(f"**{passed} of {len(df)} tests pass.** They look for duplicate keys, orphans and unresolved events.")
     st.dataframe(df, hide_index=True, width="stretch")
     source("staging.dq_checks (Databricks), latest run. A check passes with 0 failed rows.")
 
@@ -278,13 +253,12 @@ def show_bronze_log():
 if st.button("Refresh"):
     run_query.clear()  # forget cached results, so every section reads Databricks again
 
-# KPI row: the last run (feature card), then the three answers in one line each.
-for column, show_fn in zip(st.columns(4), (show_last_run, show_tests_kpi, show_bronze_kpi, show_removed_kpi)):
-    with column:
-        _run(show_fn)
-# Full-width cards: the admin tables are wide.
-run_section("Where does the pipeline remove rows? (latest run)", show_where_rows_change)
+run_section("Where does the pipeline take rows out? (latest run)", show_channel, feature=True)
+_run(show_key_figures)
+left, right = st.columns([1.35, 1], gap="large")  # the tests have the longer names
+with left:
+    run_section("Do the data quality tests pass? (latest run)", show_dq_checks)
+with right:
+    run_section("Does bronze match Supabase? (latest extract)", show_bronze_log)
+run_section("Which columns are left out, and why?", show_excluded_columns)
 run_section("How many rows go in and out of each step? (latest run)", show_step_counts)
-run_section("Which columns are excluded, and why?", show_excluded_columns)
-run_section("Do the data quality tests pass? (latest run)", show_dq_checks)
-run_section("Does bronze match Supabase? (latest extract)", show_bronze_log)

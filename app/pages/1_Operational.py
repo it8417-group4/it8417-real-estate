@@ -18,20 +18,20 @@ import psycopg2.errors
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
-from ui import apply_theme, card, count_label, insight, kpi_card, page_header, source  # noqa: E402
+from ui import apply_theme, card, count_label, insight, page_header, source, stat_strip  # noqa: E402
+from visuals import record_pair  # noqa: E402
 
-st.set_page_config(page_title="Operational", layout="wide")
+st.set_page_config(page_title="Operational", page_icon=":material/window:", layout="wide")
 apply_theme()
 
 AGENCY, FRANCHISE, BOTH = "agency_listings", "franchise_office", "Side by side"
 
 page_header(
-    "For office managers · Operational PostgreSQL",
+    "For office managers",
     "What do the two offices have on record?",
-    "Live data from the two operational schemas on Supabase. agency_listings is the normalised "
-    "design with typed columns; franchise_office models the same business with different names, "
-    "keys and raw TEXT fields. Values are shown exactly as stored (cleaning happens in the ETL "
-    "staging layer). Results are cached for 60 seconds.",
+    "Live from two PostgreSQL schemas on Supabase: agency_listings is normalised with typed columns, "
+    "franchise_office describes the same business with other names, other keys and raw TEXT. Values are shown "
+    "exactly as stored; cleaning happens later, in the ETL. Results are cached for 60 seconds.",
 )
 
 
@@ -174,6 +174,23 @@ ENTITIES = [  # (entity, agency_listings table, franchise_office table); None = 
     ("Prospect (buyer)", None, "prospect"),
 ]
 
+# One home held by both offices (property 1008 and unit 2008), with the first viewing of each (read-only).
+SAME_HOME_SQL = """
+    SELECT p.property_id, p.address, p.city, p.property_type, l.asking_price::text AS agency_price,
+           a.full_name AS agency_agent, v.viewing_date::text AS viewing_date, v.offer_made::text AS agency_offer,
+           u.unit_id, u.street_address, u.asking_price AS franchise_price, u.agent_name AS franchise_agent,
+           s.shown_at, s.offer_made AS franchise_offer
+    FROM agency_listings.property AS p
+    JOIN agency_listings.listing AS l ON l.property_id = p.property_id
+    JOIN agency_listings.agent AS a ON a.agent_id = l.agent_id
+    JOIN LATERAL (SELECT viewing_date, offer_made FROM agency_listings.viewing
+                  WHERE listing_id = l.listing_id ORDER BY viewing_id LIMIT 1) AS v ON TRUE
+    CROSS JOIN franchise_office.unit AS u
+    JOIN LATERAL (SELECT shown_at, offer_made FROM franchise_office.showing
+                  WHERE unit_id = u.unit_id ORDER BY showing_id LIMIT 1) AS s ON TRUE
+    WHERE p.property_id = 1008 AND u.unit_id = 2008
+    LIMIT 1"""
+
 VIEW_SQL = "SELECT * FROM agency_listings.v_listing_activity ORDER BY listing_id"
 
 
@@ -205,15 +222,34 @@ def show_table(schema, table, sql):
 def show_kpis():
     # The key numbers of both schemas, from the same row counts as the table below.
     n = counts()
-    columns = st.columns(4)
-    for column, (label, agency_table, franchise_table) in zip(columns, (
-            ("Homes", "property", "unit"), ("Agents", "agent", "realtor"), ("Viewings", "viewing", "showing"))):
+    items = []
+    for name, agency_table, franchise_table in (
+            ("Homes", "property", "unit"), ("Agents", "agent", "realtor"), ("Viewings", "viewing", "showing")):
         a, f = n[(AGENCY, agency_table)], n[(FRANCHISE, franchise_table)]
-        with column:
-            kpi_card(label, f"{a + f}", f"{a} {agency_table} · {f} {franchise_table}")
-    with columns[3]:
-        kpi_card("Only in one schema", f"{n[(AGENCY, 'listing')]} · {n[(FRANCHISE, 'prospect')]}",
-                 "agency listings · franchise prospects", feature=True)
+        items.append({"label": name, "value": a + f, "note": f"{a} in {agency_table}, {f} in {franchise_table}"})
+    items.append({"label": "Only in one schema", "value": f"{n[(AGENCY, 'listing')]} + {n[(FRANCHISE, 'prospect')]}",
+                  "note": "agency listings + franchise prospects"})
+    stat_strip(items)
+
+
+def show_same_home():
+    # One home that both offices hold, read live from both schemas and shown exactly as stored.
+    df = run_query(SAME_HOME_SQL)
+    if df.empty:
+        st.info("The example home is not in both schemas.")
+        return
+    r = df.iloc[0]
+    record_pair(
+        ("agency_listings", f"property {int(r['property_id'])}"), ("franchise_office", f"unit {int(r['unit_id'])}"),
+        [("Address", r["address"], "property.address, TEXT", r["street_address"], "unit.street_address, TEXT"),
+         ("Asking price", r["agency_price"], "listing.asking_price, NUMERIC", r["franchise_price"], "unit.asking_price, TEXT"),
+         ("Agent", r["agency_agent"], "agent.full_name, reached by a foreign key", r["franchise_agent"],
+          "unit.agent_name, TEXT with no key"),
+         ("First viewing", r["viewing_date"], "viewing.viewing_date, TIMESTAMP", r["shown_at"], "showing.shown_at, TEXT"),
+         ("Offer made", r["agency_offer"], "viewing.offer_made, BOOLEAN", r["franchise_offer"], "showing.offer_made, TEXT")])
+    insight(f"Property {int(r['property_id'])} and unit {int(r['unit_id'])} are **one {str(r['property_type']).lower()} in "
+            f"{r['city']}**. The agency stores typed values; the franchise stores text that the ETL has to clean.")
+    source("Supabase, both schemas, read live. The warehouse matches the two records by their normalised address.")
 
 
 def show_view():
@@ -247,14 +283,17 @@ def show_view():
 # --- Page ----------------------------------------------------------------------------------
 
 # Refresh and the schema toggle come first, so a Refresh clears the cache before any section reads.
-refresh_col, schema_col = st.columns([1, 5], vertical_alignment="bottom")
+schema_col, refresh_col = st.columns([5, 1], vertical_alignment="bottom")
 with refresh_col:
-    if st.button("Refresh"):
+    if st.button("Refresh", width="stretch"):
         run_query.clear()  # forget cached results, so every section reads Supabase again
 with schema_col:
     choice = st.segmented_control("Schema", [AGENCY, FRANCHISE, BOTH], default=AGENCY, required=True,
                                    help="Show one operational schema, or both next to each other.")
 schemas = [AGENCY, FRANCHISE] if choice == BOTH else [choice]
+
+with card("How do the two offices write down the same home?", feature=True):
+    run_section(show_same_home)
 
 run_section(show_kpis)
 
