@@ -142,6 +142,7 @@ if st.session_state.running:
             outcome = wait_for_run(run_id, timeout=600)
         if outcome == "SUCCESS":
             after = run_query(COUNTS_SQL)
+            st.cache_data.clear()  # every page reads the new tables, not the 5-minute cache
             st.session_state.result = ("ok", round(time.time() - t0), before, after)
         else:
             st.session_state.result = ("fail", outcome)
