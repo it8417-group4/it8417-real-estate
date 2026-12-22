@@ -186,3 +186,22 @@ All 13 new comments are due Sun 6 Dec 12:00. Two items are in the repository, no
 | 6 Dec 2026 | 7 | British spelling | "the synchronization of buyer" → "the synchronisation of buyer" |
 
 Checked with the report check on the 06:00 snapshot: 0 backticks left, 38/38 figures with dated captions, 12/12 tables complete, every table cited, no American spelling left outside object names (favorites_desc_id_asc, favorites, Catalog) and reference titles. Figures 9 and 10 are still not cited in the text: that is one of the comments to Mohammed Mahmood. Still open: 13 comments (Stage C, Sun 6 09:00 and 12:00).
+
+## Tue 22 Dec – final pass
+
+Done by Ahmed (S2) for the whole team, by agreement. The shared document is still IT8417_Report_Draft.docx; the version before this pass is in its Version History.
+
+| Section | What changed |
+|---|---|
+| Cover | Submission date is 26 December 2026 |
+| Whole document | Template page, guidance boxes and checklist removed; the 23 comments worked through and closed; contents table updated; one caption and table style |
+| 2.3, 5.1–5.3 | Rewritten from the code and from a new run of all seven flows on 22 Dec |
+| 2 to 5, figures | Figures 4, 7–10, 22 and 25–27 retaken, redrawn or cropped; Figure 13 cropped |
+| 6.1–6.6 | Text and Figures 28–37 for the final dashboard design, captured on the cloud URL on 22 Dec |
+| 7, 8 | Sync now numbers of 22 Dec; references in alphabetical order, one link style |
+| Appendix B | Table B1 and Figure 38 recounted at commit `5e292fc` |
+| Appendix C | AI-use statement written from the team's facts |
+
+Checked on the final file: 46 pages, 0 comments, 38 of 38 figures with dated captions and cited in the text, 12 tables, no placeholder left. Two facts are highlighted in yellow because only the team can confirm them: how the password is handed over (Appendix A) and which AI tools Ammar, Sama, Mohammed Mahmood and Mohammed Sami used (Appendix C).
+
+Still open from the Definition of finished: item 12, a dated record that the exposed Databricks token was revoked and replaced.
