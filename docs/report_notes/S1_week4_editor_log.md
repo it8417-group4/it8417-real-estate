@@ -170,7 +170,7 @@ All 13 new comments are due Sun 6 Dec 12:00. Two items are in the repository, no
 | 6 Dec 2026 | 6.4 (Sama) | Figure 32 caption restyled | Normal → Caption |
 | 6 Dec 2026 | 6.5 (Mohammed Mahmood) | Figure 36 caption restyled (showed in the headings list) | Heading 2 → Caption |
 | 6 Dec 2026 | 2.3 | Figure 9 caption: capture date moved to the end | "… (c) IXSCAN execution plan captured on 1 Dec 2026, and (d) earlier collection scan and indexed execution comparison." → "… (c) IXSCAN execution plan, and (d) earlier collection scan and indexed execution comparison from 18 Nov 2026 (captured 1 Dec 2026)." |
-| 6 Dec 2026 | 5.1 (my own figure) | Figure 25 image replaced with docs/report_notes/img/S1_2026-12-06_fig25_pipeline.png (5c74c27); caption date | "(captured 25 Nov 2026)" → "(captured 6 Dec 2026)" |
+| 6 Dec 2026 | 5.1 (my own figure) | Figure 25 image replaced with S1_2026-12-06_fig25_pipeline.png (5c74c27); caption date | "(captured 25 Nov 2026)" → "(captured 6 Dec 2026)" |
 | 6 Dec 2026 | 6.5 | Figure reference | "are shown in the figures 35 and 36" → "are shown in Figures 35 and 36" |
 | 6 Dec 2026 | 2.3 | Stray number beside the Figure 9 image removed | "6.5" → – |
 | 6 Dec 2026 | 5.1 | Missing space | "to the MongoDB andFlow 3 extends" → "to the MongoDB and Flow 3 extends" |
