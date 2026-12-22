@@ -196,7 +196,7 @@ Done by Ahmed (S2) for the whole team, by agreement. The shared document is stil
 | Cover | Submission date is 26 December 2026 |
 | Whole document | Template page, guidance boxes and checklist removed; the 23 comments worked through and closed; contents table updated; one caption and table style |
 | 2.3, 5.1–5.3 | Rewritten from the code and from a new run of all seven flows on 22 Dec |
-| 2 to 5, figures | Figures 4, 7–10, 22 and 25–27 retaken, redrawn or cropped; Figure 13 cropped |
+| 2 to 5, figures | Figures 4, 7–10, 13, 22 and 25–27 retaken, redrawn or cropped |
 | 6.1–6.6 | Text and Figures 28–37 for the final dashboard design, captured on the cloud URL on 22 Dec |
 | 7, 8 | Sync now numbers of 22 Dec; references in alphabetical order, one link style |
 | Appendix B | Table B1 and Figure 38 recounted at commit `5e292fc` |
