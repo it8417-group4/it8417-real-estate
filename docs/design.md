@@ -72,7 +72,7 @@ for headings and large figures, **Readex Pro** for everything else. Both come fr
 | Which homes give the most space for the money? | price against area scatter with the median line | Home |
 | When do buyers come to view? | bars by weekday | Home |
 | Which homes are buyers watching? | ranked list | Home, Buyer Interest |
-| Where does the pipeline remove rows? | channel drawing | Data Quality |
+| Where does the pipeline take rows out? | channel drawing | Data Quality |
 | Which office turns more viewings into offers? | back-to-back funnel | Warehouse |
 | Are viewings picking up or slowing down? | weekly line with the office filter | Warehouse |
 | On which days are viewings held? | weekday by month heatmap | Warehouse |

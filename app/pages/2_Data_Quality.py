@@ -206,6 +206,7 @@ def show_step_counts():
     # instead of the alphabet.
     df["step"] = df["step"].map(lambda s: f"{STEP_ORDER.index(s) + 1} {s}" if s in STEP_ORDER else s)
     df = df.sort_values(["step", "table_name"])
+    df["note"] = df["note"].fillna("")
     st.dataframe(df, hide_index=True, width="stretch")
     source("staging.etl_step_log (Databricks), latest run, one row per step and table.")
 
@@ -244,6 +245,7 @@ def show_bronze_log():
     df = run_query(BRONZE_SQL)
     insight(f"Latest extract: {df['source_rows'].sum()} source rows → {df['bronze_rows'].sum()} "
             f"bronze rows, **{int(df['match'].sum())}/{len(df)} tables match**.")
+    df = df[["source_table", "source_rows", "bronze_rows", "match", "target_table"]]  # the counts first
     st.dataframe(df, hide_index=True, width="stretch")
     source("bronze.etl_load_log (Databricks), latest extract.")
 

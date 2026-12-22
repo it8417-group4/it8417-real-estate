@@ -100,7 +100,7 @@ def show_talked_about(df):
     # One ranked list: favourites plus comments, most first; ties by favourites, then by ID.
     ranked = df.assign(interest=df["favourites"] + df["comments"]).sort_values(
         ["interest", "favourites", "property_id"], ascending=[False, False, True])
-    shown = ranked.head(10)
+    shown = ranked.head(6)
     ranked_list(((r.home, f"♥ {int(r.favourites)} · {count_label(int(r.comments), 'comment')} · "
                   f"{rating_text(r.avg_rating, int(r.ratings))}", r.interest) for r in shown.itertuples()),
                 "Homes buyers are talking about")
@@ -195,9 +195,9 @@ postgres_col, mongo_col = st.columns([1, 1.7], gap="large")
 # STEP 3: Display PostgreSQL data
 with postgres_col:
     with card("What does PostgreSQL hold for this home?"):
-        st.write("**Property ID:**", property_id)
-        st.write("**Address:**", address)
-        st.write("**City:**", city)
+        st.markdown(f"**Property ID:** {property_id}")
+        st.markdown(f"**Address:** {address}")
+        st.markdown(f"**City:** {city}")
 
         if price is not None:
             stat_strip([{"label": "Asking price", "value": f"BHD {price:,.0f}", "note": "from its latest listing"}])

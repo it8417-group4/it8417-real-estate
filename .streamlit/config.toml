@@ -10,6 +10,7 @@ font = "Readex Pro:https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;
 headingFont = "Reem Kufi:https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@600&display=swap"
 headingFontWeights = 600
 baseRadius = "4px"
+showWidgetBorder = true  # an empty input must still look like an input
 
 [theme.dark]
 backgroundColor = "#0B1A20"

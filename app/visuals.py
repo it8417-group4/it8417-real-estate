@@ -132,7 +132,7 @@ _LAND = [
 ]
 # area: (longitude, latitude, label side)
 _AREAS = {
-    "Seef": (50.528, 26.234, "left"), "Manama": (50.578, 26.230, "above"), "Juffair": (50.603, 26.213, "right"),
+    "Seef": (50.528, 26.234, "left"), "Manama": (50.578, 26.230, "above"), "Juffair": (50.603, 26.213, "below"),
     "Saar": (50.490, 26.202, "right"), "Janabiyah": (50.466, 26.180, "right"), "Isa Town": (50.540, 26.160, "right"),
     "Sanad": (50.590, 26.146, "right"), "Riffa": (50.553, 26.120, "right"), "Busaiteen": (50.610, 26.270, "left"),
     "Muharraq": (50.632, 26.254, "right"), "Hidd": (50.660, 26.222, "right"),
@@ -153,13 +153,15 @@ def area_map(areas, height=390):
     land = alt.Data(values=[{"type": "Feature", "properties": {}, "geometry": {
         "type": "Polygon", "coordinates": [[[x * _FLAT, y] for x, y in ring + ring[:1]]]}} for ring in _LAND])
     ground = series(alt.Chart(land).mark_geoshape(stroke=None), "land")
+    # An invisible point east of the islands keeps room for the labels on the right-hand side.
+    room = alt.Chart(pd.DataFrame({"x": [50.76 * _FLAT], "y": [26.23]})).mark_circle(opacity=0).encode(longitude="x:Q", latitude="y:Q")
     size = alt.Size("median_m2:Q", legend=None, scale=alt.Scale(type="linear", range=[60, 900]))
     dots = alt.Chart(known).mark_circle(opacity=1).encode(
         longitude="x:Q", latitude="y:Q", size=size,
         tooltip=[alt.Tooltip("city:N", title="Area"), alt.Tooltip("median_m2:Q", title="Median BHD per m²", format=",.0f"),
                  alt.Tooltip("homes:Q", title="Homes with price and area")])
-    layers = [ground, highlight(dots, "city", cheapest)]
-    for side, align, dx in (("left", "right", -1), ("right", "left", 1), ("above", "center", 0)):
+    layers = [ground, room, highlight(dots, "city", cheapest)]
+    for side, align, dx in (("left", "right", -1), ("right", "left", 1), ("above", "center", 0), ("below", "center", 0)):
         part = known[known["side"] == side]
         # The label starts just outside the circle: its radius grows with the square root of the size.
         low, high = float(known["median_m2"].min()), float(known["median_m2"].max())
@@ -167,8 +169,8 @@ def area_map(areas, height=390):
             share = (row.median_m2 - low) / (high - low) if high > low else 0.5
             radius = math.sqrt((60 + 840 * share) / math.pi)
             layers.append(value_labels(alt.Chart(part[part["city"] == row.city]), align=align,
-                                       baseline="middle" if dx else "bottom", dx=dx * (radius + 5),
-                                       dy=0 if dx else -radius - 4, fontWeight=600 if row.city == cheapest else 400).encode(
+                                       baseline="middle" if dx else {"above": "bottom", "below": "top"}[side], dx=dx * (radius + 7),
+                                       dy=0 if dx else (radius + 4) * (-1 if side == "above" else 1), fontWeight=600 if row.city == cheapest else 400).encode(
                 longitude="x:Q", latitude="y:Q", text="text:N"))
     chart = alt.layer(*layers).project(type="identity", reflectY=True).properties(height=height)
     return chart, sorted(set(areas["city"]) - set(_AREAS))
@@ -299,17 +301,17 @@ def sync_counts(labels, before, after=None):
 
 def office_funnel(df, height=230):
     """Booked, completed and offers for the two offices, back to back: agency to the left, franchise to
-    the right. df has the columns office, booked, completed, offers."""
+    the right, with the offers also as a share of the completed viewings. df has the columns office, booked, completed, offers."""
     stages = [("Viewings booked", "booked"), ("Completed", "completed"), ("Ended in an offer", "offers")]
     rows = []
     for r in df.itertuples():
         for name, column in stages:
             n = int(getattr(r, column))
-            share = f"  ({100 * n / r.completed:.1f}% of completed)" if column == "offers" and r.completed else ""
+            share = f"  ({100 * n / r.completed:.1f}%)" if column == "offers" and r.completed else ""
             rows.append({"office": r.office, "stage": name, "n": n, "x": -n if r.office == "agency" else n,
                          "text": f"{share.strip()}  {n}".strip() if r.office == "agency" else f"{n}{share}"})
     data = pd.DataFrame(rows)
-    edge = float(data["n"].max()) * 1.18
+    edge = float(data["n"].max()) * 1.24
     order = [name for name, _ in stages]
     y = alt.Y("stage:N", title=None, sort=order, scale=alt.Scale(paddingInner=0.28), axis=alt.Axis(labelLimit=150))
     x = alt.X("x:Q", title="Viewings (count)", scale=alt.Scale(domain=[-edge, edge], nice=False),
@@ -326,8 +328,8 @@ def office_funnel(df, height=230):
 
 _QUOTE_CSS = """
 <style>
-.st-quotes { margin: 0; padding: 0; list-style: none; font-family: var(--body); }
-.st-quotes li { margin: 0; padding: 1rem 0; border-bottom: 1px solid var(--line); }
+.st-quotes { margin: 0 !important; padding: 0 !important; list-style: none; font-family: var(--body); }
+.st-quotes li { margin: 0 !important; padding: 1rem 0 !important; border-bottom: 1px solid var(--line); }
 .st-quotes blockquote { margin: 0; padding: 0; border: none; color: var(--text); font: 500 1.3rem/1.4 var(--head); word-spacing: .08em; overflow-wrap: anywhere; }
 .st-quotes .st-by { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; margin: .5rem 0 0; color: var(--muted); font-size: .9rem; }
 .st-panes { display: inline-flex; gap: 3px; }

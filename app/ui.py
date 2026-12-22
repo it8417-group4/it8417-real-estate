@@ -169,17 +169,17 @@ button[data-testid^="stBaseButton-secondary"]:hover *,
 .ui-head {{ max-width: 62rem; }}
 .ui-head .ui-for {{ margin: 0 0 .55rem; color: var(--muted); font: 400 .95rem/1.4 var(--body); }}
 .ui-head h1 {{ margin: 0; padding: 0; color: var(--text); font: 600 clamp(1.9rem, 1.1rem + 1.8vw, 2.9rem)/1.14 var(--head);
-    word-spacing: .08em; text-wrap: pretty; }}
+    word-spacing: .08em; text-wrap: balance; }}
 .ui-head .ui-sub {{ margin: .8rem 0 0; max-width: 68ch; color: var(--muted); font: 400 1rem/1.6 var(--body); }}
 .ui-insight {{ margin: 0; max-width: 72ch; color: var(--text); font: 400 1rem/1.55 var(--body); }}
 .ui-insight strong {{ font-weight: 600; }}
-.ui-source {{ margin: .4rem 0 0; color: var(--muted); font: 400 .8rem/1.5 var(--body); max-width: 95ch; }}
+.ui-source {{ overflow-wrap: anywhere; margin: .4rem 0 0; color: var(--muted); font: 400 .8rem/1.5 var(--body); max-width: 95ch; }}
 .ui-label {{ margin: 0 0 .5rem; color: var(--text); font: 600 1.1rem/1.4 var(--head); word-spacing: .08em; }}
 .ui-chip {{ display: inline-block; padding: .3rem 0; color: var(--muted); font: 400 .9rem/1.3 var(--body); }}
 .ui-accent-text {{ color: var(--accent-text); }}
 /* Figures in one strip with thin dividers (stat_strip). */
 .ui-stats {{ display: flex; flex-wrap: wrap; row-gap: 1.1rem; margin: 0 !important; padding: .5rem 0 !important; font-family: var(--body); }}
-.ui-stats > div {{ flex: 1 1 11rem; padding: .1rem 1.5rem; border-left: 1px solid var(--line); }}
+.ui-stats > div {{ flex: 1 1 7.5rem; min-width: 7.5rem; padding: .1rem 1.4rem; border-left: 1px solid var(--line); }}
 .ui-stats > div:first-child {{ padding-left: 0 !important; border-left: none; }}
 .ui-stats dt {{ color: var(--muted); font-size: .9rem; line-height: 1.4; }}
 .ui-stats dd {{ margin: 0; }}

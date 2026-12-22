@@ -117,13 +117,14 @@ def show_results(results):
                      "Search results")
         best = results[0]
         text = f"Best match: **{best['property_id']} in {best['city']}**, {best['similarity']:.0%} similar"
-        gap = 100 * (best["similarity"] - results[1]["similarity"]) if len(results) > 1 else None
+        # The gap in whole points, from the rounded percentages that the page shows.
+        gap = round(100 * best["similarity"]) - round(100 * results[1]["similarity"]) if len(results) > 1 else None
         if gap is None:
             text += "."
-        elif gap < 0.5:
+        elif gap == 0:
             text += f", level with {results[1]['property_id']}."
         else:
-            text += f", {gap:.0f} points ahead of the next."
+            text += f", {gap} point{'' if gap == 1 else 's'} ahead of the next."
         insight(text)
         with st.expander("The same results as a table"):
             st.dataframe(results_table(results), hide_index=True, width="stretch")

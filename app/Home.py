@@ -25,22 +25,22 @@ st.set_page_config(page_title="IT8417 Real Estate", page_icon=":material/window:
 apply_theme()
 
 # The page's promise on the left; where to go next on the right, for buyers and for managers.
-intro, buyers, managers = st.columns([2.6, 1, 1.05], gap="large", vertical_alignment="bottom")
+intro, buyers, managers = st.columns([2.3, 1, 1.05], gap="medium", vertical_alignment="bottom")
 with intro:
     page_header(
         "For home buyers and office managers in Bahrain",
-        "Find the right home. Run the offices with confidence.",
+        "Find the right home. Run both offices well.",
         "One dashboard over four databases: Supabase PostgreSQL (listings and viewings), Databricks "
         "(warehouse), MongoDB Atlas (buyer interest) and pgvector (semantic search).",
     )
 with buyers:
     label("I want a home")
-    st.page_link("pages/5_Semantic_Search.py", label="Describe the home you want", icon=":material/search:")
-    st.page_link("pages/4_Buyer_Interest.py", label="See what buyers love", icon=":material/favorite:")
+    st.page_link("pages/5_Semantic_Search.py", label="Describe a home", icon=":material/search:")
+    st.page_link("pages/4_Buyer_Interest.py", label="What buyers love", icon=":material/favorite:")
 with managers:
     label("I run an office")
-    st.page_link("pages/3_Warehouse.py", label="Check viewings and offers", icon=":material/insights:")
-    st.page_link("pages/1_Operational.py", label="Add a completed viewing", icon=":material/add_circle:")
+    st.page_link("pages/3_Warehouse.py", label="Viewings and offers", icon=":material/insights:")
+    st.page_link("pages/1_Operational.py", label="Add a viewing", icon=":material/add_circle:")
 
 
 # --- Secrets -------------------------------------------------------------------------------
@@ -358,8 +358,8 @@ def show_weekdays():
     )
     labels = value_labels(bars, baseline="bottom", dy=-4).encode(text="viewings:Q")
     st.altair_chart(chart_layout(highlight(bars, "weekday", busiest) + labels))
-    insight(f"**{quietest['weekday']}** is the quietest day to book a viewing "
-            f"({count_label(int(quietest['viewings']), 'viewing')}); {busiest} is the busiest.")
+    insight(f"**{busiest}** is the busiest day ({count_label(int(df['viewings'].max()), 'viewing')}); "
+            f"{quietest['weekday']} is the quietest ({int(quietest['viewings'])}).")
     source("gold.fact_viewing and dim_date (Databricks), Completed viewings. Live data, including "
            "test viewings; report counts use the 23 Nov reference run.")
 

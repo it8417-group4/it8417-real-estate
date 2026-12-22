@@ -215,7 +215,7 @@ def show_counts(schemas):
 
 
 def show_table(schema, table, sql):
-    st.metric(f"{schema}.{table}", f"{counts()[(schema, table)]} rows")
+    st.markdown(f"**{schema}.{table}** · {counts()[(schema, table)]} rows")
     st.dataframe(run_query(sql), hide_index=True, width="stretch", alt=f"{schema}.{table} rows")
 
 
@@ -282,20 +282,19 @@ def show_view():
 
 # --- Page ----------------------------------------------------------------------------------
 
-# Refresh and the schema toggle come first, so a Refresh clears the cache before any section reads.
-schema_col, refresh_col = st.columns([5, 1], vertical_alignment="bottom")
-with refresh_col:
-    if st.button("Refresh", width="stretch"):
-        run_query.clear()  # forget cached results, so every section reads Supabase again
-with schema_col:
-    choice = st.segmented_control("Schema", [AGENCY, FRANCHISE, BOTH], default=AGENCY, required=True,
-                                   help="Show one operational schema, or both next to each other.")
-schemas = [AGENCY, FRANCHISE] if choice == BOTH else [choice]
+# Refresh comes first, so it clears the cache before any section reads.
+if st.button("Refresh"):
+    run_query.clear()  # forget cached results, so every section reads Supabase again
 
 with card("How do the two offices write down the same home?", feature=True):
     run_section(show_same_home)
 
 run_section(show_kpis)
+
+# The toggle controls the two sections below it.
+choice = st.segmented_control("Schema to compare", [AGENCY, FRANCHISE, BOTH], default=BOTH, required=True,
+                              help="Show one operational schema, or both next to each other.")
+schemas = [AGENCY, FRANCHISE] if choice == BOTH else [choice]
 
 with card("How many rows does each schema hold?"):
     run_section(show_counts, schemas)

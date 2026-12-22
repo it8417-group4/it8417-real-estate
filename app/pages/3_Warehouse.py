@@ -345,7 +345,8 @@ def show_funnel():
     best, other = df.loc[df["rate"].idxmax()], df.loc[df["rate"].idxmin()]
     insight(f"**The {best['office']}**: {best['rate']:.1f}% of its Completed viewings end in an offer, against "
             f"{other['rate']:.1f}% at the {other['office']}. Both complete almost the same number of viewings.")
-    source("gold.fact_viewing and dim_office (Databricks). Booked = every viewing, including scheduled and cancelled ones.")
+    source("gold.fact_viewing and dim_office (Databricks). Booked = every viewing, including scheduled and "
+           "cancelled ones. In brackets: offers ÷ completed viewings.")
 
 
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -378,7 +379,7 @@ def show_heatmap():
     chart = (cells + lit + numbers + peak_number).resolve_scale(color="independent").properties(height=300)
     st.altair_chart(chart_layout(chart))
     by_day = df.groupby("weekday")["completed"].sum()
-    insight(f"**{top['weekday']}s in {MONTHS[int(top['month']) - 1]}** were the busiest ({int(top['completed'])} viewings). "
+    insight(f"**{top['weekday']}s in {pd.Timestamp(int(top['year']), int(top['month']), 1):%B}** were the busiest ({int(top['completed'])} viewings). "
             f"Over all months, {by_day.idxmax()} leads with {int(by_day.max())} and {by_day.idxmin()} has the fewest ({int(by_day.min())}).")
     source("gold.fact_viewing and dim_date (Databricks), Completed viewings.")
 
@@ -499,20 +500,24 @@ def show_offer_rate():
     df["partial"] = [is_partial(int(y), int(m), last) for y, m in zip(df["year"], df["month"])]
     # Blank (no bar, no number) for a month with 0 Completed viewings.
     df["rate"] = [100 * o / c if c else None for o, c in zip(df["offers"], df["completed"])]
-    df["label"] = [f"{offer_rate_text(o, c)} · {o} of {c}" if c else "" for o, c in zip(df["offers"], df["completed"])]
+    df["label"] = [offer_rate_text(o, c) if c else "" for o, c in zip(df["offers"], df["completed"])]
+    df["share"] = [f"{o} of {c}" if c else "" for o, c in zip(df["offers"], df["completed"])]
     order = df["month_label"].tolist()
     rated = df[df["rate"].notna()]
     latest = rated["month_label"].iloc[-1] if len(rated) else None
     bars = alt.Chart(df).transform_filter("isValid(datum.rate)").mark_bar(strokeWidth=1.5).encode(
-        x=alt.X("month_label:N", title="Month", sort=order, axis=alt.Axis(labelAngle=0)),
-        y=alt.Y("rate:Q", title="Offer rate (%)", scale=alt.Scale(domain=[0, 100])),
+        x=alt.X("month_label:N", title="Month", sort=order, axis=alt.Axis(labelAngle=0, labelExpr="split(datum.label, ', ')")),
+        y=alt.Y("rate:Q", title="Offer rate (%)", scale=alt.Scale(domain=[0, 105], nice=False), axis=alt.Axis(values=[0, 25, 50, 75, 100])),
         tooltip=[alt.Tooltip("month_label:N", title="Month"), alt.Tooltip("rate:Q", title="Offer rate (%)", format=".1f"),
                  alt.Tooltip("offers:Q", title="Offers"), alt.Tooltip("completed:Q", title="Completed")],
     )
     # The latest month is the one highlighted item: the story is how the rate is moving.
     bars = partial_bars(highlight(bars, "month_label", latest), "_bar_role", SERIES_ROLES)
-    labels = value_labels(alt.Chart(df).transform_filter("isValid(datum.rate)"), baseline="bottom", dy=-4).encode(
-        x=alt.X("month_label:N", sort=order), y="rate:Q", text="label:N")
+    # Two short lines above each bar: the rate, then the offers and viewings behind it.
+    text = alt.Chart(df).transform_filter("isValid(datum.rate)")
+    at = {"x": alt.X("month_label:N", sort=order), "y": "rate:Q"}
+    labels = (value_labels(text, baseline="bottom", dy=-19, fontWeight=600).encode(text="label:N", **at)
+              + value_labels(text, baseline="bottom", dy=-4, fontSize=11).encode(text="share:N", **at))
     st.altair_chart(chart_layout(bars + labels))
     if len(rated) > 1:
         first, end = rated.iloc[0], rated.iloc[-1]
@@ -527,7 +532,7 @@ def show_offer_rate():
             insight(f"Best month: **{name(best)} ({offer_rate_text(best['offers'], best['completed'])})**; "
                     f"latest: {name(end)} ({offer_rate_text(end['offers'], end['completed'])}).")
     source("gold.fact_viewing and dim_date (Databricks). Offers ÷ viewings, both on Completed viewings only. "
-           "Bar label: rate · offers of Completed.")
+           "Under each rate: offers of Completed viewings.")
 
 
 def show_agents():
@@ -588,21 +593,22 @@ def show_offer_gap():
     df["row"] = df["type"].map(names)
     y = alt.Y("row:N", title=None, sort=list(names.values()), axis=alt.Axis(labelLimit=150))
     x = alt.X("pct:Q", title="Offer as a share of the asking price (%)",
-              scale=alt.Scale(domain=[min(95.0, float(df["pct"].min()) - 0.5), 100.4], nice=False))
+              scale=alt.Scale(domain=[min(95.0, float(df["pct"].min()) - 0.5), 100.4], nice=False, zero=False),
+              axis=alt.Axis(tickCount=6))
     dots = series(alt.Chart(df).mark_circle(size=150, opacity=0.85).encode(
         x=x, y=y, tooltip=[alt.Tooltip("home:N", title="Home"), alt.Tooltip("type:N", title="Type"),
                            alt.Tooltip("offered:Q", title="Offered (BHD)", format=",.0f"),
                            alt.Tooltip("asked:Q", title="Asking price (BHD)", format=",.0f"),
                            alt.Tooltip("pct:Q", title="Share (%)", format=".1f")]), "main series")
     marks = alt.Chart(pd.DataFrame({"pct": [overall]}))
-    mean = series(marks.mark_rule(strokeWidth=2).encode(x="pct:Q"), "accent")
-    mean_label = value_labels(marks, align="right", baseline="top", dx=-6).encode(
-        x="pct:Q", y=alt.value(2), text=alt.value(f"average {overall:.1f}%"))
+    mean = series(marks.mark_rule(strokeWidth=2).encode(x=x), "accent")
+    mean_label = value_labels(marks, align="right", baseline="bottom", dx=-6, fontWeight=600).encode(
+        x=x, y=alt.value(-4), text=alt.value(f"average {overall:.1f}%"))
     asking = alt.Chart(pd.DataFrame({"pct": [100.0]}))
-    full = series(asking.mark_rule(strokeDash=[4, 3]).encode(x="pct:Q"), "muted")
-    full_label = value_labels(asking, align="right", baseline="top", dx=-6).encode(
-        x="pct:Q", y=alt.value(2), text=alt.value("asking price"))
-    st.altair_chart(chart_layout((full + mean + dots + mean_label + full_label).properties(height=250)))
+    full = series(asking.mark_rule(strokeDash=[4, 3]).encode(x=x), "muted")
+    full_label = value_labels(asking, align="right", baseline="bottom", dx=6).encode(
+        x=x, y=alt.value(-4), text=alt.value("asking price"))
+    st.altair_chart(chart_layout((full + mean + dots + mean_label + full_label).properties(height=230, padding={"top": 24})))
     insight(f"Very close: **{overall:.1f}% of the asking price** on average over {count_label(total, 'agency offer')}, "
             f"and none below {float(df['pct'].min()):.1f}%.")
     source("gold.fact_viewing and dim_property (Databricks), one dot per offer. Agency only, because the franchise does "
