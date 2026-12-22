@@ -374,7 +374,7 @@ If the app has been idle for 12 hours, Streamlit shows that it is asleep: press 
 
 **How the tutor gets in.** The repository is private. Sign in to https://github.com with the group account (it owns the organisation `it8417-group4`) and open https://github.com/it8417-group4/it8417-real-estate. The commit history shows each student's own work; GitHub usernames are in [Team and ownership](#team-and-ownership).
 
-- Default branch `main`; the submission commit will be tagged in Week 5.
+- Default branch `main` holds the submitted version.
 - `.gitignore` excludes `.env`, `.env.*` and `.streamlit/secrets.toml`.
 - Commits per student: `git shortlog -sn --no-merges main`.
 
@@ -397,7 +397,7 @@ copy .streamlit\secrets.toml.example .streamlit\secrets.toml   # macOS/Linux: cp
 streamlit run app/Home.py
 ```
 
-Some command-line scripts in `mongodb/` and `etl/` read their values from a git-ignored `.env` instead; see each script's header.
+The command-line scripts in `mongodb/` and `etl/` read their values from a git-ignored `.env` instead (copy `.env.example`); `mongodb/07_sync_back.py` and `vector/` use `.streamlit/secrets.toml`.
 
 ---
 
@@ -413,6 +413,7 @@ etl/               extraction spike (S2)
 mongodb/           MongoDB import, extensions, CRUD, aggregations, indexes (S4)
 sql/               operational schemas, seed data and verification (S1)
 vector/            pgvector embedding, semantic search module and Week 1 spikes (S5)
+.env.example       names of the values the mongodb/ and etl/ scripts read (S4)
 requirements.txt   Python packages for the dashboard (S5)
 ```
 
