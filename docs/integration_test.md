@@ -109,9 +109,7 @@ property or listing tables.
 - Warehouse chart evidence recorded.
 
 **Evidence:**
-- `docs/report_notes/img/S3_2026-11-24_fig32_before.png`
-- `docs/report_notes/img/S3_2026-11-25_fig33_after.png`
-- `docs/report_notes/img/S3_2026-11-25_fig34_agency.png`
+- `docs/report_notes/S3_sama.md` (the 24–25 Nov images were replaced by the 13 Dec run: `docs/report_notes/img/S3_2026-12-13_fig32_before.png`, `S3_2026-12-13_fig33_after.png`)
 
 **Conclusion:** The live Sync Now test successfully
 refreshed the Databricks warehouse after a new
@@ -126,8 +124,8 @@ Source: `docs/report_notes/S1_week3_factpack.md`.
 - Source: `agency_listings.property.description`
 - Target: `vector_store.property_embeddings`
 - Script: `vector/01_embed_properties.py`
-- Model: `gemini-embedding-001`
-- Dimensions: 1536
+- Model: local `all-MiniLM-L6-v2` since 2 Dec 2026 (the 25 Nov test used the earlier embedding model)
+- Dimensions: 384
 - Stored embeddings: 18/18 properties
 - L2 normalization: 18/18 verified in Week 2
 - Index: `property_embeddings_embedding_hnsw_idx`
@@ -198,3 +196,17 @@ cloud screenshots are still required for some pages.
 **Conclusion:** The deployed Streamlit application
 successfully loaded Home and all five role pages
 after the Databricks configuration issue was fixed.
+
+## Re-test before submission (22 December 2026)
+
+**Tester:** Ahmed (S2). The scripts were run again from a clean checkout of `main` against the live databases.
+
+| Flow | Command | Result on 22 Dec 2026 | Status |
+|---|---|---|---|
+| 2 | `python mongodb/01_import.py` | 18 properties read, 0 inserted, 18 updated, 18 matching documents; property 1001 keeps 3 comments and 3 favourites | PASS |
+| 3 | `python mongodb/04_crud.py` | Test comment added, rating changed, favourite raised by one, then all three undone | PASS |
+| 4 | `python mongodb/07_sync_back.py` | 18 summaries synchronised, 0 invalid property references | PASS |
+| 5 | `python vector/01_embed_properties.py` | 18 read, 0 embedded, 18 skipped as unchanged; 18 rows, 384 dimensions, norm 1.0 | PASS |
+| 6 | `python vector/02_search.py "3-bedroom near the beach with a garden"` | Top 5 with price and agent: 1006 (0.634), 1018 (0.627), 1014 (0.578), 1007 (0.543), 1011 (0.514) | PASS |
+
+Indexes on the same day (`python mongodb/06_indexes.py`): the inspection query examines 11 documents with a collection scan and 2 with `property_id_1`; the favourites query examines 0 documents and 5 index keys.
