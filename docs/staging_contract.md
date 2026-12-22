@@ -290,7 +290,7 @@ bronze counts keep matching. Their check results are written with that table's n
 |---|---|---|---|---|
 | `bronze` | Ahmed (S2) | `databricks/02_extract_bronze.py` | `/Users/it8417.group4@gmail.com/02_extract_bronze` | `real_estate.bronze.*`, `staging.etl_step_log` |
 | `staging` | Ahmed (S2) | `databricks/02_staging.py` | `/Users/it8417.group4@gmail.com/02_staging` | `real_estate.staging.*` |
-| `gold` | Sama (S3) | `databricks/03_gold_star.py` | Sama | `real_estate.gold.*` |
+| `gold` | Sama (S3) | `databricks/03_gold_star.sql` | Sama | `real_estate.gold.*` |
 
 - **Task order: bronze → staging → gold.** Each task depends on the previous one succeeding, so gold
   is never built from a half-loaded bronze or staging.
@@ -338,7 +338,7 @@ When the seed changes again, the counts change; the rules and names do not.
 - Franchise showings have a date only: `viewing_ts` is NULL for them and same-day duplicates can only
   be flagged, not proved.
 
-## 14. TBC
+## 14. Open points
 
 - None.
 
