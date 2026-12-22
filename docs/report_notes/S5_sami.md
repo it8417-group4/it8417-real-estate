@@ -73,7 +73,9 @@ One SQL statement in `vector/semantic_search.py`:
 - The module has no Streamlit code, so the CLI (`vector/02_search.py`) and the page share exactly the same logic.
 - Example: "3-bedroom near the beach with a garden" → 1018 Villa, Diyar Al Muharraq (76.7%), 1006 Apartment, Amwaj Islands (71.5%), 1013 Townhouse, Isa Town (71.5%), 1003 Villa, Saar (69.7%), 1009 Villa, Janabiyah (69.6%). All five are 3-bedroom, each with its asking price and agent.
 
-![Semantic Search page, local run: "3-bedroom near the beach with a garden", top 5 with similarity, asking price and agent (captured 17 Nov 2026)](img/s5_semantic_search_v1.png)
+The numbers above are from 17 Nov 2026, with the first embedding model. With MiniLM the order is 1006, 1018, 1014, 1007, 1011 (section 12); the image shows that search on the cloud page.
+
+![Semantic Search page: "3-bedroom near the beach with a garden", top 5 with match score, asking price and agent (captured 22 Dec 2026)](img/S5_2026-12-22_fig37_semantic_search.png)
 
 ## 7. Dashboard: Home and Semantic Search pages
 
@@ -92,7 +94,7 @@ One SQL statement in `vector/semantic_search.py`:
 - Results are cached for 5 minutes per (query, k) (`st.cache_data`), so repeating a search costs no Gemini quota.
 - Errors show only the HTTP code (Gemini) or the error type (database); the key and host are never shown.
 
-![Home page, local run: four green live checks. Bronze showed 5 properties here, before the expanded seed was re-extracted (captured 18 Nov 2026)](img/s5_home_checks.png)
+![Home page on the cloud URL: four green live checks (captured 22 Dec 2026)](img/S5_2026-12-22_fig28b_home_checks.png)
 
 ## 8. Deployment, secrets and platform
 
@@ -193,8 +195,8 @@ Commits made after 08:40 on 5 Dec (README final, these notes) are not in the cou
 
 **Figure 38.** Commits per member on main from `git shortlog -sn --no-merges main` at `0eb7aca` (captured 5 Dec 2026). [Image](img/S5_2026-12-05_fig38_commits_per_member.png)
 
-**6.1: design lines (use Ahmed's own two sentences if he has sent them).** Ahmed (S2) restyled every page with one design system, Corona, set in `.streamlit/config.toml` and the shared `app/ui.py`. Each chart now answers a question a website user has, such as space for the money or weekly viewings per office, instead of showing ETL statistics. (38 words. 6.1 + 6.6 was 233 of 200–250 words, so cut about 20 words from 6.1, for example the secret key list, which is in the README.)
+**6.1: design lines of 5 Dec, replaced on 22 Dec by the design in `docs/design.md` (use Ahmed's own two sentences if he has sent them).** Ahmed (S2) restyled every page with one design system, Corona, set in `.streamlit/config.toml` and the shared `app/ui.py`. Each chart now answers a question a website user has, such as space for the money or weekly viewings per office, instead of showing ETL statistics. (38 words. 6.1 + 6.6 was 233 of 200–250 words, so cut about 20 words from 6.1, for example the secret key list, which is in the README.)
 
-**Figures 28 and 37 (retaken 5 Dec 2026 on the cloud URL, Dark mode, address bar visible).**
-- **Figure 28.** Home page after the redesign: four green live checks for Supabase PostgreSQL, Databricks, MongoDB Atlas and pgvector (captured 5 Dec 2026). [Image](img/S5_2026-12-05_fig28_home_checks.png)
-- **Figure 37.** Semantic Search: results for "3-bedroom near the beach with a garden" from the local all-MiniLM-L6-v2 model, with match score, address, price and agent (captured 5 Dec 2026). [Image](img/S5_2026-12-05_fig37_semantic_search.png)
+**Figures 28 and 37 (retaken 22 Dec 2026 in the final design, on the cloud URL, Dark mode, address bar visible).**
+- **Figure 28.** Home page: (a) the street of homes and the key figures, (b) four green live checks for Supabase PostgreSQL, Databricks, MongoDB Atlas and pgvector (captured 22 Dec 2026). [Image a](img/S5_2026-12-22_fig28a_home.png), [image b](img/S5_2026-12-22_fig28b_home_checks.png)
+- **Figure 37.** Semantic Search: results for "3-bedroom near the beach with a garden" from the local all-MiniLM-L6-v2 model, with match score, address, price and agent (captured 22 Dec 2026). [Image](img/S5_2026-12-22_fig37_semantic_search.png)

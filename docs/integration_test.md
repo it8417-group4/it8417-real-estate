@@ -109,7 +109,7 @@ property or listing tables.
 - Warehouse chart evidence recorded.
 
 **Evidence:**
-- `docs/report_notes/S3_sama.md` (the 24–25 Nov images were replaced by the 13 Dec run: `docs/report_notes/img/S3_2026-12-13_fig32_before.png`, `S3_2026-12-13_fig33_after.png`)
+- `docs/report_notes/S3_sama.md`; newest images, from the run of 22 Dec 2026 (178 s, 162 → 163, 60 → 61, 60 → 61): `docs/report_notes/img/S3_2026-12-22_fig32_before.png`, `S3_2026-12-22_fig33_after.png`. The earlier images are in the git history.
 
 **Conclusion:** The live Sync Now test successfully
 refreshed the Databricks warehouse after a new
@@ -162,7 +162,7 @@ live database evidence, not a new S4 execution.
 
 **Evidence:**
 - `docs/report_notes/S5_sami.md`
-- `docs/img/s5_semantic_search_v1.png`
+- `docs/report_notes/img/S5_2026-12-22_fig37_semantic_search.png` (the same search with the MiniLM model on 22 Dec 2026; the image of 17 Nov is in the git history)
 
 **Conclusion:** The local semantic search test successfully
 retrieved similar properties from pgvector and enriched

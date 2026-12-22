@@ -35,7 +35,7 @@ The 3900-word total is an **editorial planning target**, not a word limit impose
 | MongoDB / Mohammed Mahmood (S4) | `docs/report_notes/S4_mahmood.md` | Import preserving IDs and user additions, extensions, CRUD, aggregation/index evidence, Buyer Interest page and eventual totals sync-back. Feeds sections 2, 5 and 6. |
 | Vector and platform / Mohammed Sami (S5) | `docs/report_notes/S5_sami.md` | Embedding choice/dimensions/normalisation, index, similarity query plus relational enrichment, Semantic Search and Home evidence, deployment/access limitations. Feeds sections 1, 2, 5 and 6. |
 
-Ahmed's notes are in [S2 notes](report_notes/S2_ahmed.md); the [extraction screenshot](img/s2_extract_log.png) remains in place. Existing [S5 Home](report_notes/img/s5_home_checks.png) and [search](report_notes/img/s5_semantic_search_v2.png) screenshots remain available, but their owner must supply dates, captions and the run context before final report use.
+Ahmed's notes are in [S2 notes](report_notes/S2_ahmed.md); the [extraction screenshot](img/s2_extract_log.png) remains in place. The app screenshots of the final report are the Figures 28–37 of 22 Dec 2026 in `docs/report_notes/img/`.
 
 The five canonical notes files are separate author deliverables, not empty stubs to be created on their behalf. Week 2 notes and each student's Week 2 Report PDF are due Sunday 22 November (20:00 for the PDF in WhatsApp). Their later completion does not block writing today's outline.
 

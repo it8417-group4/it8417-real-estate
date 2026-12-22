@@ -22,7 +22,8 @@ Only in .streamlit/secrets.toml locally (git-ignored) and in the Streamlit Cloud
 ## Run duration
 - First run of the job from the Jobs UI: 6 min 21 s in total (bronze 4 m 52 s, staging 1 m 10 s, gold 17 s).
 - Run started from the page: 224 s click-to-done. The last run time moved from 2026-11-21T22:00:03Z to 2026-11-21T22:55:41Z. The counts stayed at 159 / 57 / 57 because no new data was added before the click.
-- The 600 s timeout is longer than both runs.
+- Run from the final design on 22 Dec 2026 with TEST viewing 4034: 178 s, bronze 162 → 163, stg_viewing 60 → 61, fact_viewing 60 → 61 (report Figures 32 and 33). The test row was then deleted and the job run again, so the counts are back at 162, 60 and 60.
+- The 600 s timeout is longer than all of these runs.
 
 ## Reference run
 Reference run of the job sama_sync_now on Mon 23 Nov 2026, started manually from the Databricks Jobs UI. Run ID: 1053638527435998. Started 11:18 PM, ended 11:22 PM (Bahrain time). Total duration: 3 min 56 s (bronze 2 m 3 s, staging 1 m 30 s, gold 22.4 s). All three tasks succeeded. Counts were taken afterwards with databricks/05_layer_counts.sql. Every row count in the report quotes this run.
