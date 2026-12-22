@@ -19,7 +19,7 @@ STREET_HEIGHT = 260     # px for the top of the price scale
 
 _STREET_CSS = """
 <style>
-.st-wrap { position: relative; margin: .5rem 0 0; padding-left: 3.1rem; font-family: var(--body); }
+.st-wrap { container-type: inline-size; position: relative; margin: .5rem 0 0; padding-left: 3.1rem; font-family: var(--body); }
 .st-sky { position: absolute; left: 3.1rem; right: 0; top: 1.5rem; pointer-events: none; }
 .st-sky span { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--line); }
 .st-sky i { position: absolute; left: -3.1rem; width: 2.7rem; transform: translateY(-50%); font-style: normal;
@@ -56,6 +56,20 @@ _STREET_CSS = """
 .st-names div { min-width: 0; white-space: nowrap; color: var(--muted); font-size: .84rem; line-height: 1.4; }
 .st-names div:last-child { display: flex; flex-direction: column; align-items: flex-end; }
 .st-names strong { display: block; color: var(--text); font: 600 1.05rem/1.3 var(--head); }
+/* Narrow screens: slimmer houses with plain window bands, and the four labels in two columns below. */
+@container (max-width: 740px) {
+    .st-row { gap: 6px; }
+    .st-block { gap: 2px; }
+    .st-home { min-width: 3px; }
+    .st-home b::after, .st-Villa b::after, .st-Townhouse b::after { inset: 5px 2px 4px;
+        -webkit-mask: repeating-linear-gradient(180deg, #000 0 8px, transparent 8px 14px); mask: repeating-linear-gradient(180deg, #000 0 8px, transparent 8px 14px); }
+    .st-block:nth-last-child(2) .st-tip { left: auto; right: 0; transform: none; }
+    .st-block:first-child .st-tip { left: 0; transform: none; }
+    .st-tip { max-width: 11rem; }
+    .st-names { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem 1rem; }
+    .st-names div { white-space: normal; }
+    .st-names div:last-child { align-items: flex-start; }
+}
 .st-key { display: flex; flex-wrap: wrap; gap: .3rem 1.6rem; margin: 0 0 .2rem; color: var(--muted); font: 400 .88rem/1.4 var(--body); }
 .st-key span::before { content: ""; display: inline-block; width: 11px; height: 14px; margin-right: .5rem; vertical-align: -2px; background: var(--c); border: 1px dashed var(--b, transparent); }
 @media (prefers-reduced-motion: no-preference) {

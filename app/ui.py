@@ -220,7 +220,11 @@ button[data-testid^="stBaseButton-secondary"]:hover *,
 /* The search box in a filled panel (Semantic Search). */
 [class*="st-key-ui-card-feature-"] [data-testid="stTextInput"] input {{ font-size: 1.15rem; padding: .8rem 1rem; }}
 @media (max-width: 760px) {{ .ui-result {{ grid-template-columns: 2.6rem 1fr; }} .ui-score {{ grid-column: 1 / -1; text-align: left; }}
-    .ui-stats > div {{ border-left: none; padding: 0; }} }}
+    .ui-stats {{ column-gap: 1rem; }} .ui-stats > div {{ flex-basis: 40%; border-left: none; padding: 0; }} }}
+/* Before labels start to touch, two charts side by side go under each other, and the links go under the title (Home). */
+@media (max-width: 1100px) {{ .st-key-ui-hero [data-testid="stHorizontalBlock"], [class*="st-key-ui-pair-"] [data-testid="stHorizontalBlock"] {{ flex-wrap: wrap; }}
+    .st-key-ui-hero [data-testid="stColumn"] {{ flex: 1 1 40%; min-width: 11rem; }} .st-key-ui-hero [data-testid="stColumn"]:first-child {{ flex-basis: 100%; }}
+    [class*="st-key-ui-pair-"] [data-testid="stColumn"] {{ flex: 1 1 100%; min-width: 100%; }} }}
 
 /* Motion: once per load, under 600 ms, and none with prefers-reduced-motion. */
 @media (prefers-reduced-motion: no-preference) {{

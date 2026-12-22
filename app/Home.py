@@ -25,7 +25,7 @@ st.set_page_config(page_title="IT8417 Real Estate", page_icon=":material/window:
 apply_theme()
 
 # The page's promise on the left; where to go next on the right, for buyers and for managers.
-intro, buyers, managers = st.columns([2.3, 1, 1.05], gap="medium", vertical_alignment="bottom")
+intro, buyers, managers = st.container(key="ui-hero").columns([2.3, 1, 1.05], gap="medium", vertical_alignment="bottom")
 with intro:
     page_header(
         "For home buyers and office managers in Bahrain",
@@ -452,12 +452,12 @@ NOT_CONFIGURED = result(False, message="not configured")
 chart_section("Which homes are still waiting for an offer?", show_street, "the warehouse")
 show_kpis()
 st.space("small")
-map_col, value_col = st.columns([1, 1.25], gap="large")
+map_col, value_col = st.container(key="ui-pair-1").columns([1, 1.25], gap="large")
 with map_col:
     chart_section("Where does a square metre cost least?", show_map, "the warehouse")
 with value_col:
     chart_section("Which homes give the most space for the money?", show_space_for_money, "the warehouse")
-weekday_col, watched_col = st.columns([1.25, 1], gap="large")
+weekday_col, watched_col = st.container(key="ui-pair-2").columns([1.25, 1], gap="large")
 with weekday_col:
     chart_section("When do buyers come to view?", show_weekdays, "the warehouse")
 with watched_col:
