@@ -241,7 +241,7 @@ FROM vector_store.property_embeddings;
 </table>
 
 <p align="center">
-  <img src="docs/report_notes/img/S3_2026-11-29_fig22_job_run.png" width="700" alt="Databricks job sama_sync_now with tasks bronze, staging and gold succeeded">
+  <img src="docs/report_notes/img/S3_2026-12-22_fig22_job_run.png" width="700" alt="Databricks job sama_sync_now with tasks bronze, staging and gold succeeded">
   <br>
   <sub>Job <code>sama_sync_now</code>: bronze → staging → gold, all three tasks succeeded (Figure 22).</sub>
 </p>
