@@ -1,7 +1,7 @@
 """Drawings of the "Lights on" design that belong to one page (docs/design.md): the street and the area
-map (Home), the same home in two schemas (Operational), the pipeline channel (Data Quality), the counts
-before and after a sync and the office funnel (Warehouse), and the buyers' quotes (Buyer Interest). Every
-number comes from the caller's query."""
+map (Home), the same home in two schemas (Operational), one home through the three layers and the pipeline
+channel (Data Quality), the counts before and after a sync and the office funnel (Warehouse), and the
+buyers' quotes (Buyer Interest). Every number comes from the caller's query."""
 
 import math
 from html import escape
@@ -36,6 +36,15 @@ _STREET_CSS = """
     mask-composite: intersect; }
 .st-home.lit b::after { background: #F2B33D; }
 .st-home.lit b { background: #24434D; }
+/* Lights off (no offer yet): an outlined house with dark windows and a small ring over the roof, so it
+   is easy to find in Light and Dark and does not depend on the colour of the windows. */
+.st-home.off b { background: var(--raised); border: 2px solid var(--text); }
+.st-home.off b::after { background: light-dark(#4C6167, #050F13); inset: 6px 3px 2px; }
+.st-home.off::before { content: ""; position: absolute; left: 50%; bottom: calc(100% + 5px); width: 9px; height: 9px; box-sizing: border-box;
+    transform: translateX(-50%); border: 2px solid var(--text); border-radius: 50%; }
+.st-mark { position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); white-space: nowrap;
+    color: var(--text); font: 600 .84rem/1.2 var(--head); word-spacing: .08em; }
+.st-mark::after { content: ""; display: block; width: 2px; height: 7px; margin: 2px auto 0; background: var(--text); }
 /* Villas and townhouses have larger windows; a penthouse steps back at the top. */
 .st-Villa b::after, .st-Townhouse b::after { inset: 9px 6px 5px;
     -webkit-mask: repeating-linear-gradient(90deg, #000 0 9px, transparent 9px 16px), repeating-linear-gradient(180deg, #000 0 13px, transparent 13px 24px);
@@ -44,8 +53,10 @@ _STREET_CSS = """
     mask-composite: intersect; }
 .st-Penthouse b { clip-path: polygon(22% 0, 78% 0, 78% 14%, 100% 14%, 100% 100%, 0 100%, 0 14%, 22% 14%); }
 .st-home.noprice b { background: transparent; border: 1px dashed var(--other); }
-.st-home.noprice b::after { display: none; }
+.st-home.noprice.off b { border: 2px dashed var(--text); }
+.st-home.noprice b::after { inset: 6px 3px 3px; }
 .st-home:hover b, .st-home:focus-visible b { background: #41707F; }
+.st-home:hover .st-mark { visibility: hidden; }
 .st-home:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
 .st-tip { position: absolute; bottom: calc(100% + 8px); left: 50%; z-index: 5; width: max-content; max-width: 15rem; transform: translateX(-50%);
     padding: .55rem .75rem; border-radius: 4px; background: var(--text); color: var(--bg); font-size: .82rem; line-height: 1.45;
@@ -61,6 +72,8 @@ _STREET_CSS = """
     .st-row { gap: 6px; }
     .st-block { gap: 2px; }
     .st-home { min-width: 3px; }
+    .st-home.off b { border-width: 1px; }
+    .st-home.off::before { width: 6px; height: 6px; border-width: 1px; }
     .st-home b::after, .st-Villa b::after, .st-Townhouse b::after { inset: 5px 2px 4px;
         -webkit-mask: repeating-linear-gradient(180deg, #000 0 8px, transparent 8px 14px); mask: repeating-linear-gradient(180deg, #000 0 8px, transparent 8px 14px); }
     .st-block:nth-last-child(2) .st-tip { left: auto; right: 0; transform: none; }
@@ -71,7 +84,8 @@ _STREET_CSS = """
     .st-names div:last-child { align-items: flex-start; }
 }
 .st-key { display: flex; flex-wrap: wrap; gap: .3rem 1.6rem; margin: 0 0 .2rem; color: var(--muted); font: 400 .88rem/1.4 var(--body); }
-.st-key span::before { content: ""; display: inline-block; width: 11px; height: 14px; margin-right: .5rem; vertical-align: -2px; background: var(--c); border: 1px dashed var(--b, transparent); }
+.st-key span::before { content: ""; display: inline-block; box-sizing: border-box; width: 11px; height: 14px; margin-right: .5rem; vertical-align: -2px; background: var(--c); border: var(--b, none); }
+.st-key .st-ring::before { width: 10px; height: 10px; border-radius: 50%; vertical-align: 0; }
 @media (prefers-reduced-motion: no-preference) {
     @keyframes st-rise { from { transform: scaleY(0); } to { transform: none; } }
     .st-home b { animation: st-rise .38s cubic-bezier(.2, .7, .3, 1) backwards; animation-delay: calc(var(--i) * 7ms); }
@@ -84,9 +98,10 @@ def _bhd(value):
     return f"BHD {float(value):,.0f}"
 
 
-def street(homes):
-    """Every home as a building: height = asking price, width = area, windows lit when the home has no
-    offer yet. homes has the columns id, address, city, type, area, price, completed, offers."""
+def street(homes, story_home=None):
+    """Every home as a building: height = asking price, width = area, windows lit when the home has had an
+    offer; a home without one has dark windows, an outline and a ring over its roof. homes has the columns
+    id, address, city, type, area, price, completed, offers. story_home is the id of the home to name."""
     top = max(50000.0, float(homes["price"].max()))
     step = 50000
     ticks = [t for t in range(step, int(top) + 1, step)]
@@ -102,16 +117,17 @@ def street(homes):
             area = float(h.area) if pd.notna(h.area) else usual
             width += area
             priced = pd.notna(h.price)
-            waiting = int(h.offers) == 0
+            lit = int(h.offers) > 0
             height = STREET_HEIGHT * float(h.price) / top if priced else 42
             facts = [f"{kind} {int(h.id)}, {h.city}", _bhd(h.price) if priced else "No asking price yet",
                      f"{area:,.0f} m²" if pd.notna(h.area) else "Area not recorded",
-                     f"{count_label(int(h.completed), 'completed viewing')}, "
-                     + ("no offer yet" if waiting else count_label(int(h.offers), "offer"))]
-            classes = f"st-home st-{kind}{' lit' if waiting else ''}{'' if priced else ' noprice'}"
+                     count_label(int(h.completed), "completed viewing"),
+                     f"Lights on: {count_label(int(h.offers), 'offer')}" if lit else "Lights off: no offer yet"]
+            classes = f"st-home st-{kind}{' lit' if lit else ' off'}{'' if priced else ' noprice'}"
+            mark = f'<span class="st-mark">Home {int(h.id)}</span>' if h.id == story_home else ""
             buildings.append(
                 f'<div class="{classes}" tabindex="0" style="--h:{height:.0f}px; --i:{index}; flex-grow:{area:.0f};" '
-                f'aria-label="{escape(". ".join(facts))}"><b></b>'
+                f'aria-label="{escape(". ".join(facts))}"><b></b>{mark}'
                 f'<span class="st-tip"><strong>{escape(facts[0])}</strong><br>{"<br>".join(map(escape, facts[1:]))}</span></div>')
             index += 1
         prices = group["price"].dropna()
@@ -121,9 +137,9 @@ def street(homes):
         names.append(f'<div style="flex:{width:.0f} 1 0;"><strong>{len(group)} {plural.lower()}</strong>{span}</div>')
     lines = "".join(f'<span style="top:{STREET_HEIGHT * (1 - t / top):.0f}px"><i>{t // 1000}k</i></span>' for t in ticks)
     st.html(
-        f'{_STREET_CSS}<p class="st-key"><span style="--c:#F2B33D">Lights on: no offer yet</span>'
-        f'<span style="--c:#54808D">Lights off: has had an offer</span>'
-        f'<span style="--c:transparent; --b:var(--other)">Dashed: no asking price yet</span>'
+        f'{_STREET_CSS}<p class="st-key"><span style="--c:#F2B33D">Lights on: has had an offer</span>'
+        f'<span class="st-ring" style="--c:transparent; --b:2px solid var(--text)">Lights off, outline and ring: no offer yet</span>'
+        f'<span style="--c:transparent; --b:1px dashed var(--other)">Dashed: no asking price yet</span>'
         f'<em style="font-style:normal">Taller = higher asking price (BHD) · wider = larger area</em></p>'
         f'<div class="st-wrap" role="group" aria-label="One building per home, by type and asking price">'
         f'<div class="st-sky" style="height:{STREET_HEIGHT}px" aria-hidden="true">{lines}</div>'
@@ -150,7 +166,7 @@ _AREAS = {
     "Saar": (50.490, 26.202, "right"), "Janabiyah": (50.466, 26.180, "right"), "Isa Town": (50.540, 26.160, "right"),
     "Sanad": (50.590, 26.146, "right"), "Riffa": (50.553, 26.120, "right"), "Busaiteen": (50.610, 26.270, "left"),
     "Muharraq": (50.632, 26.254, "right"), "Hidd": (50.660, 26.222, "right"),
-    "Diyar Al Muharraq": (50.630, 26.313, "left"), "Amwaj Islands": (50.671, 26.296, "right"),
+    "Diyar Al Muharraq": (50.630, 26.313, "left"), "Amwaj Islands": (50.671, 26.296, "below"),
 }
 _FLAT = math.cos(math.radians(26.2))  # one degree of longitude is this much of a degree of latitude here
 
@@ -222,6 +238,52 @@ def record_pair(left, right, rows):
         for value, column, gap in ((a, a_column, ""), (b, b_column, ' class="st-gap"')):
             cells.append(f'<div{gap}><div class="st-value">{escape(str(value))}</div><div class="st-col">{escape(column)}</div></div>')
     st.html(f'{_PAIR_CSS}<div class="st-pair">{"".join(cells)}</div>')
+
+
+# --- One home through Bronze, Staging and Gold (Data Quality) --------------------------------
+
+_LAYER_CSS = """
+<style>
+.st-layers { display: grid; grid-template-columns: 8.5rem 1fr 1fr 1fr; margin: .6rem 0 0; font-family: var(--body); }
+.st-layers > div { min-width: 0; padding: .6rem 1rem; border-bottom: 1px solid var(--line); }
+.st-layers .st-what { padding-left: 0; color: var(--muted); font-size: .92rem; }
+.st-layers .st-lname { border-top: 3px solid transparent; color: var(--muted); font: 600 1.1rem/1.3 var(--head); word-spacing: .08em; }
+.st-layers .st-lname small { display: block; font: 400 .8rem/1.4 var(--body); word-spacing: 0; }
+.st-layers .st-value { color: var(--muted); font-size: 1rem; line-height: 1.35; overflow-wrap: anywhere; white-space: pre-wrap; }
+.st-layers .st-col { color: var(--muted); font-size: .78rem; line-height: 1.4; overflow-wrap: anywhere; }
+.st-layers .on { background: var(--raised); }
+.st-layers .on.st-lname { border-top-color: var(--accent); color: var(--text); }
+.st-layers .on .st-value { color: var(--text); font-weight: 500; }
+.st-layers .on .st-new { color: var(--accent-text); }
+.st-layers .st-none { font-style: italic; }
+@media (max-width: 760px) { .st-layers { grid-template-columns: 1fr; } .st-layers > div { padding-left: .6rem; }
+    .st-layers .st-corner, .st-layers .off { display: none; } .st-layers .st-what { padding: .8rem 0 0; border-bottom: none; } }
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes st-layer { from { opacity: .2; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+    .st-layers .on .st-value, .st-layers .on .st-col { animation: st-layer .32s ease-out backwards; animation-delay: calc(var(--i) * 25ms); }
+}
+</style>
+"""
+
+
+def layer_track(layers, rows, chosen):
+    """One home in the three layers of the warehouse, side by side, with the chosen layer in full colour.
+    layers are (key, name, note); rows are (what, {key: (value, where)}). A value that differs from the
+    layer before is marked; a missing value is shown as missing, never filled in."""
+    keys = [key for key, _, _ in layers]
+    cells = ['<div class="st-lname st-corner"></div>']
+    cells += [f'<div class="st-lname {"on" if key == chosen else "off"}">{escape(name)}<small>{escape(note)}</small></div>'
+              for key, name, note in layers]
+    for i, (what, values) in enumerate(rows):
+        cells.append(f'<div class="st-what">{escape(what)}</div>')
+        for at, key in enumerate(keys):
+            value, where = values.get(key, (None, ""))
+            before = values.get(keys[at - 1], (None, ""))[0] if at else value
+            css = "st-value st-none" if value is None else "st-value st-new" if value != before else "st-value"
+            shown = "not in this layer" if value is None else value
+            cells.append(f'<div class="{"on" if key == chosen else "off"}" style="--i:{i}"><div class="{css}">{escape(str(shown))}</div>'
+                         f'<div class="st-col">{escape(where)}</div></div>')
+    st.html(f'{_LAYER_CSS}<div class="st-layers">{"".join(cells)}</div>')
 
 
 # --- The pipeline channel (Data Quality) ----------------------------------------------------
