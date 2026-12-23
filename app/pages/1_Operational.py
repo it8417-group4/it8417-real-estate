@@ -4,8 +4,8 @@
 # A toggle shows one schema or both side by side for the equivalent tables (property vs unit,
 # agent vs realtor, viewing vs showing), with row counts, a caption on what differs, and the
 # view agency_listings.v_listing_activity (sql/06_views.sql).
-# Week 2 Task 7 adds the "Add a viewing" form at the bottom: the only write on this page. It uses
-# its own short-lived connection for one parameterized INSERT; every read stays read-only.
+# Week 2 Task 7 adds the "Add a viewing" form, under the listings it changes: the only write on this
+# page. It uses its own short-lived connection for one parameterized INSERT; every read stays read-only.
 # The connection string comes from st.secrets only (SUPABASE_POOLER_URL) and is never shown.
 import datetime as dt
 import sys
@@ -18,7 +18,8 @@ import psycopg2.errors
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
-from ui import apply_theme, card, count_label, insight, page_header, source, stat_strip  # noqa: E402
+from ui import (STORY_HOME, STORY_UNIT, apply_theme, card, count_label, insight, next_page,  # noqa: E402
+                page_header, source, stat_strip, stop_page, story)
 from visuals import record_pair  # noqa: E402
 
 st.set_page_config(page_title="Operational", page_icon=":material/window:", layout="wide")
@@ -33,6 +34,7 @@ page_header(
     "franchise_office describes the same business with other names, other keys and raw TEXT. Values are shown "
     "exactly as stored; cleaning happens later, in the ETL. Results are cached for 60 seconds.",
 )
+story(2, f"The agency lists the flat as home {STORY_HOME}. The franchise lists the same flat as unit {STORY_UNIT}, in its own words.")
 
 
 # --- Secrets and connection ----------------------------------------------------------------
@@ -52,14 +54,14 @@ def secret(name):
 URL = secret("SUPABASE_POOLER_URL")
 if not URL:
     st.warning("Supabase is not configured: set SUPABASE_POOLER_URL in the Streamlit secrets.")
-    st.stop()
+    stop_page()
 
 
 @st.cache_resource
 def get_connection():
     # One connection for the whole app, reused on every rerun: the session pooler allows only a
     # few connections. readonly=True makes PostgreSQL refuse any write on this connection (the
-    # Add a viewing form at the bottom opens its own connection for its single INSERT).
+    # Add a viewing form opens its own connection for its single INSERT).
     conn = psycopg2.connect(URL, sslmode="require", connect_timeout=10)
     conn.set_session(readonly=True, autocommit=True)
     return conn
@@ -174,8 +176,8 @@ ENTITIES = [  # (entity, agency_listings table, franchise_office table); None = 
     ("Prospect (buyer)", None, "prospect"),
 ]
 
-# One home held by both offices (property 1008 and unit 2008), with the first viewing of each (read-only).
-SAME_HOME_SQL = """
+# The home of the story, held by both offices, with the first viewing of each (read-only).
+SAME_HOME_SQL = f"""
     SELECT p.property_id, p.address, p.city, p.property_type, l.asking_price::text AS agency_price,
            a.full_name AS agency_agent, v.viewing_date::text AS viewing_date, v.offer_made::text AS agency_offer,
            u.unit_id, u.street_address, u.asking_price AS franchise_price, u.agent_name AS franchise_agent,
@@ -188,7 +190,7 @@ SAME_HOME_SQL = """
     CROSS JOIN franchise_office.unit AS u
     JOIN LATERAL (SELECT shown_at, offer_made FROM franchise_office.showing
                   WHERE unit_id = u.unit_id ORDER BY showing_id LIMIT 1) AS s ON TRUE
-    WHERE p.property_id = 1008 AND u.unit_id = 2008
+    WHERE p.property_id = {STORY_HOME} AND u.unit_id = {STORY_UNIT}
     LIMIT 1"""
 
 VIEW_SQL = "SELECT * FROM agency_listings.v_listing_activity ORDER BY listing_id"
@@ -236,7 +238,7 @@ def show_same_home():
     # One home that both offices hold, read live from both schemas and shown exactly as stored.
     df = run_query(SAME_HOME_SQL)
     if df.empty:
-        st.info("The example home is not in both schemas.")
+        st.info(f"Home {STORY_HOME} and unit {STORY_UNIT} are not in both schemas at the moment.")
         return
     r = df.iloc[0]
     record_pair(
@@ -290,23 +292,6 @@ with card("How do the two offices write down the same home?", feature=True):
     run_section(show_same_home)
 
 run_section(show_kpis)
-
-# The toggle controls the two sections below it.
-choice = st.segmented_control("Schema to compare", [AGENCY, FRANCHISE, BOTH], default=BOTH, required=True,
-                              help="Show one operational schema, or both next to each other.")
-schemas = [AGENCY, FRANCHISE] if choice == BOTH else [choice]
-
-with card("How many rows does each schema hold?"):
-    run_section(show_counts, schemas)
-    source("Supabase, row counts of the eight operational tables.")
-
-with card("Which tables hold the same business data?"):
-    for tab, pair in zip(st.tabs([p["tab"] for p in PAIRS]), PAIRS):
-        with tab:
-            st.caption(pair["differs"])
-            for column, schema in zip(st.columns(len(schemas)), schemas):
-                with column:
-                    run_section(show_table, schema, *pair[schema])
 
 with card("Which listings get the most viewings?"):
     run_section(show_view)
@@ -539,3 +524,25 @@ with card("Did a viewing just take place? Add it here"):
         "Databricks."
     )
     run_section(show_add_viewing)
+
+
+# --- The two schemas, table by table --------------------------------------------------------
+
+# The toggle controls the two sections below it.
+choice = st.segmented_control("Schema to compare", [AGENCY, FRANCHISE, BOTH], default=BOTH, required=True,
+                              help="Show one operational schema, or both next to each other.")
+schemas = [AGENCY, FRANCHISE] if choice == BOTH else [choice]
+
+with card("How many rows does each schema hold?"):
+    run_section(show_counts, schemas)
+    source("Supabase, row counts of the eight operational tables.")
+
+with card("Which tables hold the same business data?"):
+    for tab, pair in zip(st.tabs([p["tab"] for p in PAIRS]), PAIRS):
+        with tab:
+            st.caption(pair["differs"])
+            for column, schema in zip(st.columns(len(schemas)), schemas):
+                with column:
+                    run_section(show_table, schema, *pair[schema])
+
+next_page("pages/2_Data_Quality.py", "Data Quality", "How do two records become one clean home?")
