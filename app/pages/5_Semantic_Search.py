@@ -14,7 +14,8 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "vector"))
 from semantic_search import load_model, search  # noqa: E402  (import after the path is set)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
-from ui import apply_theme, card, insight, page_header, result_cards, source  # noqa: E402  (import after the path is set)
+from ui import (STORY_HOME, apply_theme, card, count_label, insight, next_page, page_header,  # noqa: E402
+                result_cards, source, stop_page, story)
 
 EXAMPLE_QUERY = "3-bedroom near the beach with a garden"
 # The example buttons under the search box: each fills the box and runs the same search.
@@ -28,6 +29,7 @@ page_header(
     "Write it the way you would say it. The search compares the meaning of your words with every home's "
     "description (MiniLM vectors in pgvector) and adds the price and the agent from agency_listings.",
 )
+story(6, f"A new buyer has never heard of home {STORY_HOME}. They only describe what they want. Will the search find it?")
 
 
 def secret(name):
@@ -37,7 +39,7 @@ def secret(name):
         return st.secrets[name]
     except Exception:
         st.error(f"{name} is not set in Streamlit secrets.")
-        st.stop()
+        stop_page()
 
 
 @st.cache_resource(show_spinner="Loading the search model...")
@@ -103,7 +105,7 @@ def match_detail(r):
     # City, type and bedrooms, then price and agent; missing values are left out.
     parts = [r["city"], r["property_type"]]
     if r["bedrooms"] is not None:
-        parts.append(f"{r['bedrooms']} bedrooms")
+        parts.append(count_label(r["bedrooms"], "bedroom"))
     parts.append("no listing price" if r["price"] is None else f"BHD {r['price']:,.0f}")
     if r["agent"] is not None:
         parts.append(f"agent {r['agent']}")
@@ -113,8 +115,9 @@ def match_detail(r):
 def show_results(results):
     # The matches as ranked cards with a score bar (best match first), then the full table.
     with card("Which homes match your search best?"):
+        rank = next((i for i, r in enumerate(results, start=1) if r["property_id"] == STORY_HOME), None)
         result_cards(((f"{r['property_id']} · {r['address']}", match_detail(r), r["similarity"], r["property_type"]) for r in results),
-                     "Search results")
+                     "Search results", marked=rank)
         best = results[0]
         text = f"Best match: **{best['property_id']} in {best['city']}**, {best['similarity']:.0%} similar"
         # The gap in whole points, from the rounded percentages that the page shows.
@@ -125,6 +128,8 @@ def show_results(results):
             text += f", level with {results[1]['property_id']}."
         else:
             text += f", {gap} point{'' if gap == 1 else 's'} ahead of the next."
+        text += (f" Home {STORY_HOME} from our story is number {rank}." if rank
+                 else f" Home {STORY_HOME} from our story is not among these {len(results)} results.")
         insight(text)
         with st.expander("The same results as a table"):
             st.dataframe(results_table(results), hide_index=True, width="stretch")
@@ -158,7 +163,7 @@ if search_clicked or st.session_state.pop("run_example", False):
         except Exception as e:
             # The first load downloads the weights, so it can fail on the network or on memory.
             st.error(f"The search model could not be loaded ({type(e).__name__}). Try again shortly.")
-            st.stop()
+            stop_page()
         try:
             with st.spinner("Searching..."):
                 results = cached_search(query.strip(), k, model)
@@ -170,3 +175,5 @@ if search_clicked or st.session_state.pop("run_example", False):
                 st.warning("No matching properties found. Have the descriptions been embedded?")
             else:
                 show_results(results)
+
+next_page("Home.py", "Home", "Every home on the street has a story like this one.", lead="Back to")

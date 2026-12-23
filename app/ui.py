@@ -13,13 +13,20 @@ SERIES_ROLES), so charts follow Light and Dark as well.
     with card("Are viewings picking up?"):   # a section: question, answer, chart, source
         st.altair_chart(chart_layout(chart))
         insight("**Slowing down** since October.")
+    next_page("pages/4_Buyer_Interest.py", "Buyer Interest", "What buyers say about it")
 """
 
+import datetime as dt
 import json
 import re
+import threading
+import time
 from html import escape
 
 import streamlit as st
+
+# The one real home that the pages follow: property 1006 at the agency, unit 2006 at the franchise.
+STORY_HOME, STORY_UNIT = 1006, 2006
 
 # --- Palette ---------------------------------------------------------------------------
 # Amber is the lit window: it goes only on the one item to look at, the main button and the
@@ -118,6 +125,18 @@ _CSS = f"""
 {_NAV_DATABASES}
 [data-testid="stSidebarNavLink"] p::after {{ font-size: .84em; font-weight: 400; color: {SIDEBAR_MUTED} !important; }}
 
+/* Database status under the page links: one line per database, always an icon and a word. */
+.ui-dbs {{ margin: 0; color: {SIDEBAR_TEXT}; font: 400 .88rem/1.35 {BODY_FONT}; }}
+.ui-dbs p {{ margin: 0 0 .45rem; font: 600 .98rem/1.4 {HEADING_FONT}; word-spacing: .08em; }}
+.ui-dbs ul {{ list-style: none; margin: 0 !important; padding: 0 !important; }}
+.ui-dbs li {{ display: flex; justify-content: space-between; gap: .5rem; margin: 0 !important; padding: .22rem 0 !important; font-size: .88rem; }}
+.ui-dbs li span:last-child {{ white-space: nowrap; }}
+.ui-dbs .ui-awake {{ color: {DARK["ok"]}; }} .ui-dbs .ui-asleep, .ui-dbs .ui-wait {{ color: {SIDEBAR_MUTED}; }} .ui-dbs .ui-error {{ color: {DARK["failed"]}; }}
+.ui-dbs .ui-when {{ margin: .3rem 0 0; color: {SIDEBAR_MUTED}; font: 400 .78rem/1.4 {BODY_FONT}; word-spacing: 0; }}
+.st-key-ui-dbs {{ gap: .15rem !important; }}
+.st-key-ui-dbs button {{ min-height: 0; padding: .15rem 0; color: {SIDEBAR_TEXT}; }}
+.st-key-ui-dbs button p {{ font-size: .82rem; }}
+
 /* Buttons: amber with dark text in both themes; the others are outlined. */
 button[data-testid^="stBaseButton-primary"] {{ background: {AMBER} !important; border-color: {AMBER} !important;
     transition: background .15s, transform .15s; }}
@@ -171,6 +190,14 @@ button[data-testid^="stBaseButton-secondary"]:hover *,
 .ui-head h1 {{ margin: 0; padding: 0; color: var(--text); font: 600 clamp(1.9rem, 1.1rem + 1.8vw, 2.9rem)/1.14 var(--head);
     word-spacing: .08em; text-wrap: balance; }}
 .ui-head .ui-sub {{ margin: .8rem 0 0; max-width: 68ch; color: var(--muted); font: 400 1rem/1.6 var(--body); }}
+/* The story: one line under the page title, and the link to the next page at the bottom. */
+.ui-story {{ margin: 0; max-width: 78ch; color: var(--text); font: 400 1.05rem/1.55 var(--body); }}
+.ui-story b {{ margin-right: .7rem; color: var(--accent-text); font: 600 1.05rem/1.4 var(--head); word-spacing: .08em; white-space: nowrap; }}
+.st-key-ui-next {{ margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }}
+.st-key-ui-next [data-testid="stPageLink"] a, .st-key-ui-next [data-testid="stPageLink"] a * {{ height: auto; overflow: visible; white-space: normal; text-overflow: clip; }}
+.ui-stop {{ margin: 0; color: var(--muted); font: 400 .88rem/1.5 var(--body); }}
+.ui-tag {{ display: inline-block; margin-left: .2rem; padding: .1rem .5rem; border: 1px solid var(--accent); border-radius: 4px;
+    color: var(--accent-text); font: 500 .8rem/1.4 var(--body); vertical-align: middle; word-spacing: 0; }}
 .ui-insight {{ margin: 0; max-width: 72ch; color: var(--text); font: 400 1rem/1.55 var(--body); }}
 .ui-insight strong {{ font-weight: 600; }}
 .ui-source {{ overflow-wrap: anywhere; margin: .4rem 0 0; color: var(--muted); font: 400 .8rem/1.5 var(--body); max-width: 95ch; }}
@@ -223,8 +250,13 @@ button[data-testid^="stBaseButton-secondary"]:hover *,
     .ui-stats {{ column-gap: 1rem; }} .ui-stats > div {{ flex-basis: 40%; border-left: none; padding: 0; }} }}
 /* Before labels start to touch, two charts side by side go under each other, and the links go under the title (Home). */
 @media (max-width: 1100px) {{ .st-key-ui-hero [data-testid="stHorizontalBlock"], [class*="st-key-ui-pair-"] [data-testid="stHorizontalBlock"] {{ flex-wrap: wrap; }}
+    .st-key-ui-stops [data-testid="stHorizontalBlock"] {{ flex-wrap: wrap; }} .st-key-ui-stops [data-testid="stColumn"] {{ flex: 1 1 30%; min-width: 13rem; }}
     .st-key-ui-hero [data-testid="stColumn"] {{ flex: 1 1 40%; min-width: 11rem; }} .st-key-ui-hero [data-testid="stColumn"]:first-child {{ flex-basis: 100%; }}
     [class*="st-key-ui-pair-"] [data-testid="stColumn"] {{ flex: 1 1 100%; min-width: 100%; }} }}
+
+/* A chart drawn before the web font arrives measures its labels too short; let them reach into the
+   margin instead of cutting their first letters. */
+[data-testid="stVegaLiteChart"] svg {{ overflow: visible; }}
 
 /* Motion: once per load, under 600 ms, and none with prefers-reduced-motion. */
 @media (prefers-reduced-motion: no-preference) {{
@@ -409,6 +441,228 @@ def apply_theme():
         st.sidebar.html(_TOGGLE, unsafe_allow_javascript=True)
     except Exception:  # a Streamlit without this option: no toggle, the app menu still works
         pass
+    with st.sidebar:
+        _database_status()
+
+
+# --- Are the four databases awake? (sidebar, every page) -------------------------------------
+# The checks run in background threads, so a page never waits for them: it shows the last result at
+# once and end_page() fills in the new one when the page itself is ready. The result is shared by all
+# visitors for STATUS_TTL seconds. Databricks is asked only for the state of its SQL warehouse (a REST
+# call), which neither wakes the warehouse nor uses its quota.
+
+STATUS_TTL = 300        # seconds between two checks
+STATUS_TTL_ASLEEP = 45  # sooner when something was not awake, because the page may just have woken it
+STATUS_LIMIT = 15       # a check that has not answered after this many seconds counts as an error
+DATABASES = ("PostgreSQL", "Databricks", "MongoDB", "pgvector")
+BAHRAIN = dt.timezone(dt.timedelta(hours=3))  # UTC+3 all year
+
+
+@st.cache_resource(show_spinner=False)
+def _status_store():
+    # One dict for the whole app: name -> (state, note), when the checks started and when they ended.
+    return {"lock": threading.Lock(), "states": {}, "started": 0.0, "checked": 0.0, "waiting": set()}
+
+
+def _setting(*path):
+    # A secret, or None if it is missing or still a "<placeholder>". Values are never shown.
+    try:
+        value = st.secrets
+        for key in path:
+            value = value[key]
+    except Exception:
+        return None
+    return None if not value or str(value).startswith("<") else str(value)
+
+
+def _check_supabase(url, answer):
+    # PostgreSQL and pgvector live in the same Supabase database: one connection, one small read each.
+    import psycopg2
+    names = {"PostgreSQL": "agency_listings.property", "pgvector": "vector_store.property_embeddings"}
+    try:
+        conn = psycopg2.connect(url, sslmode="require", connect_timeout=6)
+    except Exception as e:
+        # The pooler does not know a paused project any more; every other failure is an error.
+        paused = "not found" in str(e).lower()
+        for name in names:
+            answer(name, "Asleep" if paused else "Error", type(e).__name__)
+        return
+    try:
+        conn.set_session(readonly=True, autocommit=True)
+        for name, table in names.items():
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("SET statement_timeout = 6000")
+                    cur.execute(f"SELECT 1 FROM {table} LIMIT 1")
+                    cur.fetchone()
+                answer(name, "Awake")
+            except Exception as e:
+                answer(name, "Error", type(e).__name__)
+    finally:
+        conn.close()
+
+
+def _check_databricks(host, warehouse_id, token, answer):
+    import requests
+    try:
+        reply = requests.get(f"https://{host.removeprefix('https://').removeprefix('http://').rstrip('/')}"
+                             f"/api/2.0/sql/warehouses/{warehouse_id}",
+                             headers={"Authorization": f"Bearer {token}"}, timeout=10)
+        reply.raise_for_status()
+        state = reply.json().get("state", "")
+        if state == "RUNNING":
+            answer("Databricks", "Awake")
+        elif state in ("STOPPED", "STOPPING", "STARTING"):
+            answer("Databricks", "Asleep", "the SQL warehouse starts by itself when a page needs it")
+        else:
+            answer("Databricks", "Error", "unexpected state")
+    except Exception as e:
+        answer("Databricks", "Error", type(e).__name__)
+
+
+def _check_mongodb(uri, answer):
+    from pymongo import MongoClient
+    try:
+        client = MongoClient(uri, serverSelectionTimeoutMS=6000, connectTimeoutMS=6000, socketTimeoutMS=6000)
+        try:
+            client["real_estate"]["property_interest"].find_one({}, {"_id": 1})
+            answer("MongoDB", "Awake")
+        finally:
+            client.close()
+    except Exception as e:
+        answer("MongoDB", "Error", type(e).__name__)
+
+
+def _start_checks(force=False):
+    """Start the checks in the background if the last result is too old. Returns at once."""
+    store, now = _status_store(), time.time()
+    with store["lock"]:
+        if store["waiting"] and now - store["started"] < STATUS_LIMIT:
+            return  # still running
+        fine = all(store["states"].get(name, ("",))[0] == "Awake" for name in DATABASES)
+        if not force and store["checked"] and now - store["checked"] < (STATUS_TTL if fine else STATUS_TTL_ASLEEP):
+            return
+        store["started"], store["waiting"] = now, set(DATABASES)
+        run = now  # an answer of an older, slower check is ignored
+
+    def answer(name, state, note=""):
+        with store["lock"]:
+            if store["started"] != run:
+                return
+            store["states"][name] = (state, note)
+            store["waiting"].discard(name)
+            if not store["waiting"]:
+                store["checked"] = time.time()
+
+    url, uri = _setting("SUPABASE_POOLER_URL"), _setting("MONGODB_URI")
+    host, warehouse_id, token = (_setting("databricks", key) for key in ("host", "warehouse_id", "token"))
+    jobs = [(_check_supabase, (url,), ("PostgreSQL", "pgvector")), (_check_mongodb, (uri,), ("MongoDB",)),
+            (_check_databricks, (host, warehouse_id, token), ("Databricks",))]
+    for check, values, names in jobs:
+        if all(values):
+            threading.Thread(target=check, args=(*values, answer), daemon=True).start()
+        else:
+            for name in names:
+                answer(name, "Error", "not configured")
+
+
+def _wait_for_checks(seconds):
+    # Wait until every database has answered, but no longer than this many seconds.
+    store, end = _status_store(), time.time() + seconds
+    while store["waiting"] and time.time() < end:
+        time.sleep(0.1)
+    with store["lock"]:
+        if store["waiting"] and time.time() - store["started"] >= STATUS_LIMIT:
+            for name in store["waiting"]:
+                store["states"][name] = ("Error", "no answer in time")
+            store["waiting"], store["checked"] = set(), time.time()
+
+
+def _status_html():
+    store = _status_store()
+    with store["lock"]:
+        states, checked = dict(store["states"]), store["checked"]
+    looks = {"Awake": ("ui-awake", "&#10003;"), "Asleep": ("ui-asleep", "&#9790;"), "Error": ("ui-error", "&#10005;")}
+    rows = []
+    for name in DATABASES:
+        state, note = states.get(name, ("Checking", ""))
+        css, icon = looks.get(state, ("ui-wait", "&#8230;"))
+        title = f' title="{escape(note)}"' if note else ""
+        rows.append(f'<li{title}><span>{name}</span><span class="{css}"><span aria-hidden="true">{icon}</span> {state}</span></li>')
+    when = f"Last checked {dt.datetime.fromtimestamp(checked, BAHRAIN):%H:%M}" if checked else "First check is running"
+    return (f'<div class="ui-dbs"><p>Are the databases awake?</p><ul>{"".join(rows)}</ul>'
+            f'<div class="ui-when">{when}</div></div>')
+
+
+@st.fragment
+def _database_status():
+    # A fragment: "Check again" refreshes these lines only and leaves the page as it is.
+    with st.container(key="ui-dbs"):
+        place = st.empty()
+        again = st.button("Check again", icon=":material/refresh:", type="tertiary", key="ui_check_databases",
+                          help="Checks the four databases now. Otherwise they are checked every few minutes.")
+        _start_checks(force=again)
+        place.html(_status_html())
+        if again:
+            _wait_for_checks(12)
+            place.html(_status_html())
+    ctx = _run_context()
+    if ctx is not None:
+        ctx._ui_status = place
+
+
+def _look_again_at_databricks():
+    # The page itself may have woken the warehouse after the check, so ask for its state once more.
+    store = _status_store()
+    values = [_setting("databricks", key) for key in ("host", "warehouse_id", "token")]
+    if store["states"].get("Databricks", ("",))[0] != "Asleep" or not all(values):
+        return False
+
+    def answer(name, state, note=""):
+        with store["lock"]:
+            store["states"][name] = (state, note)
+
+    _check_databricks(*values, answer)
+    return True
+
+
+def end_page():
+    """Show the finished database checks in the sidebar. next_page() calls it, so a page needs it only
+    before st.stop(). It runs after the content, so the content never waits for a check."""
+    place = getattr(_run_context(), "_ui_status", None)
+    if place is None:
+        return
+    waited = bool(_status_store()["waiting"])
+    if waited:
+        _wait_for_checks(12)
+    if _look_again_at_databricks() or waited:
+        place.html(_status_html())
+
+
+def stop_page():
+    """st.stop() that still shows the database status, for a page that cannot go on."""
+    end_page()
+    st.stop()
+
+
+# --- The story ------------------------------------------------------------------------------
+
+STORY_PAGES = 6
+
+
+def story(part, text, place=None):
+    """The story line of a page: which part of the story of home 1006 this is, and one short sentence.
+    Returns its place, so a page can add a live fact later: story(4, "...", place)."""
+    place = place or st.empty()
+    place.html(f'<p class="ui-story"><b>Home {STORY_HOME}, part {part} of {STORY_PAGES}</b>{escape(str(text))}</p>')
+    return place
+
+
+def next_page(path, name, text, lead="Next:"):
+    """The link at the bottom of a page that carries the story on, then the database status."""
+    with st.container(key="ui-next"):
+        st.page_link(path, label=f"{lead} **{name}**. {text}", icon=":material/arrow_forward:")
+    end_page()
 
 
 def _run_context():
@@ -512,14 +766,15 @@ TYPE_ICONS = {
 }
 
 
-def result_cards(rows, name):
+def result_cards(rows, name, marked=None):
     """Search results, best first. rows are (title, detail, score, property type) tuples with the
     score from 0 to 1; each row shows it as a bar and as a percentage, so it reads without colour.
-    name labels the list for screen readers."""
+    name labels the list for screen readers; marked is the rank of the home of the story, if it is there."""
+    tag = "<span class='ui-tag'>the home in our story</span>"
     items = "".join(
         f'<li class="ui-result{" ui-best" if rank == 1 else ""}">'
         f'<span class="ui-type" aria-hidden="true" style="--icon:{escape(TYPE_ICONS.get(kind, TYPE_ICONS["Villa"]))}"></span>'
-        f'<div><h4>{escape(str(title))}</h4><p class="ui-detail">{escape(str(detail))}</p></div>'
+        f'<div><h4>{escape(str(title))}{" " + tag if rank == marked else ""}</h4><p class="ui-detail">{escape(str(detail))}</p></div>'
         f'<div class="ui-score">Match {float(score):.0%}<div class="ui-track" aria-hidden="true">'
         f'<span style="width:{max(0.0, min(1.0, float(score))) * 100:.1f}%"></span></div></div></li>'
         for rank, (title, detail, score, kind) in enumerate(rows, start=1)
@@ -625,18 +880,6 @@ def short_home(property_id, address):
 def count_label(n, word):
     """"1 comment", "0 comments", "2 ratings": singular only for exactly one."""
     return f"{n} {word}" if n == 1 else f"{n} {word}s"
-
-
-def status_dot(ok):
-    """HTML for a health check's status: a green tick when ok and a red cross
-    when not, so the state never depends on colour alone. Use it inside st.html
-    or st.markdown(..., unsafe_allow_html=True)."""
-    colour, symbol, state = (_both("ok"), "&#10003;", "OK") if ok else (_both("failed"), "&#10005;", "Failed")
-    return (
-        f'<span role="img" aria-label="{state}" title="{state}" style="display:inline-block; '
-        f"min-width:1em; margin-right:.375rem; color:{colour}; font-weight:700; "
-        f'text-align:center;">{symbol}</span>'
-    )
 
 
 def _altair():

@@ -79,31 +79,34 @@ flowchart LR
         S3["MongoDB<br/>real_estate.property_interest"]
         S4["Databricks<br/>staging.etl_step_log · excluded_columns · dq_checks<br/>bronze.etl_load_log"]
         S5["Databricks row counts<br/>bronze 8 tables · staging.stg_viewing<br/>gold.fact_viewing · last staging.etl_step_log run"]
-        S6["Databricks<br/>bronze.agency_listings__property"]
-        S7["Databricks<br/>gold.fact_viewing by gold.dim_office"]
+        S6["Databricks, home 1006 in three layers<br/>bronze tables · staging tables · gold star"]
+        S7["Databricks gold<br/>fact_viewing with its dimensions"]
     end
 
     subgraph PAGES["Streamlit pages on Community Cloud"]
-        H["Home.py · S5<br/>row-count check of all four databases"]
+        H["Home.py · S5<br/>street of homes from gold, story of home 1006"]
         P1["1_Operational · S1<br/>schema toggle, listing view, Add a viewing"]
-        P2["2_Data_Quality · S2<br/>ETL logs and tests"]
+        P2["2_Data_Quality · S2<br/>ETL logs and tests, one home through three layers"]
         P3["3_Warehouse · S3<br/>Sync now runs sama_sync_now via Jobs API<br/>row counts before and after · viewings by office"]
         P4["4_Buyer_Interest · S4<br/>writes comments and favourites to MongoDB"]
         P5["5_Semantic_Search · S5<br/>local MiniLM search, enriched"]
+        SB["Sidebar of every page (ui.py)<br/>is each database awake?"]
     end
 
     S1 --> P1
     S1 --> P4
     S1 --> P5
-    S1 --> H
+    S1 -.-> SB
     S2 --> P5
-    S2 --> H
+    S2 -.-> SB
     S3 --> P4
-    S3 --> H
+    S3 -.-> SB
     S4 --> P2
     S5 --> P3
-    S6 --> H
+    S6 --> P2
     S7 --> P3
+    S7 --> H
+    S7 -.->|"warehouse state only"| SB
 ```
 
 ## One line per flow

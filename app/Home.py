@@ -1,24 +1,19 @@
-# Entry page of the Streamlit app: key numbers and charts for website users, then a live
-# health check for all four databases. Each check connects, counts the rows of one table, and
-# times the round trip. The charts read gold (Databricks) and MongoDB, each cached with its own
-# error message, so the page still loads if a database is asleep.
+# Entry page of the Streamlit app: the street of homes, the key numbers, two charts about price and
+# the stops of the story of home 1006. The charts read gold (Databricks), each cached with its own
+# error message, so the page still loads if the warehouse is asleep. The live check of the four
+# databases is in the sidebar of every page (app/ui.py).
 # Secrets come from st.secrets only (Streamlit Cloud settings, or .streamlit/secrets.toml locally).
 import sys
-import time
-from datetime import datetime
-from html import escape
 from pathlib import Path
 
 import altair as alt
 import pandas as pd
-import psycopg2
 import streamlit as st
 from databricks import sql as databricks_sql
-from pymongo import MongoClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # app/, where the shared ui.py lives
-from ui import (apply_theme, card, chart_layout, count_label, highlight, insight, label,  # noqa: E402
-                page_header, ranked_list, series, short_home, source, stat_strip, status_dot, value_labels)
+from ui import (STORY_HOME, apply_theme, card, chart_layout, highlight, insight, label, next_page,  # noqa: E402
+                page_header, series, short_home, source, stat_strip, story, value_labels)
 from visuals import area_map, street  # noqa: E402
 
 st.set_page_config(page_title="IT8417 Real Estate", page_icon=":material/window:", layout="wide")
@@ -33,6 +28,7 @@ with intro:
         "One dashboard over four databases: Supabase PostgreSQL (listings and viewings), Databricks "
         "(warehouse), MongoDB Atlas (buyer interest) and pgvector (semantic search).",
     )
+    story(1, "One flat in Amwaj, listed by two offices. Can our four databases tell its whole story? Follow it page by page.")
 with buyers:
     label("I want a home")
     st.page_link("pages/5_Semantic_Search.py", label="Describe a home", icon=":material/search:")
@@ -60,102 +56,9 @@ def secret(*path):
     return value
 
 
-# --- Checks --------------------------------------------------------------------------------
-# Each check returns a small dict and never raises: any error becomes {"ok": False, ...}
-# holding only the error TYPE, because messages can contain the host or user name.
-# Results are cached for 60 s, so reruns (every click on the page) do not reconnect.
-
-def result(ok, count=None, ms=None, message=""):
-    return {"ok": ok, "count": count, "ms": ms, "message": message,
-            "checked_at": datetime.now().strftime("%H:%M:%S")}
-
-
-def timed(fn):
-    # Run fn() and return (its value, elapsed milliseconds).
-    start = time.perf_counter()
-    value = fn()
-    return value, round((time.perf_counter() - start) * 1000)
-
-
-def postgres_count(url, table):
-    # Short-lived connection: open, count, close (the session pooler has few slots).
-    conn = psycopg2.connect(url, sslmode="require", connect_timeout=5)
-    try:
-        with conn.cursor() as cur:
-            cur.execute(f"SELECT count(*) FROM {table}")
-            return cur.fetchone()[0]
-    finally:
-        conn.close()
-
-
-@st.cache_data(ttl=60, show_spinner=False)
-def check_supabase(url):
-    try:
-        count, ms = timed(lambda: postgres_count(url, "agency_listings.property"))
-        return result(True, count, ms)
-    except Exception as e:
-        return result(False, message=type(e).__name__)
-
-
-@st.cache_data(ttl=60, show_spinner=False)
-def check_pgvector(url):
-    # Same Supabase database, different schema: the embeddings written by vector/01_embed_properties.py.
-    try:
-        count, ms = timed(lambda: postgres_count(url, "vector_store.property_embeddings"))
-        return result(True, count, ms)
-    except Exception as e:
-        return result(False, message=type(e).__name__)
-
-
-def databricks_count(host, http_path, token):
-    # server_hostname must be the bare host, so strip "https://" if the secret includes it
-    # (the Warehouse page uses the full URL form). A stopped serverless warehouse can take
-    # up to a minute to start, so the connector may retry for up to 60 s.
-    hostname = host.removeprefix("https://").removeprefix("http://").rstrip("/")
-    with databricks_sql.connect(
-        server_hostname=hostname,
-        http_path=http_path,
-        access_token=token,
-        _retry_stop_after_attempts_duration=60,
-    ) as conn, conn.cursor() as cur:
-        cur.execute("SELECT count(*) FROM real_estate.bronze.agency_listings__property")
-        return cur.fetchone()[0]
-
-
-@st.cache_data(ttl=60, show_spinner=False)
-def check_databricks(host, http_path, token):
-    try:
-        count, ms = timed(lambda: databricks_count(host, http_path, token))
-        return result(True, count, ms)
-    except Exception as e:
-        return result(False, message=type(e).__name__)
-
-
-def mongo_count(uri):
-    # serverSelectionTimeoutMS: give up after 5 s if no Atlas server answers.
-    client = MongoClient(uri, serverSelectionTimeoutMS=5000)
-    try:
-        return client["real_estate"]["property_interest"].count_documents({})
-    finally:
-        client.close()
-
-
-@st.cache_data(ttl=60, show_spinner=False)
-def check_mongodb(uri):
-    try:
-        count, ms = timed(lambda: mongo_count(uri))
-        return result(True, count, ms)
-    except Exception as e:
-        return result(False, message=type(e).__name__)
-
-
-CHECK_FUNCTIONS = (check_supabase, check_databricks, check_mongodb, check_pgvector)
-
-
-# --- Charts: gold and MongoDB reads ----------------------------------------------------------
+# --- Charts: gold reads ----------------------------------------------------------------------
 
 GOLD = "real_estate.gold"
-WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 KPI_SQL = f"""
 SELECT
@@ -204,15 +107,6 @@ GROUP BY CAST(date_trunc('WEEK', d.full_date) AS DATE), o.office_name
 # A shape per property type, so the scatter reads without colour.
 TYPE_SHAPES = {"Apartment": "circle", "Villa": "square", "Townhouse": "triangle-up", "Penthouse": "diamond"}
 
-WEEKDAY_SQL = f"""
-SELECT d.weekday_name, count(*) AS viewings
-FROM {GOLD}.fact_viewing f
-JOIN {GOLD}.dim_date d ON d.date_key = f.date_key
-WHERE f.viewing_status = 'Completed'
-GROUP BY d.weekday_name
-"""
-
-
 @st.cache_data(ttl=300, show_spinner=False)
 def gold_query(sql, host, http_path, token):
     # One gold query as a DataFrame, cached for 5 minutes. Errors are never cached.
@@ -226,22 +120,6 @@ def gold_query(sql, host, http_path, token):
         cur.execute(sql)
         columns = [col[0] for col in cur.description]
         return pd.DataFrame([list(row) for row in cur.fetchall()], columns=columns)
-
-
-@st.cache_data(ttl=60, show_spinner=False)
-def watched_properties(uri):
-    # Favourites and comment counts per property from MongoDB property_interest.
-    client = MongoClient(uri, serverSelectionTimeoutMS=5000)
-    try:
-        docs = client["real_estate"]["property_interest"].find(
-            {}, {"address": 1, "favorites": 1, "buyer_comments": 1})
-        rows = [{"property_id": d["_id"], "home": short_home(d["_id"], d.get("address")),
-                 "address": d.get("address", ""),
-                 "favourites": int(d.get("favorites") or 0),
-                 "comments": len(d.get("buyer_comments") or [])} for d in docs]
-    finally:
-        client.close()
-    return pd.DataFrame(rows, columns=["property_id", "home", "address", "favourites", "comments"])
 
 
 def gold_ready():
@@ -273,17 +151,20 @@ def show_street():
     df["area"] = df["area"].astype(float)
     df["price"] = df["price"].astype(float)
     waiting = df[df["offers"] == 0]
-    street(df)
+    street(df, story_home=STORY_HOME)
+    text = f"**{len(df) - len(waiting)} of {len(df)} homes** have had an offer: their lights are on."
     if waiting.empty:
-        insight("Every home has had an offer.")
+        text += " No home is still waiting."
     else:
+        text += f" {len(waiting)} are still dark."
         priced = waiting[waiting["price"].notna()].sort_values(["price", "id"])
-        text = f"**{len(waiting)} of {len(df)} homes** still have their lights on: no offer yet."
         if len(priced):
             low = priced.iloc[0]
-            text += (f" The lowest price among them is {low['type'].lower()} {int(low['id'])} in {low['city']}, "
+            text += (f" The lowest price among those is {low['type'].lower()} {int(low['id'])} in {low['city']}, "
                      f"BHD {low['price']:,.0f}.")
-        insight(text)
+    if STORY_HOME not in set(df["id"]):
+        text += f" Home {STORY_HOME} is not in the warehouse at the moment."
+    insight(text)
     no_area = int((df["price"].notna() & df["area"].isna()).sum())
     source("gold.dim_property and fact_viewing (Databricks), agency and franchise with duplicates merged. An offer "
            "counts when it was made at a Completed viewing."
@@ -341,29 +222,6 @@ def show_map():
            + (f" Not on the map: {', '.join(missing)}." if missing else ""))
 
 
-def show_weekdays():
-    if not gold_ready():
-        raise RuntimeError("not configured")
-    df = gold_query(WEEKDAY_SQL, db_host, db_path, db_token)
-    # weekday_name is text, so set the calendar order explicitly (Monday to Sunday).
-    df = (df.set_index("weekday_name")["viewings"].reindex(WEEKDAYS, fill_value=0)
-          .astype(int).rename_axis("weekday").reset_index())
-    busiest = df.loc[df["viewings"].idxmax(), "weekday"]
-    quietest = df.loc[df["viewings"].idxmin()]
-    bars = alt.Chart(df).mark_bar(cornerRadiusEnd=2).encode(
-        x=alt.X("weekday:N", title="Weekday", sort=WEEKDAYS,
-                  scale=alt.Scale(paddingInner=0.45, paddingOuter=0.2), axis=alt.Axis(labelAngle=0, labelExpr="slice(datum.label, 0, 3)")),  # Mon, Tue, ...
-        y=alt.Y("viewings:Q", title="Viewings (count)", axis=alt.Axis(tickMinStep=1, tickCount=4)),
-        tooltip=[alt.Tooltip("weekday:N", title="Weekday"), alt.Tooltip("viewings:Q", title="Viewings")],
-    )
-    labels = value_labels(bars, baseline="bottom", dy=-4).encode(text="viewings:Q")
-    st.altair_chart(chart_layout(highlight(bars, "weekday", busiest) + labels))
-    insight(f"**{busiest}** is the busiest day ({count_label(int(df['viewings'].max()), 'viewing')}); "
-            f"{quietest['weekday']} is the quietest ({int(quietest['viewings'])}).")
-    source("gold.fact_viewing and dim_date (Databricks), Completed viewings. Live data, including "
-           "test viewings; report counts use the 23 Nov reference run.")
-
-
 def show_space_for_money():
     # One dot per home: area against asking price. The dashed line is the median price per m²,
     # so a home under it gives more space for the money; the best value is the one lit dot.
@@ -402,31 +260,11 @@ def show_space_for_money():
              + median_label + best_label).properties(height=390)
     st.altair_chart(chart_layout(chart))
     below = 100 * (1 - best["price_m2"] / median)
-    insight(f"Best value: **{best['property_type'].lower()} {best['canonical_property_id']} in {best['city']}**, "
-            f"{best['area_sqm']:,.0f} m² for BHD {best['asking_price']:,.0f} (BHD {best['price_m2']:,.0f} per m², "
-            f"{below:.0f}% below the median). Homes under the dashed line give more space for the money.")
-    source(f"gold.dim_property (Databricks): {len(df)} homes with an asking price and an area. "
-           "Dashed line: the median asking price per m².")
-
-
-def show_watched():
-    if not mongo_uri:
-        raise RuntimeError("not configured")
-    df = watched_properties(mongo_uri)
-    # Only homes with at least one favourite or comment. Top 4 by buyer interest (favourites +
-    # comments), ties by favourites; the bar shows the same total, so no listed home has an empty bar.
-    df = df[(df["favourites"] > 0) | (df["comments"] > 0)]
-    if df.empty:
-        st.info("No favourites or comments yet.")
-        return
-    df = df.assign(interest=df["favourites"] + df["comments"])
-    df = df.sort_values(["interest", "favourites", "property_id"], ascending=[False, False, True]).head(4)
-    ranked_list(((r.home, f"♥ {int(r.favourites)} · {count_label(int(r.comments), 'comment')}", r.interest)
-                 for r in df.itertuples()), "Homes buyers are watching")
-    top = df.iloc[0]
-    insight(f"**{top['home']}** has the most buyer interest: ♥ {int(top['favourites'])} and "
-            f"{count_label(int(top['comments']), 'comment')}. Ranked by favourites plus comments.")
-    source("MongoDB Atlas, property_interest (favourites and buyer comments).")
+    insight(f"For the money, **{best['property_type'].lower()} {best['canonical_property_id']} in {best['city']}**: "
+            f"{best['area_sqm']:,.0f} m² for BHD {best['asking_price']:,.0f}.")
+    source(f"gold.dim_property (Databricks): {len(df)} homes with an asking price and an area. Dashed line: the median "
+           f"asking price per m². A home under it gives more space for the money; {best['canonical_property_id']} is "
+           f"{below:.0f}% below it.")
 
 
 def chart_section(question, show_fn, source):
@@ -442,63 +280,31 @@ def chart_section(question, show_fn, source):
 
 # --- Page ----------------------------------------------------------------------------------
 
-supabase_url = secret("SUPABASE_POOLER_URL")
 db_host = secret("databricks", "host")
 db_path = secret("databricks", "http_path")
 db_token = secret("databricks", "token")
-mongo_uri = secret("MONGODB_URI")
-NOT_CONFIGURED = result(False, message="not configured")
 
-chart_section("Which homes are still waiting for an offer?", show_street, "the warehouse")
+chart_section("Which homes have an offer?", show_street, "the warehouse")
 show_kpis()
 st.space("small")
-map_col, value_col = st.container(key="ui-pair-1").columns([1, 1.25], gap="large")
+# Two charts of the same size: what a square metre costs by area, and which home gives the most space.
+map_col, value_col = st.container(key="ui-pair-1").columns(2, gap="large")
 with map_col:
     chart_section("Where does a square metre cost least?", show_map, "the warehouse")
 with value_col:
-    chart_section("Which homes give the most space for the money?", show_space_for_money, "the warehouse")
-weekday_col, watched_col = st.container(key="ui-pair-2").columns([1.25, 1], gap="large")
-with weekday_col:
-    chart_section("When do buyers come to view?", show_weekdays, "the warehouse")
-with watched_col:
-    chart_section("Which homes are buyers watching?", show_watched, "MongoDB")
+    chart_section("Which homes give the most space?", show_space_for_money, "the warehouse")
 
-checks = card("Are the four databases awake?", feature=True)
-# Clearing the cache before the checks below run forces fresh connections on this rerun.
-if checks.button("Re-run checks"):
-    for fn in CHECK_FUNCTIONS:
-        fn.clear()
+STOPS = [  # (page, name, what the home does there)
+    ("pages/1_Operational.py", "Operational", "Two offices write down the same home in two ways."),
+    ("pages/2_Data_Quality.py", "Data Quality", "The two records are cleaned and become one."),
+    ("pages/3_Warehouse.py", "Warehouse", "The manager sees what its viewings mean."),
+    ("pages/4_Buyer_Interest.py", "Buyer Interest", "Buyers say what they think of it."),
+    ("pages/5_Semantic_Search.py", "Semantic Search", "A new buyer finds it by describing it."),
+]
+with card(f"Where does home {STORY_HOME} go from here?"):
+    for number, (column, (path, name, text)) in enumerate(zip(st.container(key="ui-stops").columns(5, gap="medium"), STOPS), start=2):
+        with column:
+            st.page_link(path, label=f"{number}. **{name}**")
+            st.html(f'<p class="ui-stop">{text}</p>')
 
-
-def show(column, name, what, res):
-    # One small check: a tick with the row count and time, or a cross with "not configured" /
-    # the error type, so the state never depends on colour alone.
-    if res["ok"]:
-        detail = f"{what}, {res['count']} rows in {res['ms']} ms (checked {res['checked_at']})"
-    else:
-        detail = f"{what}, failed ({res['message']})"
-    column.html(f'<p class="ui-insight">{status_dot(res["ok"])}<strong>{escape(name)}</strong></p>'
-                f'<p class="ui-source">{escape(detail)}</p>')
-
-
-# Checks run one after another; each has its own try/except inside, so one failing
-# database never hides or breaks the others.
-check_columns = checks.columns(4)
-with checks, st.spinner("Checking Supabase PostgreSQL..."):
-    res = check_supabase(supabase_url) if supabase_url else NOT_CONFIGURED
-show(check_columns[0], "Supabase PostgreSQL", "agency_listings", res)
-
-with checks, st.spinner("Checking Databricks (the SQL warehouse may need up to a minute to start)..."):
-    res = check_databricks(db_host, db_path, db_token) if db_host and db_path and db_token else NOT_CONFIGURED
-show(check_columns[1], "Databricks SQL warehouse", "bronze.agency_listings__property", res)
-
-with checks, st.spinner("Checking MongoDB Atlas..."):
-    res = check_mongodb(mongo_uri) if mongo_uri else NOT_CONFIGURED
-show(check_columns[2], "MongoDB Atlas", "property_interest", res)
-
-with checks, st.spinner("Checking pgvector..."):
-    res = check_pgvector(supabase_url) if supabase_url else NOT_CONFIGURED
-show(check_columns[3], "pgvector (Supabase)", "vector_store.property_embeddings", res)
-
-checks.caption("Results are cached for 60 seconds. Times are measured when a check actually runs "
-           "(connect + count), so a cached result shows the time of its original check.")
+next_page("pages/1_Operational.py", "Operational", "How do two offices write down one home?")

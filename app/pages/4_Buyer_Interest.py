@@ -8,8 +8,8 @@ import psycopg2
 from pymongo import MongoClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
-from ui import (apply_theme, card, count_label, insight, label, page_header, ranked_list,  # noqa: E402
-                short_home, source, stat_strip)
+from ui import (STORY_HOME, apply_theme, card, count_label, insight, label, next_page,  # noqa: E402
+                page_header, ranked_list, short_home, source, stat_strip, stop_page, story)
 from visuals import quotes  # noqa: E402
 
 st.set_page_config(page_title="Buyer Interest", page_icon=":material/window:", layout="wide")
@@ -17,6 +17,7 @@ apply_theme()
 
 page_header("For home buyers", "Which homes do buyers love?",
             "The facts of each home come from PostgreSQL; the favourites, comments and ratings are what buyers added in MongoDB.")
+story_place = story(5, "The numbers say how often this home was viewed. Here is what buyers think of it.")
 
 # Secure connections using Streamlit secrets
 try:
@@ -24,7 +25,7 @@ try:
     mongo_uri = st.secrets["MONGODB_URI"]
 except Exception:
     st.error("Database secrets are not configured.")
-    st.stop()
+    stop_page()
 
 
 # OVERVIEW: favourites, comments and ratings for every property (MongoDB, read only).
@@ -115,6 +116,18 @@ def show_talked_about(df):
            "Ranked by favourites plus comments; each rating is shown with its count.")
 
 
+def show_story(df):
+    # What buyers wrote about the home of the story, from the same Mongo read as the list below.
+    home = df[df["property_id"] == STORY_HOME]
+    if home.empty or not int(home.iloc[0]["comments"]):
+        story(5, "No buyer has written about this home yet. You can add the first comment below.", story_place)
+        return
+    row = home.iloc[0]
+    rated = f", {rating_text(float(row['avg_rating']), int(row['ratings']))}" if int(row["ratings"]) else ""
+    story(5, f"The numbers say how often this home was viewed. Here buyers say what they think of it: "
+             f"{count_label(int(row['comments']), 'comment')}{rated}.", story_place)
+
+
 try:
     with st.spinner("Reading buyer interest from MongoDB..."):
         interest = load_interest()
@@ -122,6 +135,7 @@ try:
 except Exception as error:
     interest, interest_error = None, type(error).__name__
 if interest_error is None and not interest.empty:
+    show_story(interest)
     show_kpis(interest)
 with card("Which homes are buyers talking about?"):
     if interest_error:
@@ -172,77 +186,77 @@ try:
     properties = get_properties()
 except Exception as error:
     st.error(f"PostgreSQL connection failed: {type(error).__name__}")
-    st.stop()
+    stop_page()
 
 if not properties:
     st.warning("No properties found in PostgreSQL.")
-    st.stop()
+    stop_page()
 
 with card("What is known about one home?"):
     selected = st.selectbox(
         "Select a property",
         properties,
+        # Opens on the home of the story (the first home if it is not in the list).
+        index=next((i for i, p in enumerate(properties) if p[0] == STORY_HOME), 0),
         format_func=lambda p: f"{p[0]} - {p[1]}",
         width=520,
     )
-    insight("Choose a home to see its facts from PostgreSQL beside what buyers wrote in MongoDB. **Both share one property ID.**")
+    insight("Choose a home to see its facts from PostgreSQL and what buyers wrote in MongoDB. **Both share one property ID.**")
 
 property_id, address, city, price = selected
 
-# The property panel: PostgreSQL on the left, what buyers added in MongoDB on the right.
-postgres_col, mongo_col = st.columns([1, 1.7], gap="large")
-
+# The property panel: what PostgreSQL knows about the home, then what buyers added in MongoDB.
 # STEP 3: Display PostgreSQL data
-with postgres_col:
-    with card("What does PostgreSQL hold for this home?"):
-        st.markdown(f"**Property ID:** {property_id}")
-        st.markdown(f"**Address:** {address}")
-        st.markdown(f"**City:** {city}")
+with card("What does PostgreSQL hold for this home?"):
+    stat_strip([
+        {"label": "Property ID", "value": property_id, "note": "the key that MongoDB uses too"},
+        {"label": "City", "value": city, "note": address},
+        {"label": "Asking price", "value": f"BHD {price:,.0f}" if price is not None else "No price",
+         "note": "from its latest listing" if price is not None else "no listing price available"},
+    ])
+    source("Supabase PostgreSQL: agency_listings.property and its latest listing.")
 
-        if price is not None:
-            stat_strip([{"label": "Asking price", "value": f"BHD {price:,.0f}", "note": "from its latest listing"}])
-        else:
-            st.info("No listing price available.")
-        source("Supabase PostgreSQL: agency_listings.property and its latest listing.")
+with card("What have buyers added in MongoDB?", accent=True):
+    # STEP 4: Read buyer interest from MongoDB
+    try:
+        with MongoClient(
+            mongo_uri,
+            serverSelectionTimeoutMS=10000
+        ) as client:
+            collection = client["real_estate"]["property_interest"]
+            mongo_property = collection.find_one({"_id": property_id})
 
-with mongo_col:
-    with card("What have buyers added in MongoDB?", accent=True):
-        # STEP 4: Read buyer interest from MongoDB
-        try:
-            with MongoClient(
-                mongo_uri,
-                serverSelectionTimeoutMS=10000
-            ) as client:
-                collection = client["real_estate"]["property_interest"]
-                mongo_property = collection.find_one({"_id": property_id})
+    except Exception as error:
+        st.error(f"MongoDB connection failed: {type(error).__name__}")
+        stop_page()
 
-        except Exception as error:
-            st.error(f"MongoDB connection failed: {type(error).__name__}")
-            st.stop()
+    # STEP 5: Display MongoDB data
+    if mongo_property is None:
+        st.warning("This property is not found in MongoDB.")
+        stop_page()
 
-        # STEP 5: Display MongoDB data
-        if mongo_property is None:
-            st.warning("This property is not found in MongoDB.")
-            st.stop()
+    comments = mongo_property.get("buyer_comments", [])
+    favorites = mongo_property.get("favorites", 0)
 
-        comments = mongo_property.get("buyer_comments", [])
-        favorites = mongo_property.get("favorites", 0)
+    ratings = [
+        comment["rating"]
+        for comment in comments
+        if isinstance(comment.get("rating"), (int, float))
+        and 1 <= comment["rating"] <= 5
+    ]
 
-        ratings = [
-            comment["rating"]
-            for comment in comments
-            if isinstance(comment.get("rating"), (int, float))
-            and 1 <= comment["rating"] <= 5
-        ]
+    average_rating = sum(ratings) / len(ratings) if ratings else 0
 
-        average_rating = sum(ratings) / len(ratings) if ratings else 0
+    stat_strip([
+        {"label": "Favourites", "value": favorites},
+        {"label": "Comments", "value": len(comments)},
+        {"label": "Average rating", "value": f"{average_rating:.1f} of 5" if ratings else "No ratings"},
+    ])
 
-        stat_strip([
-            {"label": "Favourites", "value": favorites},
-            {"label": "Comments", "value": len(comments)},
-            {"label": "Average rating", "value": f"{average_rating:.1f} of 5" if ratings else "No ratings"},
-        ])
+    # The comments, and beside them the button and the form that add to them.
+    read_col, write_col = st.columns([1.1, 1], gap="large")
 
+    with read_col:
         label("Buyer comments")
 
         if comments:
@@ -251,6 +265,7 @@ with mongo_col:
         else:
             st.info("No buyer comments yet.")
 
+    with write_col:
         # STEP 6: Add to Favorites
         if st.button("Add to favourites", icon=":material/favorite:", key=f"favorite_{property_id}"):
             try:
@@ -317,4 +332,6 @@ with mongo_col:
                 except Exception as error:
                     st.error(f"Failed to save comment: {type(error).__name__}")
 
-        source("MongoDB Atlas, property_interest: read live for this home; the button and the form save here.")
+    source("MongoDB Atlas, property_interest: read live for this home; the button and the form save here.")
+
+next_page("pages/5_Semantic_Search.py", "Semantic Search", "Can a new buyer find it without knowing its number?")
