@@ -1,7 +1,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/banner_dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/readme/banner_light.png">
-  <img src="docs/readme/banner_dark.png" alt="IT8417 Group 4, Real estate listings: Find the right home. Run both offices well. Two offices, four databases: Supabase PostgreSQL, Databricks, MongoDB Atlas and pgvector. A lit home is still waiting for an offer.">
+  <img src="docs/readme/banner_dark.png" alt="IT8417 Group 4, Real estate listings: Find the right home. Run both offices well. Two offices, four databases: Supabase PostgreSQL, Databricks, MongoDB Atlas and pgvector. A lit home has had an offer.">
 </picture>
 
 # IT8417 Real Estate Listings (Group 4)
@@ -9,7 +9,7 @@
 Two real estate offices, an agency and a franchise, keep their own listings, agents and viewings, with duplicates and dirty data between them (brief, Appendix H). We bring them together across four databases and show the result in one Streamlit dashboard. Each section below opens with the question it answers.
 
 <p align="center">
-  <img src="docs/readme/page_home.png" width="100%" alt="Home page of the dashboard: a street with one building per home, taller for a higher price, with the lights on in the homes that have no offer yet">
+  <img src="docs/readme/page_home.png" width="100%" alt="Home page of the dashboard: a street with one building per home, taller for a higher price, with the lights on in the homes that have had an offer">
   <br>
   <sub><b>REAL ESTATE DASHBOARD · HOME</b> on the cloud URL in Dark mode (22 Dec 2026)</sub>
 </p>
@@ -320,15 +320,15 @@ FROM vector_store.property_embeddings;
 
 **What it holds.** The integration front end in `app/`. Every page reads its secrets from Streamlit secrets only and never displays them.
 
-Each page title asks the question the page answers. The sidebar shows each page's database in brackets.
+Each page title asks the question the page answers. The sidebar shows each page's database in brackets and, on every page, whether the four databases are awake. The pages also tell one story: they follow home 1006, a real home in our data, from the street to the search (see [docs/design.md](docs/design.md)).
 
 | Page (database) | File | Who it is for and what it shows | Owner |
 |---|---|---|---|
-| Home (all four) | `app/Home.py` | Every home drawn as a street (height = asking price, lights on = no offer yet), the key figures, a schematic map of the price per m² by area, price against area, viewings by weekday, the most-watched homes, and a live check of all four databases (status, row count, response time) | Mohammed Sami (S5) |
-| Operational (Supabase PostgreSQL) | `app/pages/1_Operational.py` | Office managers: one home as each office stores it, both schemas live with a comparison toggle, the most-viewed listings from `v_listing_activity`, and an add-a-viewing form | Ammar (S1) |
-| Data Quality (Databricks) | `app/pages/2_Data_Quality.py` | Admin: where the ETL takes rows out, the last run, tests passed, bronze against Supabase, excluded columns, rows in and out per step | Ahmed (S2) |
-| Warehouse (Databricks) | `app/pages/3_Warehouse.py` | Office managers: **Sync now** with row counts before and after, viewings to offers per office, homes to follow up, viewings per week with an office filter, viewings by weekday and month, offer rate, agent conversion, offers against asking price, price per m² by type | Sama (S3) |
-| Buyer Interest (MongoDB) | `app/pages/4_Buyer_Interest.py` | Buyers: favourites, comments and ratings per home, with the PostgreSQL details next to the MongoDB data and a comment form | Mohammed Mahmood (S4) |
+| Home (all four) | `app/Home.py` | Every home drawn as a street (height = asking price, lights on = has had an offer), the key figures, a schematic map of the price per m² by area, price against area, and the stops of the story of home 1006 | Mohammed Sami (S5) |
+| Operational (Supabase PostgreSQL) | `app/pages/1_Operational.py` | Office managers: home 1006 as each office stores it, the most-viewed listings from `v_listing_activity` with an add-a-viewing form, and both schemas live with a comparison toggle | Ammar (S1) |
+| Data Quality (Databricks) | `app/pages/2_Data_Quality.py` | Admin: the last run and the tests passed, home 1006 followed through Bronze, Staging and Gold with a layer switch, where the ETL takes rows out, bronze against Supabase, excluded columns, rows in and out per step | Ahmed (S2) |
+| Warehouse (Databricks) | `app/pages/3_Warehouse.py` | Office managers: the key figures, **Sync now** with row counts before and after, viewings to offers per office, homes to follow up, viewings per week with an office filter, viewings by weekday and month, offer rate, agent conversion, offers against asking price, price per m² by type | Sama (S3) |
+| Buyer Interest (MongoDB) | `app/pages/4_Buyer_Interest.py` | Buyers: favourites, comments and ratings per home, then one home with its PostgreSQL facts, its MongoDB comments and the comment form beside them | Mohammed Mahmood (S4) |
 | Semantic Search (pgvector) | `app/pages/5_Semantic_Search.py` | Buyers: describe a home in your own words (or press an example), get ranked matches with a similarity score, price and agent from `agency_listings` | Mohammed Sami (S5) |
 
 The look ("Lights on": dusk colours, amber for the one thing to look at, with a Light/Dark toggle at the top of the sidebar) comes from `.streamlit/config.toml`, `app/ui.py` and `app/visuals.py`, by Ahmed (S2). Page owners keep their page logic and queries.
