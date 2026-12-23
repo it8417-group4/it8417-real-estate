@@ -194,6 +194,7 @@ button[data-testid^="stBaseButton-secondary"]:hover *,
 .ui-story {{ margin: 0; max-width: 78ch; color: var(--text); font: 400 1.05rem/1.55 var(--body); }}
 .ui-story b {{ margin-right: .7rem; color: var(--accent-text); font: 600 1.05rem/1.4 var(--head); word-spacing: .08em; white-space: nowrap; }}
 .st-key-ui-next {{ margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }}
+.st-key-ui-next [data-testid="stPageLink"] a, .st-key-ui-next [data-testid="stPageLink"] a * {{ height: auto; overflow: visible; white-space: normal; text-overflow: clip; }}
 .ui-stop {{ margin: 0; color: var(--muted); font: 400 .88rem/1.5 var(--body); }}
 .ui-tag {{ display: inline-block; margin-left: .2rem; padding: .1rem .5rem; border: 1px solid var(--accent); border-radius: 4px;
     color: var(--accent-text); font: 500 .8rem/1.4 var(--body); vertical-align: middle; word-spacing: 0; }}
