@@ -25,7 +25,7 @@ from html import escape
 
 import streamlit as st
 
-# The one real home that the pages follow: property 1006 at the agency, unit 2006 at the franchise.
+# The one home that the pages follow: property 1006 at the agency, unit 2006 at the franchise.
 STORY_HOME, STORY_UNIT = 1006, 2006
 
 # --- Palette ---------------------------------------------------------------------------
@@ -125,6 +125,8 @@ _CSS = f"""
 {_NAV_DATABASES}
 [data-testid="stSidebarNavLink"] p::after {{ font-size: .84em; font-weight: 400; color: {SIDEBAR_MUTED} !important; }}
 
+/* The Story mode switch, apart from the database status under it. */
+.st-key-ui_story {{ margin-bottom: .6rem; }}
 /* Database status under the page links: one line per database, always an icon and a word. */
 .ui-dbs {{ margin: 0; color: {SIDEBAR_TEXT}; font: 400 .88rem/1.35 {BODY_FONT}; }}
 .ui-dbs p {{ margin: 0 0 .45rem; font: 600 .98rem/1.4 {HEADING_FONT}; word-spacing: .08em; }}
@@ -442,6 +444,7 @@ def apply_theme():
     except Exception:  # a Streamlit without this option: no toggle, the app menu still works
         pass
     with st.sidebar:
+        _story_switch()
         _database_status()
 
 
@@ -650,18 +653,39 @@ def stop_page():
 STORY_PAGES = 6
 
 
+def story_on():
+    """Is Story mode on? It is on when the app opens, and one choice counts for all pages of the visit."""
+    return st.session_state.get("story_on", True)
+
+
+def _keep_story_choice():
+    st.session_state.story_on = st.session_state.ui_story
+
+
+def _story_switch():
+    # The Story mode switch in the sidebar. Streamlit forgets a widget when the page changes, so the
+    # choice is kept in story_on. It is locked while Sync now runs: a click would restart that page.
+    st.session_state.ui_story = story_on()
+    st.toggle("Story mode", key="ui_story", on_change=_keep_story_choice, disabled=st.session_state.get("running", False),
+              help=f"On: the pages follow home {STORY_HOME} from one database to the next, for a presentation. "
+                   "Off: the same pages without the story lines and the links between them.")
+
+
 def story(part, text, place=None):
     """The story line of a page: which part of the story of home 1006 this is, and one short sentence.
-    Returns its place, so a page can add a live fact later: story(4, "...", place)."""
+    Returns its place, so a page can add a live fact later: story(4, "...", place). Shows nothing when
+    Story mode is off."""
     place = place or st.empty()
-    place.html(f'<p class="ui-story"><b>Home {STORY_HOME}, part {part} of {STORY_PAGES}</b>{escape(str(text))}</p>')
+    if story_on():
+        place.html(f'<p class="ui-story"><b>Home {STORY_HOME}, part {part} of {STORY_PAGES}</b>{escape(str(text))}</p>')
     return place
 
 
 def next_page(path, name, text, lead="Next:"):
-    """The link at the bottom of a page that carries the story on, then the database status."""
-    with st.container(key="ui-next"):
-        st.page_link(path, label=f"{lead} **{name}**. {text}", icon=":material/arrow_forward:")
+    """The link at the bottom of a page that carries the story on (Story mode), then the database status."""
+    if story_on():
+        with st.container(key="ui-next"):
+            st.page_link(path, label=f"{lead} **{name}**. {text}", icon=":material/arrow_forward:")
     end_page()
 
 

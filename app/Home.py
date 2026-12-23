@@ -13,7 +13,7 @@ from databricks import sql as databricks_sql
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # app/, where the shared ui.py lives
 from ui import (STORY_HOME, apply_theme, card, chart_layout, highlight, insight, label, next_page,  # noqa: E402
-                page_header, series, short_home, source, stat_strip, story, value_labels)
+                page_header, series, short_home, source, stat_strip, story, story_on, value_labels)
 from visuals import area_map, street  # noqa: E402
 
 st.set_page_config(page_title="IT8417 Real Estate", page_icon=":material/window:", layout="wide")
@@ -151,7 +151,7 @@ def show_street():
     df["area"] = df["area"].astype(float)
     df["price"] = df["price"].astype(float)
     waiting = df[df["offers"] == 0]
-    street(df, story_home=STORY_HOME)
+    street(df, story_home=STORY_HOME if story_on() else None)
     text = f"**{len(df) - len(waiting)} of {len(df)} homes** have had an offer: their lights are on."
     if waiting.empty:
         text += " No home is still waiting."
@@ -301,10 +301,11 @@ STOPS = [  # (page, name, what the home does there)
     ("pages/4_Buyer_Interest.py", "Buyer Interest", "Buyers say what they think of it."),
     ("pages/5_Semantic_Search.py", "Semantic Search", "A new buyer finds it by describing it."),
 ]
-with card(f"Where does home {STORY_HOME} go from here?"):
-    for number, (column, (path, name, text)) in enumerate(zip(st.container(key="ui-stops").columns(5, gap="medium"), STOPS), start=2):
-        with column:
-            st.page_link(path, label=f"{number}. **{name}**")
-            st.html(f'<p class="ui-stop">{text}</p>')
+if story_on():
+    with card(f"Where does home {STORY_HOME} go from here?"):
+        for number, (column, (path, name, text)) in enumerate(zip(st.container(key="ui-stops").columns(5, gap="medium"), STOPS), start=2):
+            with column:
+                st.page_link(path, label=f"{number}. **{name}**")
+                st.html(f'<p class="ui-stop">{text}</p>')
 
 next_page("pages/1_Operational.py", "Operational", "How do two offices write down one home?")
