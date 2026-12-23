@@ -7,8 +7,8 @@ import pandas as pd
 import altair as alt
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
-from ui import (SERIES_ROLES, apply_theme, card, chart_layout, chip, count_label, highlight,  # noqa: E402
-                insight, page_header, rows_highlighted, series, source, stat_strip, value_labels)
+from ui import (SERIES_ROLES, STORY_HOME, apply_theme, card, chart_layout, chip, count_label,  # noqa: E402
+                highlight, insight, next_page, page_header, rows_highlighted, series, source, stat_strip, story, value_labels)
 from visuals import office_funnel, sync_counts  # noqa: E402
 
 st.set_page_config(layout="wide", page_icon=":material/window:", page_title="Warehouse")
@@ -17,6 +17,7 @@ apply_theme()
 page_header("For office managers", "How are viewings going?",
             "Both offices together, from the star schema in Databricks. Live data, including test viewings; the "
             "report counts use the 23 Nov reference run.")
+story_place = story(4, "The two clean records are now one home. What does the manager learn from its viewings?")
 
 cfg = st.secrets["databricks"]
 
@@ -115,64 +116,6 @@ def last_run_label(value):
         return "Last run unknown"
 
 
-with st.spinner("Reading last run time (the warehouse may need to wake up)..."):
-    before = run_query(COUNTS_SQL)
-
-if "running" not in st.session_state:
-    st.session_state.running = False
-if "result" not in st.session_state:
-    st.session_state.result = None
-
-
-def on_sync_click():
-    """Button callback: sets the running flag, which greys out the Sync now
-    button so a second run cannot be started during a run."""
-    st.session_state.running = True
-
-
-# The one panel of the page: Sync now (the main button), the time of the last run, and the row counts of
-# each layer. After a sync the same counts are shown before and after.
-panel = card("Is the warehouse up to date?", feature=True)
-with panel:
-    with st.container(horizontal=True, vertical_alignment="center"):
-        st.button("Sync now", type="primary", disabled=st.session_state.running, on_click=on_sync_click)
-        chip(last_run_label(before[3]))
-
-if st.session_state.running:
-    t0 = time.time()
-    try:
-        with panel, st.spinner("Copying both offices into the warehouse (3 to 6 minutes)..."):
-            run_id = trigger_job()
-            outcome = wait_for_run(run_id, timeout=600)
-        if outcome == "SUCCESS":
-            after = run_query(COUNTS_SQL)
-            st.cache_data.clear()  # every page reads the new tables, not the 5-minute cache
-            st.session_state.result = ("ok", round(time.time() - t0), before, after)
-        else:
-            st.session_state.result = ("fail", outcome)
-    except Exception as e:
-        st.session_state.result = ("error", type(e).__name__)
-    finally:
-        st.session_state.running = False
-    st.rerun()
-
-res = st.session_state.result
-with panel:
-    if res and res[0] == "ok":
-        st.success(f"Job finished in {res[1]}s")
-        sync_counts(LABELS[:3], res[2], res[3])
-        source(f"bronze, staging and gold row counts (Databricks). {last_run_label(res[2][3])} before the sync, "
-               f"{last_run_label(res[3][3]).replace('Last', 'last')} after it.")
-    else:
-        if res and res[0] == "fail":
-            st.error(f"Job ended with: {res[1]}")
-        elif res:
-            st.error(f"Sync failed: {res[1]}")
-        sync_counts(LABELS[:3], before)
-        source("bronze, staging and gold row counts (Databricks), read when the page opens. Sync now runs the job "
-               "sama_sync_now and shows the counts before and after.")
-
-
 # --- Charts for website users (gold) -------------------------------------------------------
 # Each chart reads gold through the same statements API (run_query_all), cached for 5 minutes,
 # and shows its own error message, so the rest of the page loads while the warehouse starts.
@@ -235,6 +178,16 @@ FROM {G}.fact_viewing f
 JOIN {G}.dim_office o ON o.office_key = f.office_key
 GROUP BY o.office_name
 ORDER BY o.office_name
+"""
+
+# The home of the story against all homes: Completed viewings and offers (read-only).
+STORY_SQL = f"""
+SELECT count_if(p.canonical_property_id = {STORY_HOME}) AS viewings,
+       count_if(p.canonical_property_id = {STORY_HOME} AND f.offer_made) AS offers,
+       count(*) AS all_viewings, count_if(f.offer_made) AS all_offers
+FROM {G}.fact_viewing f
+JOIN {G}.dim_property p ON p.property_key = f.property_key
+WHERE f.viewing_status = 'Completed'
 """
 
 # Completed viewings per weekday and month, for the heatmap (read-only).
@@ -338,6 +291,20 @@ def show_kpis():
     ])
 
 
+def show_story():
+    # The home of the story in numbers: its Completed viewings and offers against every home.
+    try:
+        df = gold_frame(STORY_SQL, ["viewings", "offers", "all_viewings", "all_offers"])
+        viewings, offers, all_viewings, all_offers = (int(v) for v in df.iloc[0])
+    except Exception:
+        return  # the charts below already say that the warehouse cannot be read
+    if not viewings:
+        story(4, f"Home {STORY_HOME} has no completed viewing in the warehouse at the moment, so its story stops here.", story_place)
+        return
+    story(4, f"The manager sees {count_label(viewings, 'completed viewing')} and {count_label(offers, 'offer')} for this home: "
+             f"{offers} in {viewings}, against {all_offers} in {all_viewings} for all homes.", story_place)
+
+
 def show_funnel():
     df = gold_frame(FUNNEL_SQL, ["office", "booked", "completed", "offers"])
     st.altair_chart(chart_layout(office_funnel(df)))
@@ -376,7 +343,7 @@ def show_heatmap():
     lit = series(alt.Chart(peak).mark_rect(cornerRadius=2).encode(**scale), "accent")
     numbers = value_labels(alt.Chart(df[~df["peak"]]), fontSize=13).encode(text="completed:Q", **scale)
     peak_number = series(alt.Chart(peak).mark_text(fontSize=14, fontWeight=600).encode(text="completed:Q", **scale), "on accent")
-    chart = (cells + lit + numbers + peak_number).resolve_scale(color="independent").properties(height=300)
+    chart = (cells + lit + numbers + peak_number).resolve_scale(color="independent").properties(height=330)
     st.altair_chart(chart_layout(chart))
     by_day = df.groupby("weekday")["completed"].sum()
     insight(f"**{top['weekday']}s in {pd.Timestamp(int(top['year']), int(top['month']), 1):%B}** were the busiest ({int(top['completed'])} viewings). "
@@ -658,21 +625,85 @@ def show_price_m2():
            "area; the tick is each type's median.")
 
 
+# --- Page: the key numbers, Sync now, then the charts --------------------------------------
+
 show_kpis()
-left, right = st.columns([1.7, 1], gap="large")
+show_story()
+
+with st.spinner("Reading last run time (the warehouse may need to wake up)..."):
+    before = run_query(COUNTS_SQL)
+
+if "running" not in st.session_state:
+    st.session_state.running = False
+if "result" not in st.session_state:
+    st.session_state.result = None
+
+
+def on_sync_click():
+    """Button callback: sets the running flag, which greys out the Sync now
+    button so a second run cannot be started during a run."""
+    st.session_state.running = True
+
+
+# Sync now (the main button), right under the numbers that it updates, with the time of the last run and
+# the row counts of each layer. After a sync the same counts are shown before and after.
+panel = card("Is the warehouse up to date?", feature=True)
+with panel:
+    with st.container(horizontal=True, vertical_alignment="center"):
+        st.button("Sync now", type="primary", disabled=st.session_state.running, on_click=on_sync_click)
+        chip(last_run_label(before[3]))
+
+if st.session_state.running:
+    t0 = time.time()
+    try:
+        with panel, st.spinner("Copying both offices into the warehouse (3 to 6 minutes)..."):
+            run_id = trigger_job()
+            outcome = wait_for_run(run_id, timeout=600)
+        if outcome == "SUCCESS":
+            after = run_query(COUNTS_SQL)
+            st.cache_data.clear()  # every page reads the new tables, not the 5-minute cache
+            st.session_state.result = ("ok", round(time.time() - t0), before, after)
+        else:
+            st.session_state.result = ("fail", outcome)
+    except Exception as e:
+        st.session_state.result = ("error", type(e).__name__)
+    finally:
+        st.session_state.running = False
+    st.rerun()
+
+res = st.session_state.result
+with panel:
+    if res and res[0] == "ok":
+        st.success(f"Job finished in {res[1]}s")
+        sync_counts(LABELS[:3], res[2], res[3])
+        source(f"bronze, staging and gold row counts (Databricks). {last_run_label(res[2][3])} before the sync, "
+               f"{last_run_label(res[3][3]).replace('Last', 'last')} after it.")
+    else:
+        if res and res[0] == "fail":
+            st.error(f"Job ended with: {res[1]}")
+        elif res:
+            st.error(f"Sync failed: {res[1]}")
+        sync_counts(LABELS[:3], before)
+        source("bronze, staging and gold row counts (Databricks), read when the page opens. Sync now runs the job "
+               "sama_sync_now and shows the counts before and after.")
+
+# One split for the three rows of charts, so their edges line up; the agents table needs the wider column.
+SPLIT = [1.3, 1]
+left, right = st.columns(SPLIT, gap="large")
 with left:
     chart_card("Which office turns more viewings into offers?", show_funnel)
 with right:
     chart_card("Which homes need a follow-up?", show_no_offer)
 chart_card("Are viewings picking up or slowing down?", show_weekly)
-left, right = st.columns([1.25, 1], gap="large")
+left, right = st.columns(SPLIT, gap="large")
 with left:
-    chart_card("On which days are viewings held?", show_heatmap)
-with right:
     chart_card("How many viewings end in an offer?", show_offer_rate)
-left, right = st.columns([1.3, 1], gap="large")  # the agents table needs the wider column for all five columns
+with right:
+    chart_card("On which days are viewings held?", show_heatmap)
+left, right = st.columns(SPLIT, gap="large")
 with left:
     chart_card("Which agents convert best?", show_agents)
 with right:
     chart_card("How close do offers get to the asking price?", show_offer_gap)
 chart_card("What does a m² cost by type?", show_price_m2)
+next_page("pages/4_Buyer_Interest.py", "Buyer Interest", "What do buyers say about it?")
