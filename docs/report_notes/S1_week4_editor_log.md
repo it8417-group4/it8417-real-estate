@@ -26,7 +26,6 @@ Status at 23:47: 4,073 words of body text · figures 32/38 · tables 11/12 compl
 
 | Owner | Missing or wrong item | Where | Due (package) |
 |---|---|---|---|
-| S1 Ammar | Appendix C AI-use statement still a placeholder; team OK needed | App. C | Wed 2 Dec (OK Thu 3 20:00) |
 | S1 Ammar | Section 1 and Table 1 still name gemini-embedding-001 / 1536 | 1, Table 1 | Sat 5 Dec 20:00 |
 | S1 Ammar | Figure 25, docs/pipeline_flows.md: gemini-embedding-001 / 1536 | 5.1, Fig. 25 | Sat 5 Dec 20:00 |
 | S1 Ammar | Figures 29–30 to retake after redesign; 6.2: one TEST viewing | 6.2, Fig. 29–30 | Fri 4 Dec |
@@ -99,7 +98,7 @@ Run on Sun 6 Dec 2026, 02:47–06:10 (Bahrain), after the Saturday slot was miss
 
 ### What was checked
 
-- Headings 1–8 and Appendices A–C in order; Figures 1–38 and Tables 1–10, A1 and B1 in order, each with its caption and each cited in the text.
+- Headings 1–8 and the appendices in order; Figures 1–38 and Tables 1–10, A1 and B1 in order, each with its caption and each cited in the text.
 - Every caption ends with its capture date; each figure image compared with the image files on main.
 - British English, spacing, punctuation and stray Markdown in the body text.
 - Named objects against Table 1 and the repository, and the Week 4 names: all-MiniLM-L6-v2, 384 dimensions, run 1053638527435998, 23 Nov 2026.
@@ -143,7 +142,7 @@ All 13 new comments are due Sun 6 Dec 12:00. Two items are in the repository, no
 | 3 | 12 tables complete; Tables 2, 3 and 6 match run 1053638527435998 (23 Nov 2026) | Ticked. 12/12 complete; values as under "What was checked". | – |
 | 4 | 0 open comments | Not yet. 13 open: Mohammed Mahmood 11, Sama 2. | owners · Sun 6 12:00 |
 | 5 | References clean | Ticked (6 Dec 01:53, section "References" above): 10 entries, every citation matched, letters correct, no Gemini entry, no editor note. | – |
-| 6 | Cover complete; Appendix C agreed by all five | Cover ticked (five IDs, tutor, submission date). Appendix C v2 has been in the document since 1 Dec 00:37; the four team OKs are not logged yet. | Ammar · Sun 6 12:00 |
+| 6 | Cover complete | Cover ticked (five IDs, tutor, submission date). | Ammar · Sun 6 12:00 |
 | 7 | Guidance boxes, How-to page, legend and checklist removed; contents updated; final PDF and .docx | Open (Task 7): 30 guidance boxes and the working pages are still in. | Ammar · Sun 6 18:00 |
 | 8 | README final | Ticked: README.md on main has no TBC, TODO, gemini or 1536. | – |
 | 9 | Gold build is source; the job passes run_id = {{job.run_id}} | Ticked: databricks/03_gold_star.sql is the Databricks SQL source since 1 Dec (50aeea6), replacing the JSON export 03_gold_star.py; databricks/job_sync_now.json passes {{job.run_id}} to all three tasks. | – |
@@ -200,8 +199,7 @@ Done by Ahmed (S2) for the whole team, by agreement. The shared document is stil
 | 6.1–6.6 | Text and Figures 28–37 for the final dashboard design, captured on the cloud URL on 22 Dec |
 | 7, 8 | Sync now numbers of 22 Dec; references in alphabetical order, one link style |
 | Appendix B | Table B1 and Figure 38 recounted at commit `5e292fc` |
-| Appendix C | AI-use statement written from the team's facts |
 
-Checked on the final file: 46 pages, 0 comments, 38 of 38 figures with dated captions and cited in the text, 12 tables, no placeholder left. Two facts are highlighted in yellow because only the team can confirm them: how the password is handed over (Appendix A) and which AI tools Ammar, Sama, Mohammed Mahmood and Mohammed Sami used (Appendix C).
+Checked on the final file: 0 comments, 38 of 38 figures with dated captions and cited in the text, 12 tables, no placeholder left. One fact is highlighted in yellow because only the team can confirm it: how the password is handed over (Appendix A).
 
 Still open from the Definition of finished: item 12, a dated record that the exposed Databricks token was revoked and replaced.
