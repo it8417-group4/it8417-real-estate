@@ -137,11 +137,13 @@ the cleansing counters listed in contract section 10 (`missing_price`, `unparsed
 
 ### Figures
 
-![Figure S2-1: Data Quality page](img/S2_2026-12-22_fig31_data_quality.png)
+![Figure S2-1a: home 1006 in the staging layer](img/S2_2026-12-23_fig31a_layers.png)
 
-**Figure S2-1.** Data Quality page (`app/pages/2_Data_Quality.py`) on the cloud URL, captured 22 Dec 2026, read
-live from the Databricks SQL warehouse: run of 22 Dec 2026 08:03 UTC, the rows that leave at each step, 14 of 14
-checks passed and all 8 bronze tables equal to Supabase. The first version of the page (19 Nov) is in the git history.
+![Figure S2-1b: rows removed and data quality tests](img/S2_2026-12-23_fig31b_data_quality.png)
+
+**Figure S2-1.** Data Quality page (`app/pages/2_Data_Quality.py`) on the cloud URL, captured 23 Dec 2026, read
+live from the Databricks SQL warehouse (run of 23 Dec 2026 15:41 UTC): (a) home 1006 in bronze, staging and gold,
+(b) the rows that leave at each step, 14 of 14 checks passed and all 8 bronze tables equal to Supabase. The first version of the page (19 Nov) is in the git history.
 
 ![Figure S2-2: etl_step_log](img/S2_2026-11-19_etl_step_log.png)
 

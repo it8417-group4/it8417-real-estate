@@ -133,7 +133,7 @@ The following evidence should be included in the final report:
 
 ### Evidence Screenshots
 
-Figures 1, 4, 5 and 7 were captured again on 22 December 2026 (completed by Ahmed); Figures 2, 3, 6 and 8 are the November captures, cropped to the project content.
+Figures 1, 4, 5 and 7 were captured again on 22 December 2026 and Figure 6 on 23 December 2026 (completed by Ahmed); Figures 2, 3 and 8 are the November captures, cropped to the project content.
 
 **Figure 1 — Flow 2 Import**
 
@@ -157,7 +157,7 @@ Figures 1, 4, 5 and 7 were captured again on 22 December 2026 (completed by Ahme
 
 **Figure 6 — Buyer Interest Dashboard**
 
-![Dashboard](img/S4_2026-12-22_fig35_buyer_interest.png)
+![Dashboard](img/S4_2026-12-23_fig35_buyer_interest.png)
 
 **Figure 7 — Flow 4 Sync-back**
 

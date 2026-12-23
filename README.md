@@ -11,7 +11,7 @@ Two real estate offices, an agency and a franchise, keep their own listings, age
 <p align="center">
   <img src="docs/readme/page_home.png" width="100%" alt="Home page of the dashboard: a street with one building per home, taller for a higher price, with the lights on in the homes that have had an offer">
   <br>
-  <sub><b>REAL ESTATE DASHBOARD · HOME</b> on the cloud URL in Dark mode (22 Dec 2026)</sub>
+  <sub><b>REAL ESTATE DASHBOARD · HOME</b> on the cloud URL in Dark mode (23 Dec 2026)</sub>
 </p>
 
 ## Quick links
@@ -122,7 +122,7 @@ flowchart LR
 <p align="center">
   <img src="docs/readme/page_operational.png" width="100%" alt="Operational page: the same home as each office stores it, side by side, read live from both schemas">
   <br>
-  <sub><b>FOR OFFICE MANAGERS · OPERATIONAL POSTGRESQL</b>: both schemas live from Supabase (22 Dec 2026)</sub>
+  <sub><b>FOR OFFICE MANAGERS · OPERATIONAL POSTGRESQL</b>: both schemas live from Supabase (23 Dec 2026)</sub>
 </p>
 
 <p align="center">
@@ -176,7 +176,7 @@ psql "<SUPABASE_POOLER_URL>" -f sql/03_verify_operational.sql
 <p align="center">
   <img src="docs/readme/page_semantic_search.png" width="100%" alt="Semantic Search page: search box, three example searches and the ranked homes with a match bar">
   <br>
-  <sub><b>FOR BUYERS · SEMANTIC SEARCH</b>: describe a home in your own words or press an example (22 Dec 2026)</sub>
+  <sub><b>FOR BUYERS · SEMANTIC SEARCH</b>: describe a home in your own words or press an example (23 Dec 2026)</sub>
 </p>
 
 <p align="center">
@@ -231,8 +231,8 @@ FROM vector_store.property_embeddings;
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/readme/page_warehouse.png" alt="Warehouse page: Sync now with the row counts, the key figures and the two offices from viewing to offer"></td>
-    <td width="50%"><img src="docs/readme/page_data_quality.png" alt="Data Quality page: the rows that flow through the ETL steps and the duplicates that are taken out"></td>
+    <td width="50%"><img src="docs/readme/page_warehouse.png" alt="Warehouse page: the key figures, Sync now with the row counts, and the two offices from viewing to offer"></td>
+    <td width="50%"><img src="docs/readme/page_data_quality.png" alt="Data Quality page: the latest run and tests, and home 1006 in the staging layer"></td>
   </tr>
   <tr>
     <td><sub><b>FOR OFFICE MANAGERS · WAREHOUSE</b>: Sync now and how viewings are going</sub></td>
@@ -286,7 +286,7 @@ FROM vector_store.property_embeddings;
 <p align="center">
   <img src="docs/readme/page_buyer_interest.png" width="100%" alt="Buyer Interest page: favourites, comments, average rating and the homes buyers talk about">
   <br>
-  <sub><b>FOR BUYERS · BUYER INTEREST</b>: favourites, comments and ratings from MongoDB (22 Dec 2026)</sub>
+  <sub><b>FOR BUYERS · BUYER INTEREST</b>: favourites, comments and ratings from MongoDB (23 Dec 2026)</sub>
 </p>
 
 **What it holds.** Buyer interest data that suits documents: each property with its embedded buyer comments and a favourites counter, plus inspection reports with embedded findings.
@@ -333,7 +333,7 @@ Each page title asks the question the page answers. The sidebar shows each page'
 
 The look ("Lights on": dusk colours, amber for the one thing to look at, with a Light/Dark toggle at the top of the sidebar) comes from `.streamlit/config.toml`, `app/ui.py` and `app/visuals.py`, by Ahmed (S2). Page owners keep their page logic and queries.
 
-Screenshots of every page are in the database sections above, all taken on the cloud URL in Dark mode on 22 Dec 2026.
+Screenshots of every page are in the database sections above, all taken on the cloud URL in Dark mode on 23 Dec 2026.
 
 ### Signing in to the dashboard
 
@@ -343,7 +343,7 @@ The app is private (decision in `docs/decisions.md`, 24 Nov 2026):
 2. Sign in to Streamlit Community Cloud with the group account `it8417.group4@gmail.com`.
 3. The app opens on **Home** in Dark mode. The other five pages are in the sidebar, and the **Light** button at the top of the sidebar switches the theme.
 
-If the app has been idle for 12 hours, Streamlit shows that it is asleep: press the button to wake it and wait about a minute. On Home, the Databricks check can take up to a minute while the SQL warehouse starts.
+If the app has been idle for 12 hours, Streamlit shows that it is asleep: press the button to wake it and wait about a minute. In the sidebar, the Databricks check can take up to a minute while the SQL warehouse starts.
 
 <details>
 <summary><b>Named objects</b></summary>
@@ -359,6 +359,7 @@ If the app has been idle for 12 hours, Streamlit shows that it is asleep: press 
 - Cloud check on 24 Nov 2026, signed in as the group account: Home showed four green checks and all six app files loaded.
 - Semantic Search on the cloud URL returns results with the local MiniLM model (2 Dec 2026).
 - Final design (22 Dec 2026): all six pages load on the cloud URL, Home shows four green checks (Supabase PostgreSQL, Databricks, MongoDB Atlas, pgvector), and Sync now carried a test viewing into the warehouse in 178 seconds.
+- New page structure (23 Dec 2026): all six pages load on the cloud URL, the database status in the sidebar shows all four awake, and Sync now carried a test viewing into the warehouse in 188 seconds.
 
 **Owner.** Mohammed Sami (S5), with each page owned by the student listed above.
 

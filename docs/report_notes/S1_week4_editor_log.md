@@ -203,3 +203,15 @@ Done by Ahmed (S2) for the whole team, by agreement. The shared document is stil
 Checked on the final file: 0 comments, 38 of 38 figures with dated captions and cited in the text, 12 tables, no placeholder left. One fact is highlighted in yellow because only the team can confirm it: how the password is handed over (Appendix A).
 
 Still open from the Definition of finished: item 12, a dated record that the exposed Databricks token was revoked and replaced.
+
+## Wed 23 Dec – new page structure
+
+Done by Ahmed (S2) for the whole team, by agreement, in the same shared document.
+
+| Section | What changed |
+|---|---|
+| 5.2 | Flow 3 test on home 1006 (Figure 36), then Flow 4 run again |
+| 6.1–6.6 | Text for the new page order, the story of home 1006, the layer view and the database status in the sidebar; Figures 28–37 retaken on the cloud URL |
+| 7 | Sync now numbers of 23 Dec |
+
+The row counts of the report still quote the reference run of 23 November 2026. Where a figure shows a later live number, its caption says so.

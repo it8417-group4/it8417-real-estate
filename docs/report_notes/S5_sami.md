@@ -75,7 +75,7 @@ One SQL statement in `vector/semantic_search.py`:
 
 The numbers above are from 17 Nov 2026, with the first embedding model. With MiniLM the order is 1006, 1018, 1014, 1007, 1011 (section 12); the image shows that search on the cloud page.
 
-![Semantic Search page: "3-bedroom near the beach with a garden", top 5 with match score, asking price and agent (captured 22 Dec 2026)](img/S5_2026-12-22_fig37_semantic_search.png)
+![Semantic Search page: "3-bedroom near the beach with a garden", top 5 with match score, asking price and agent (captured 23 Dec 2026)](img/S5_2026-12-23_fig37_semantic_search.png)
 
 ## 7. Dashboard: Home and Semantic Search pages
 
@@ -87,6 +87,7 @@ The numbers above are from 17 Nov 2026, with the first embedding model. With Min
 - Short-lived PostgreSQL connections (open, count, close) because the session pooler has few slots.
 - The Databricks host secret is stored with `https://`; Home strips it because the SQL connector needs the bare host name. A stopped serverless warehouse can take up to a minute to start, so that check retries for 60 s.
 - The page list is read from `app/pages/`, so it stays current as teammates add pages.
+- Since 23 Dec 2026 the four checks sit in the sidebar of every page ("Are the databases awake?"): Awake, Asleep or Error, the time of the last check and a Check again button. No row count, host name or raw error is shown.
 
 **Semantic Search (`app/pages/5_Semantic_Search.py`, Flow 6)**
 - Text box, a 1–10 results slider and a Search button; results in a table (rank, similarity %, property, city, type, bedrooms, asking price in BHD, agent).
@@ -94,7 +95,7 @@ The numbers above are from 17 Nov 2026, with the first embedding model. With Min
 - Results are cached for 5 minutes per (query, k) (`st.cache_data`), so repeating a search costs no Gemini quota.
 - Errors show only the HTTP code (Gemini) or the error type (database); the key and host are never shown.
 
-![Home page on the cloud URL: four green live checks (captured 22 Dec 2026)](img/S5_2026-12-22_fig28b_home_checks.png)
+![Home page on the cloud URL: the street of homes, with the database status in the sidebar (captured 23 Dec 2026)](img/S5_2026-12-23_fig28a_home.png)
 
 ## 8. Deployment, secrets and platform
 
@@ -197,6 +198,6 @@ Commits made after `5e292fc` (this table, final notes) are not in the count.
 
 **6.1: design lines of 5 Dec, replaced on 22 Dec by the design in `docs/design.md` (use Ahmed's own two sentences if he has sent them).** Ahmed (S2) restyled every page with one design system, Corona, set in `.streamlit/config.toml` and the shared `app/ui.py`. Each chart now answers a question a website user has, such as space for the money or weekly viewings per office, instead of showing ETL statistics. (38 words. 6.1 + 6.6 was 233 of 200–250 words, so cut about 20 words from 6.1, for example the secret key list, which is in the README.)
 
-**Figures 28 and 37 (retaken 22 Dec 2026 in the final design, on the cloud URL, Dark mode, address bar visible).**
-- **Figure 28.** Home page: (a) the street of homes and the key figures, (b) four green live checks for Supabase PostgreSQL, Databricks, MongoDB Atlas and pgvector (captured 22 Dec 2026). [Image a](img/S5_2026-12-22_fig28a_home.png), [image b](img/S5_2026-12-22_fig28b_home_checks.png)
-- **Figure 37.** Semantic Search: results for "3-bedroom near the beach with a garden" from the local all-MiniLM-L6-v2 model, with match score, address, price and agent (captured 22 Dec 2026). [Image](img/S5_2026-12-22_fig37_semantic_search.png)
+**Figures 28 and 37 (retaken 23 Dec 2026 in the final structure, on the cloud URL, Dark mode, address bar visible).**
+- **Figure 28.** Home page: (a) the street of homes and the database status in the sidebar, (b) the key figures, the map, the price chart and the way to the other pages (captured 23 Dec 2026). [Image a](img/S5_2026-12-23_fig28a_home.png), [image b](img/S5_2026-12-23_fig28b_home_story.png)
+- **Figure 37.** Semantic Search: results for "3-bedroom near the beach with a garden" from the local all-MiniLM-L6-v2 model, with match score, address, price and agent (captured 23 Dec 2026). [Image](img/S5_2026-12-23_fig37_semantic_search.png)
