@@ -15,7 +15,7 @@ other page has one drawing of its own, made from its own data.
 
 ## The story
 
-The six pages follow one real home of our data, **1006 at the agency and 2006 at the franchise** (a flat in Amwaj). It
+The six pages follow one home of our sample data, **1006 at the agency and 2006 at the franchise** (a flat in Amwaj). It
 was chosen because it has data in every place: both offices, a duplicate viewing to clean, offers, comments and a
 description to search. Each page opens with one story line and ends with a link to the next page.
 
@@ -29,6 +29,11 @@ description to search. Each page opens with one story line and ends with a link 
 | 6 | Semantic Search | A new buyer finds it by describing it |
 
 The facts in the story lines are read live. If the home is missing from a layer or a page, the page says so.
+
+**Story mode.** A switch in the sidebar turns the story on and off. It is on when the app opens, for a presentation or a
+first visit, and one choice counts for all pages until the browser tab is closed or reloaded. Off hides the story lines,
+the name over home 1006 on the street, the stops on Home, the tag in the search results and the links to the next page.
+The charts, the forms and the example home on Operational and Data Quality stay, because they show the data itself.
 
 | Page | The one strong idea |
 |---|---|

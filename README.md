@@ -320,7 +320,7 @@ FROM vector_store.property_embeddings;
 
 **What it holds.** The integration front end in `app/`. Every page reads its secrets from Streamlit secrets only and never displays them.
 
-Each page title asks the question the page answers. The sidebar shows each page's database in brackets and, on every page, whether the four databases are awake. The pages also tell one story: they follow home 1006, a real home in our data, from the street to the search (see [docs/design.md](docs/design.md)).
+Each page title asks the question the page answers. The sidebar shows each page's database in brackets and, on every page, whether the four databases are awake. The pages also tell one story: they follow home 1006, one home of our sample data, from the street to the search (see [docs/design.md](docs/design.md)). The **Story mode** switch in the sidebar turns the story on for a presentation and off for normal use.
 
 | Page (database) | File | Who it is for and what it shows | Owner |
 |---|---|---|---|

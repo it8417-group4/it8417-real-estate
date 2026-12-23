@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "vector"))
 from semantic_search import load_model, search  # noqa: E402  (import after the path is set)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
 from ui import (STORY_HOME, apply_theme, card, count_label, insight, next_page, page_header,  # noqa: E402
-                result_cards, source, stop_page, story)
+                result_cards, source, stop_page, story, story_on)
 
 EXAMPLE_QUERY = "3-bedroom near the beach with a garden"
 # The example buttons under the search box: each fills the box and runs the same search.
@@ -117,7 +117,7 @@ def show_results(results):
     with card("Which homes match your search best?"):
         rank = next((i for i, r in enumerate(results, start=1) if r["property_id"] == STORY_HOME), None)
         result_cards(((f"{r['property_id']} · {r['address']}", match_detail(r), r["similarity"], r["property_type"]) for r in results),
-                     "Search results", marked=rank)
+                     "Search results", marked=rank if story_on() else None)
         best = results[0]
         text = f"Best match: **{best['property_id']} in {best['city']}**, {best['similarity']:.0%} similar"
         # The gap in whole points, from the rounded percentages that the page shows.
@@ -128,8 +128,9 @@ def show_results(results):
             text += f", level with {results[1]['property_id']}."
         else:
             text += f", {gap} point{'' if gap == 1 else 's'} ahead of the next."
-        text += (f" Home {STORY_HOME} from our story is number {rank}." if rank
-                 else f" Home {STORY_HOME} from our story is not among these {len(results)} results.")
+        if story_on():
+            text += (f" Home {STORY_HOME} from our story is number {rank}." if rank
+                     else f" Home {STORY_HOME} from our story is not among these {len(results)} results.")
         insight(text)
         with st.expander("The same results as a table"):
             st.dataframe(results_table(results), hide_index=True, width="stretch")
@@ -154,7 +155,10 @@ with card("What are you looking for?", feature=True):
     st.caption("Local model all-MiniLM-L6-v2, 384 dimensions, cosine similarity, no external API")
 
 # --- Search ---
-if search_clicked or st.session_state.pop("run_example", False):
+# The Story mode switch restarts the page, so the results on screen are shown again (from the cache).
+shown = st.session_state.get("results_for")
+switched = shown is not None and shown[:2] == (query, k) and shown[2] != story_on()
+if search_clicked or st.session_state.pop("run_example", False) or switched:
     if not query.strip():
         st.info("Type a description of the property you want, e.g. " f"“{EXAMPLE_QUERY}”.")
     else:
@@ -175,5 +179,6 @@ if search_clicked or st.session_state.pop("run_example", False):
                 st.warning("No matching properties found. Have the descriptions been embedded?")
             else:
                 show_results(results)
+                st.session_state.results_for = (query, k, story_on())
 
 next_page("Home.py", "Home", "Every home on the street has a story like this one.", lead="Back to")

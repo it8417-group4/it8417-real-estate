@@ -8,7 +8,7 @@ import altair as alt
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
 from ui import (SERIES_ROLES, STORY_HOME, apply_theme, card, chart_layout, chip, count_label,  # noqa: E402
-                highlight, insight, next_page, page_header, rows_highlighted, series, source, stat_strip, story, value_labels)
+                highlight, insight, next_page, page_header, rows_highlighted, series, source, stat_strip, story, story_on, value_labels)
 from visuals import office_funnel, sync_counts  # noqa: E402
 
 st.set_page_config(layout="wide", page_icon=":material/window:", page_title="Warehouse")
@@ -293,6 +293,8 @@ def show_kpis():
 
 def show_story():
     # The home of the story in numbers: its Completed viewings and offers against every home.
+    if not story_on():
+        return
     try:
         df = gold_frame(STORY_SQL, ["viewings", "offers", "all_viewings", "all_offers"])
         viewings, offers, all_viewings, all_offers = (int(v) for v in df.iloc[0])
