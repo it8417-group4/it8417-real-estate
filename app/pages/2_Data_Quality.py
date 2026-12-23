@@ -1,6 +1,7 @@
 # Data Quality page (S2 Ahmed, Week 2 Task 5).
-# Shows the ETL logs read live from the Databricks SQL warehouse: rows in and out per step,
-# excluded columns, data quality tests and the time of the last run.
+# Shows the ETL logs read live from the Databricks SQL warehouse: data quality tests, the time of the
+# last run, rows in and out per step and excluded columns, and follows one real home through the three
+# layers (bronze, staging and gold).
 # Table and column names come from docs/staging_contract.md.
 # Secrets come from st.secrets only ([databricks] host, http_path, token); they are never shown.
 import sys
@@ -11,8 +12,9 @@ import streamlit as st
 from databricks import sql as databricks_sql
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
-from ui import apply_theme, card, chart_layout, insight, page_header, source, stat_strip  # noqa: E402
-from visuals import channel  # noqa: E402
+from ui import (STORY_HOME, STORY_UNIT, apply_theme, card, chart_layout, count_label, insight, label,  # noqa: E402
+                next_page, page_header, source, stat_strip, stop_page, story)
+from visuals import channel, layer_track  # noqa: E402
 
 st.set_page_config(layout="wide", page_icon=":material/window:", page_title="Data Quality")
 apply_theme()
@@ -25,8 +27,9 @@ page_header(
     "For the data administrator",
     "Can we trust the numbers?",
     "The ETL writes a log of every run in Databricks (catalog real_estate): the rows in and out of each step, the "
-    "columns left out and the data quality tests. Results are cached for 60 seconds.",
+    "columns left out and the data quality tests. Results are cached for 60 seconds, the three layers for 5 minutes.",
 )
+story(3, "Two offices typed the same flat in two ways. Here the two records are cleaned and become one home.")
 
 
 # --- Secrets and connection ----------------------------------------------------------------
@@ -52,7 +55,7 @@ TOKEN = secret("databricks", "token")
 if not (HOST and HTTP_PATH and TOKEN):
     st.warning("Databricks is not configured: set host, http_path and token "
                "in the [databricks] section of the Streamlit secrets.")
-    st.stop()
+    stop_page()
 
 
 @st.cache_resource
@@ -135,6 +138,174 @@ BRONZE_SQL = f"""
     WHERE run_at = (SELECT max(run_at) FROM {CATALOG}.bronze.etl_load_log)
     ORDER BY source_table
 """
+
+# --- One home through the three layers -----------------------------------------------------
+# Bronze, staging and gold are read with one query: a row per layer with the layer's own row count and
+# what it holds about the home of the story. The franchise record is followed, because it is stored as
+# raw text; its last showing gives the date and the offer. A home that is missing from a layer gives NULL.
+
+B, S, G = f"{CATALOG}.bronze", f"{CATALOG}.staging", f"{CATALOG}.gold"
+LAYERS_SQL = f"""
+WITH raw_viewings AS (
+  SELECT 'agency' AS office, v.viewing_id AS id, v.offer_made AS offer
+  FROM {B}.agency_listings__viewing v JOIN {B}.agency_listings__listing l ON l.listing_id = v.listing_id
+  WHERE l.property_id = {STORY_HOME}
+  UNION ALL
+  SELECT 'franchise', showing_id, NULL FROM {B}.franchise_office__showing WHERE unit_id = {STORY_UNIT}
+)
+SELECT 'bronze' AS layer,
+  (SELECT count(*) FROM {B}.agency_listings__property) + (SELECT count(*) FROM {B}.agency_listings__agent)
+  + (SELECT count(*) FROM {B}.agency_listings__listing) + (SELECT count(*) FROM {B}.agency_listings__viewing)
+  + (SELECT count(*) FROM {B}.franchise_office__unit) + (SELECT count(*) FROM {B}.franchise_office__realtor)
+  + (SELECT count(*) FROM {B}.franchise_office__showing) + (SELECT count(*) FROM {B}.franchise_office__prospect) AS layer_rows,
+  8 AS layer_tables,
+  (SELECT count(*) FROM {B}.agency_listings__property WHERE property_id = {STORY_HOME})
+  + (SELECT count(*) FROM {B}.franchise_office__unit WHERE unit_id = {STORY_UNIT}) AS records,
+  (SELECT count(*) FROM raw_viewings WHERE office = 'agency') AS agency_viewings,
+  (SELECT count(*) FROM raw_viewings WHERE office = 'franchise') AS franchise_viewings,
+  (SELECT max(street_address) FROM {B}.franchise_office__unit WHERE unit_id = {STORY_UNIT}) AS address,
+  (SELECT max(property_type) FROM {B}.franchise_office__unit WHERE unit_id = {STORY_UNIT}) AS type,
+  (SELECT CAST(max(asking_price) AS STRING) FROM {B}.franchise_office__unit WHERE unit_id = {STORY_UNIT}) AS price,
+  (SELECT CAST(max_by(shown_at, showing_id) AS STRING) FROM {B}.franchise_office__showing WHERE unit_id = {STORY_UNIT}) AS seen,
+  (SELECT CAST(max_by(offer_made, showing_id) AS STRING) FROM {B}.franchise_office__showing WHERE unit_id = {STORY_UNIT}) AS offer
+UNION ALL
+SELECT 'staging',
+  (SELECT count(*) FROM {S}.stg_property) + (SELECT count(*) FROM {S}.stg_agent) + (SELECT count(*) FROM {S}.stg_viewing), 3,
+  (SELECT count(*) FROM {S}.stg_property WHERE canonical_property_id IN ({STORY_HOME}, {STORY_UNIT})),
+  (SELECT count(*) FROM {S}.stg_viewing WHERE canonical_property_id = {STORY_HOME} AND source_office = 'agency'),
+  (SELECT count(*) FROM {S}.stg_viewing WHERE canonical_property_id = {STORY_HOME} AND source_office = 'franchise'),
+  (SELECT max(address) FROM {S}.stg_property WHERE canonical_property_id = {STORY_HOME}),
+  (SELECT max(property_type) FROM {S}.stg_property WHERE canonical_property_id = {STORY_HOME}),
+  (SELECT CAST(max(asking_price) AS STRING) FROM {S}.stg_property WHERE canonical_property_id = {STORY_HOME}),
+  (SELECT CAST(max_by(viewing_date, source_id) AS STRING) FROM {S}.stg_viewing
+    WHERE source_office = 'franchise' AND source_property_id = {STORY_UNIT}),
+  (SELECT CAST(max_by(offer_made, source_id) AS STRING) FROM {S}.stg_viewing
+    WHERE source_office = 'franchise' AND source_property_id = {STORY_UNIT})
+UNION ALL
+SELECT 'gold',
+  (SELECT count(*) FROM {G}.fact_viewing) + (SELECT count(*) FROM {G}.dim_property) + (SELECT count(*) FROM {G}.dim_agent)
+  + (SELECT count(*) FROM {G}.dim_office) + (SELECT count(*) FROM {G}.dim_date), 5,
+  (SELECT count(*) FROM {G}.dim_property WHERE canonical_property_id IN ({STORY_HOME}, {STORY_UNIT})),
+  (SELECT count(*) FROM {G}.fact_viewing f JOIN {G}.dim_property p ON p.property_key = f.property_key
+    WHERE p.canonical_property_id = {STORY_HOME} AND f.source_office = 'agency'),
+  (SELECT count(*) FROM {G}.fact_viewing f JOIN {G}.dim_property p ON p.property_key = f.property_key
+    WHERE p.canonical_property_id = {STORY_HOME} AND f.source_office = 'franchise'),
+  (SELECT max(address) FROM {G}.dim_property WHERE canonical_property_id = {STORY_HOME}),
+  (SELECT max(property_type) FROM {G}.dim_property WHERE canonical_property_id = {STORY_HOME}),
+  (SELECT CAST(max(asking_price) AS STRING) FROM {G}.dim_property WHERE canonical_property_id = {STORY_HOME}),
+  (SELECT CAST(max_by(d.full_date, f.source_id) AS STRING) FROM {G}.fact_viewing f
+    JOIN {G}.dim_property p ON p.property_key = f.property_key JOIN {G}.dim_date d ON d.date_key = f.date_key
+    WHERE p.canonical_property_id = {STORY_HOME} AND f.source_office = 'franchise'),
+  (SELECT CAST(max_by(f.offer_made, f.source_id) AS STRING) FROM {G}.fact_viewing f
+    JOIN {G}.dim_property p ON p.property_key = f.property_key
+    WHERE p.canonical_property_id = {STORY_HOME} AND f.source_office = 'franchise')
+"""
+
+# (key, name, short note, what the layer does, table of the sample, its query). The samples leave out
+# buyers' names, staff notes and other personal or internal columns, like the rest of the app.
+LAYERS = [
+    ("bronze", "Bronze", "as typed", "Bronze keeps an exact copy of both offices' tables, mistakes included.",
+     "bronze.franchise_office__unit", f"""
+        SELECT unit_id, street_address, city, property_type, bedrooms, asking_price
+        FROM {B}.franchise_office__unit WHERE unit_id BETWEEN {STORY_UNIT} - 2 AND {STORY_UNIT} + 2 ORDER BY unit_id"""),
+    ("staging", "Staging (Silver)", "cleaned", "Staging gives every value a real type and one spelling, and joins records of the same home.",
+     "staging.stg_property", f"""
+        SELECT canonical_property_id, address, city, property_type, bedrooms, asking_price, in_both_offices
+        FROM {S}.stg_property WHERE canonical_property_id BETWEEN {STORY_HOME} - 2 AND {STORY_HOME} + 2
+        ORDER BY canonical_property_id"""),
+    ("gold", "Gold", "ready for questions", "Gold arranges the clean rows as a star: each viewing points to its home, agent, office and date.",
+     "gold.fact_viewing", f"""
+        SELECT f.property_key, f.date_key, f.office_key, f.agent_key, f.duration_minutes, f.offer_made, f.offered_price
+        FROM {G}.fact_viewing f JOIN {G}.dim_property p ON p.property_key = f.property_key
+        WHERE p.canonical_property_id = {STORY_HOME} ORDER BY f.date_key"""),
+]
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def layer_query(sql):
+    # The layers change only when the ETL job runs, so they are kept for 5 minutes (the Warehouse page
+    # clears every cache after a sync).
+    return run_query(sql)
+
+
+def removed_text():
+    # What the staging step took out, from the step log: "6 homes, 4 agents and 3 viewings".
+    df = run_query(STEP_LOG_SQL)
+    names = {"staging.stg_property": "home", "staging.stg_agent": "agent", "staging.stg_viewing": "viewing"}
+    cut = {r.table_name: int(r.rows_in - r.rows_out) for r in df.itertuples() if r.step == "dedup"}
+    parts = [count_label(cut[table], name) for table, name in names.items() if cut.get(table)]
+    return sum(cut.values()), " and ".join([", ".join(parts[:-1]), parts[-1]] if len(parts) > 1 else parts)
+
+
+@st.fragment
+def show_layers():
+    # A fragment: choosing a layer redraws this section only.
+    with card(f"What happens to home {STORY_HOME} on its way to the warehouse?", feature=True):
+        names = {key: name for key, name, *_ in LAYERS}
+        chosen = st.segmented_control("Choose a layer", list(names), format_func=names.get, default="bronze",
+                                      required=True, key="layer")
+        _run(lambda: show_layer(chosen))
+
+
+def show_layer(chosen):
+    found = {row["layer"]: row for row in layer_query(LAYERS_SQL).to_dict("records")}
+    at = [key for key, *_ in LAYERS].index(chosen)
+    which = (f"this home is unit {STORY_UNIT}", f"this home is {STORY_HOME}", "the viewings of this home")[at]
+    _, name, _, does, table, sample_sql = LAYERS[at]
+    row = found[chosen]
+    before = found[LAYERS[at - 1][0]] if at else None
+    agency, franchise = int(row["agency_viewings"]), int(row["franchise_viewings"])
+    if chosen == "bronze":
+        changed = "Nothing changes yet: this is the first layer, copied from Supabase."
+    elif chosen == "staging":
+        removed, parts = removed_text()
+        changed = (f"Text becomes dates, numbers and true or false. {parts} were stored twice, so {removed} rows go."
+                   if removed else "Text becomes dates, numbers and true or false. No row was stored twice.")
+        changed += " Listing and prospect rows are joined into the viewings."
+    else:
+        kept = agency + franchise == int(before["agency_viewings"]) + int(before["franchise_viewings"])
+        changed = ("No value is cleaned again. " + ("This home keeps every viewing, " if kept else "The number of viewings changes, ")
+                   + "and offices and dates get tables of their own.")
+    insight(f"**{does.split(' ', 1)[0]}** {does.split(' ', 1)[1]}")
+    stat_strip([
+        {"label": f"Rows in {name}", "value": int(row["layer_rows"]), "hot": True, "note": f"in {int(row['layer_tables'])} tables"},
+        {"label": f"Records of home {STORY_HOME}", "value": int(row["records"]) or "None",
+         "note": f"agency {STORY_HOME} and franchise {STORY_UNIT}" if int(row["records"]) > 1 else
+                 "one home for both offices" if int(row["records"]) else "this home is not in this layer"},
+        {"label": "Viewings of this home", "value": agency + franchise, "note": f"{agency} from the agency, {franchise} from the franchise"},
+    ])
+    st.html(f'<p class="ui-story"><b>{"Start" if at == 0 else "What changed"}</b>{changed}</p>')
+
+    def shown(value, quote=False):
+        # Raw text in quotation marks, so spaces at both ends can be seen; NULL stays missing.
+        return None if value is None or pd.isna(value) else f"“{value}”" if quote else str(value)
+
+    def money(value):
+        return None if value is None or pd.isna(value) else f"{float(value):,.0f} BHD"
+
+    b, s, g = found.get("bronze", {}), found.get("staging", {}), found.get("gold", {})
+    layer_track([(key, name, note) for key, name, note, *_ in LAYERS], [
+        ("Address", {"bronze": (shown(b.get("address"), True), "unit.street_address, text"),
+                     "staging": (shown(s.get("address")), "stg_property.address, matched"),
+                     "gold": (shown(g.get("address")), "dim_property.address")}),
+        ("Type", {"bronze": (shown(b.get("type"), True), "unit.property_type, text"),
+                  "staging": (shown(s.get("type")), "stg_property.property_type"),
+                  "gold": (shown(g.get("type")), "dim_property.property_type")}),
+        ("Asking price", {"bronze": (shown(b.get("price"), True), "unit.asking_price, text"),
+                          "staging": (money(s.get("price")), "stg_property.asking_price, decimal"),
+                          "gold": (money(g.get("price")), "dim_property.asking_price")}),
+        ("Last franchise viewing", {"bronze": (shown(b.get("seen"), True), "showing.shown_at, text"),
+                                    "staging": (shown(s.get("seen")), "stg_viewing.viewing_date, date"),
+                                    "gold": (shown(g.get("seen")), "dim_date.full_date")}),
+        ("Offer at that viewing", {"bronze": (shown(b.get("offer"), True), "showing.offer_made, text"),
+                                   "staging": (shown(s.get("offer")), "stg_viewing.offer_made, true or false"),
+                                   "gold": (shown(g.get("offer")), "fact_viewing.offer_made")}),
+    ], chosen)
+    label(f"Real rows from {table} ({which})")
+    st.dataframe(layer_query(sample_sql), hide_index=True, width="stretch", alt=f"Sample rows from {table}")
+    source("bronze, staging and gold (Databricks), read live and kept for 5 minutes. The franchise record is followed "
+           "because it is stored as text. Staging matches it to the agency record by address and keeps the agency spelling.")
+
 
 def last_run_time():
     # Latest staging run once the staging log exists; until then the latest bronze extract.
@@ -254,13 +425,16 @@ def show_bronze_log():
 
 if st.button("Refresh"):
     run_query.clear()  # forget cached results, so every section reads Databricks again
+    layer_query.clear()
 
-run_section("Where does the pipeline take rows out? (latest run)", show_channel, feature=True)
 _run(show_key_figures)
-left, right = st.columns([1.35, 1], gap="large")  # the tests have the longer names
+show_layers()
+run_section("Where does the pipeline take rows out? (latest run)", show_channel)
+left, right = st.columns([1.3, 1], gap="large")  # the tests have the longer names
 with left:
     run_section("Do the data quality tests pass? (latest run)", show_dq_checks)
 with right:
     run_section("Does bronze match Supabase? (latest extract)", show_bronze_log)
 run_section("Which columns are left out, and why?", show_excluded_columns)
 run_section("How many rows go in and out of each step? (latest run)", show_step_counts)
+next_page("pages/3_Warehouse.py", "Warehouse", "What does the manager learn from the clean data?")
