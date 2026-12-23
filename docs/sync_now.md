@@ -23,7 +23,7 @@ Only in .streamlit/secrets.toml locally (git-ignored) and in the Streamlit Cloud
 - First run of the job from the Jobs UI: 6 min 21 s in total (bronze 4 m 52 s, staging 1 m 10 s, gold 17 s).
 - Run started from the page: 224 s click-to-done. The last run time moved from 2026-11-21T22:00:03Z to 2026-11-21T22:55:41Z. The counts stayed at 159 / 57 / 57 because no new data was added before the click.
 - Run from the final design on 22 Dec 2026 with TEST viewing 4034: 178 s, bronze 162 → 163, stg_viewing 60 → 61, fact_viewing 60 → 61. The test row was then deleted and the job run again.
-- Same test on the new page structure on 23 Dec 2026 (last run 15:37 UTC): 188 s, the same three changes (report Figures 32 and 33). The test row was deleted and the job run again in 144 s (15:41 UTC), so the counts are back at 162, 60 and 60.
+- Same test on the new page structure on 23 Dec 2026 (last run 16:49 UTC): 144 s, the same three changes (report Figures 32 and 33). The test row was deleted and the job run again in 137 s (16:52 UTC), so the counts are back at 162, 60 and 60.
 - The 600 s timeout is longer than all of these runs.
 
 ## Reference run

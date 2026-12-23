@@ -109,7 +109,7 @@ property or listing tables.
 - Warehouse chart evidence recorded.
 
 **Evidence:**
-- `docs/report_notes/S3_sama.md`; newest images, from the run of 23 Dec 2026 (188 s, 162 → 163, 60 → 61, 60 → 61): `docs/report_notes/img/S3_2026-12-23_fig32_before.png`, `S3_2026-12-23_fig33_after.png`. The earlier images are in the git history.
+- `docs/report_notes/S3_sama.md`; newest images, from the run of 23 Dec 2026 (144 s, 162 → 163, 60 → 61, 60 → 61): `docs/report_notes/img/S3_2026-12-23_fig32_before.png`, `S3_2026-12-23_fig33_after.png`. The earlier images are in the git history.
 
 **Conclusion:** The live Sync Now test successfully
 refreshed the Databricks warehouse after a new
@@ -219,11 +219,12 @@ Indexes on the same day (`python mongodb/06_indexes.py`): the inspection query e
 
 | Flow | Action | Result on 23 Dec 2026 | Status |
 |---|---|---|---|
-| 1 | Add TEST viewing 4034 on Operational, then Sync now on Warehouse | Viewings 33 → 34; job finished in 188 s; bronze 162 → 163, `stg_viewing` 60 → 61, `fact_viewing` 60 → 61 | PASS |
-| 1 | Delete the TEST viewing, then Sync now again | Job finished in 144 s; counts back at 162, 60 and 60; no TEST row of this check left in any of the four databases | PASS |
+| 1 | Add TEST viewing 4034 on Operational, then Sync now on Warehouse | Viewings 33 → 34; job finished in 144 s; bronze 162 → 163, `stg_viewing` 60 → 61, `fact_viewing` 60 → 61 | PASS |
+| 1 | Delete the TEST viewing, then Sync now again | Job finished in 137 s; counts back at 162, 60 and 60; no TEST row of this check left in any of the four databases | PASS |
 | 3 | Three sample comments on home 1006 through the Buyer Interest form | Saved with ratings 5, 4 and 3; the page shows 3 comments and 4.0 of 5 | PASS |
 | 4 | `python mongodb/07_sync_back.py` | 18 summaries synchronised; comment count and average match for all 18 homes in MongoDB and PostgreSQL | PASS |
 | 6 | Search "3-bedroom near the beach with a garden" | Home 1006 first (63%), then 1018, 1014, 1007 and 1011 | PASS |
 | 7 | All six pages | Every page loads live data without an error; the sidebar shows all four databases awake | PASS |
+| 7 | Story mode off, then on, on all six pages | Off hides the story lines, the marks and the page links and keeps the charts, forms and search results; the choice stays when the page changes; the switch is locked while Sync now runs | PASS |
 
 The buyer names and comments are sample data, like the rest of the dataset. The three comments replace an older test comment on home 1006.

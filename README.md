@@ -232,7 +232,7 @@ FROM vector_store.property_embeddings;
 <table>
   <tr>
     <td width="50%"><img src="docs/readme/page_warehouse.png" alt="Warehouse page: the key figures, Sync now with the row counts, and the two offices from viewing to offer"></td>
-    <td width="50%"><img src="docs/readme/page_data_quality.png" alt="Data Quality page: the latest run and tests, and home 1006 in the staging layer"></td>
+    <td width="50%"><img src="docs/readme/page_data_quality.png" alt="Data Quality page: the latest run and tests, and home 1006 in the bronze layer"></td>
   </tr>
   <tr>
     <td><sub><b>FOR OFFICE MANAGERS · WAREHOUSE</b>: Sync now and how viewings are going</sub></td>
@@ -324,7 +324,7 @@ Each page title asks the question the page answers. The sidebar shows each page'
 
 | Page (database) | File | Who it is for and what it shows | Owner |
 |---|---|---|---|
-| Home (all four) | `app/Home.py` | Every home drawn as a street (height = asking price, lights on = has had an offer), the key figures, a schematic map of the price per m² by area, price against area, and the stops of the story of home 1006 | Mohammed Sami (S5) |
+| Home (all four) | `app/Home.py` | Every home drawn as a street (height = asking price, lights on = has had an offer), the key figures, a schematic map of the price per m² by area, price against area, and, with Story mode on, the stops of the story of home 1006 | Mohammed Sami (S5) |
 | Operational (Supabase PostgreSQL) | `app/pages/1_Operational.py` | Office managers: home 1006 as each office stores it, the most-viewed listings from `v_listing_activity` with an add-a-viewing form, and both schemas live with a comparison toggle | Ammar (S1) |
 | Data Quality (Databricks) | `app/pages/2_Data_Quality.py` | Admin: the last run and the tests passed, home 1006 followed through Bronze, Staging and Gold with a layer switch, where the ETL takes rows out, bronze against Supabase, excluded columns, rows in and out per step | Ahmed (S2) |
 | Warehouse (Databricks) | `app/pages/3_Warehouse.py` | Office managers: the key figures, **Sync now** with row counts before and after, viewings to offers per office, homes to follow up, viewings per week with an office filter, viewings by weekday and month, offer rate, agent conversion, offers against asking price, price per m² by type | Sama (S3) |
@@ -359,7 +359,7 @@ If the app has been idle for 12 hours, Streamlit shows that it is asleep: press 
 - Cloud check on 24 Nov 2026, signed in as the group account: Home showed four green checks and all six app files loaded.
 - Semantic Search on the cloud URL returns results with the local MiniLM model (2 Dec 2026).
 - Final design (22 Dec 2026): all six pages load on the cloud URL, Home shows four green checks (Supabase PostgreSQL, Databricks, MongoDB Atlas, pgvector), and Sync now carried a test viewing into the warehouse in 178 seconds.
-- New page structure (23 Dec 2026): all six pages load on the cloud URL, the database status in the sidebar shows all four awake, and Sync now carried a test viewing into the warehouse in 188 seconds.
+- New page structure (23 Dec 2026): all six pages load on the cloud URL, the database status in the sidebar shows all four awake, and Sync now carried a test viewing into the warehouse in 144 seconds. The Story mode switch was tested on and off on every page.
 
 **Owner.** Mohammed Sami (S5), with each page owned by the student listed above.
 
