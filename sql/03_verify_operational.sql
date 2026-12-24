@@ -5,7 +5,12 @@
 -- Every non-NULL passed result must be true. Informational catalog rows have
 -- passed=NULL and report actual implemented columns/keys for ERD comparison.
 -- These checks inspect fixtures; they do not implement or mutate S2's ETL.
+-- The seed holds viewings 4001 to 4030. The dashboard form adds viewings after them, so the seed
+-- checks read seed_viewing, and info.viewings_added_by_form reports the rows added later.
 WITH
+seed_viewing AS (
+    SELECT * FROM agency_listings.viewing WHERE viewing_id <= 4030
+),
 expected_tables(schema_name, table_name) AS (VALUES
     ('agency_listings','agent'), ('agency_listings','property'),
     ('agency_listings','listing'), ('agency_listings','viewing'),
@@ -16,7 +21,7 @@ row_counts(table_name, actual, minimum) AS (
     SELECT 'agency_listings.agent', count(*), 15 FROM agency_listings.agent
     UNION ALL SELECT 'agency_listings.property', count(*), 18 FROM agency_listings.property
     UNION ALL SELECT 'agency_listings.listing', count(*), 18 FROM agency_listings.listing
-    UNION ALL SELECT 'agency_listings.viewing', count(*), 30 FROM agency_listings.viewing
+    UNION ALL SELECT 'agency_listings.viewing', count(*), 30 FROM seed_viewing
     UNION ALL SELECT 'franchise_office.realtor', count(*), 15 FROM franchise_office.realtor
     UNION ALL SELECT 'franchise_office.unit', count(*), 18 FROM franchise_office.unit
     UNION ALL SELECT 'franchise_office.prospect', count(*), 15 FROM franchise_office.prospect
@@ -151,7 +156,7 @@ unit_agent_resolutions AS (
     GROUP BY u.unit_id
 ),
 business_event_groups AS (
-    SELECT count(*) AS copies FROM agency_listings.viewing
+    SELECT count(*) AS copies FROM seed_viewing
     GROUP BY listing_id,
       btrim(regexp_replace(regexp_replace(lower(buyer_name),'[^a-z0-9 ]',' ','g'),' +',' ','g')),
       viewing_date,duration_minutes,offer_made,offered_price
@@ -184,7 +189,7 @@ dirty_cases(check_name,actual,minimum) AS (
     UNION ALL SELECT 'missing.agency_bedrooms',count(*),3 FROM agency_listings.property WHERE bedrooms IS NULL
     UNION ALL SELECT 'missing.franchise_bedrooms',count(*),3 FROM franchise_office.unit WHERE bedrooms IS NULL
     UNION ALL SELECT 'missing.franchise_area',count(*),3 FROM franchise_office.unit WHERE area_sqm IS NULL
-    UNION ALL SELECT 'missing.agency_duration',count(*),3 FROM agency_listings.viewing WHERE duration_minutes IS NULL
+    UNION ALL SELECT 'missing.agency_duration',count(*),3 FROM seed_viewing WHERE duration_minutes IS NULL
     UNION ALL SELECT 'missing.franchise_duration',count(*),3 FROM franchise_office.showing WHERE duration_minutes IS NULL
     UNION ALL SELECT 'text.lowercase_property_type',count(*),3 FROM franchise_office.unit WHERE property_type=lower(property_type)
     UNION ALL SELECT 'text.realtor_case_spacing',count(*),3 FROM franchise_office.realtor
@@ -226,7 +231,7 @@ week2_metrics(check_name,observed,expected) AS (
       FROM agency_listings.property
     UNION ALL SELECT 'week2.events.duplicate_rows_to_remove',coalesce(sum(copies-1),0)::text,'3' FROM business_event_groups WHERE copies>1
     UNION ALL SELECT 'week2.events.after_agency_business_dedup',count(*)::text,'27' FROM business_event_groups
-    UNION ALL SELECT 'week2.events.agency_months',count(DISTINCT date_trunc('month',viewing_date))::text,'4' FROM agency_listings.viewing
+    UNION ALL SELECT 'week2.events.agency_months',count(DISTINCT date_trunc('month',viewing_date))::text,'4' FROM seed_viewing
     UNION ALL SELECT 'week2.events.franchise_months',count(DISTINCT date_trunc('month',CASE
         WHEN shown_at ~ '^\d{4}-' THEN to_date(shown_at,'YYYY-MM-DD')
         WHEN shown_at ~ '^\d{2}/' THEN to_date(shown_at,'DD/MM/YYYY')
@@ -236,7 +241,7 @@ week2_metrics(check_name,observed,expected) AS (
     UNION ALL SELECT 'week2.events.before_listing_date',count(*)::text,'0'
       FROM agency_listings.viewing v JOIN agency_listings.listing l USING(listing_id) WHERE v.viewing_date::date<l.listed_at
     UNION ALL SELECT 'week2.events.future_completed_agency',count(*)::text,'0'
-      FROM agency_listings.viewing WHERE viewing_status='Completed' AND viewing_date::date>DATE '2026-11-17'
+      FROM seed_viewing WHERE viewing_status='Completed' AND viewing_date::date>DATE '2026-11-17'
     UNION ALL SELECT 'week2.original_rows.agency_listings.agent',md5(string_agg(to_jsonb(t)::text,'|' ORDER BY agent_id)),'18908ddca78a9151356d5fffdf7dbb0e' FROM agency_listings.agent t WHERE agent_id BETWEEN 101 AND 105
     UNION ALL SELECT 'week2.original_rows.agency_listings.property',md5(string_agg(to_jsonb(t)::text,'|' ORDER BY property_id)),'36d57745a1f41925fcb308068277a588' FROM agency_listings.property t WHERE property_id BETWEEN 1001 AND 1005
     UNION ALL SELECT 'week2.original_rows.agency_listings.listing',md5(string_agg(to_jsonb(t)::text,'|' ORDER BY listing_id)),'5080343ac3ef27e4e53321caeb9dcc1d' FROM agency_listings.listing t WHERE listing_id BETWEEN 501 AND 505
@@ -316,6 +321,7 @@ metrics(check_name,observed,expected) AS (
 report AS (
     SELECT 1 AS section,'rows.' || table_name AS check_name,actual::text AS observed,
            '>=' || minimum AS expected,actual>=minimum AS passed FROM row_counts
+    UNION ALL SELECT 1,'info.viewings_added_by_form',count(*)::text,NULL,NULL FROM agency_listings.viewing WHERE viewing_id > 4030
     UNION ALL SELECT 2,check_name,observed,expected,observed=expected FROM metrics
     UNION ALL SELECT 2,check_name,observed,expected,observed=expected FROM week2_metrics
     UNION ALL SELECT 2,'dirty.'||check_name,actual::text,'>='||minimum,actual>=minimum FROM dirty_cases
