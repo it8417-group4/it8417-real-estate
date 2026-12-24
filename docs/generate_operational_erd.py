@@ -4,6 +4,8 @@ Run from any directory: python docs/generate_operational_erd.py
 Requires Pillow. No database connection, credentials, network or AI image service.
 The parser deliberately fails if the expected nine-table/six-FK contract changes.
 Week 3: adds the Flow 4 target agency_listings.property_interest_summary (sql/07).
+25 Dec: also saves one picture per schema (docs/erd_agency_listings.png and docs/erd_franchise_office.png),
+because the text of the combined picture is too small on a printed A4 page.
 """
 
 from __future__ import annotations
@@ -143,7 +145,7 @@ def generate(tables: dict) -> None:
     for schema, (px, color) in panels.items():
         draw.rounded_rectangle((px, panel_y, px + panel_w, panel_y + panel_h), radius=24, fill="#e8eef7", outline="#d4deec", width=2)
         draw.text((px + 36, panel_y + 26), schema, font=font(41, True), fill=color)
-        note = "Normalized listings and viewing events" if schema == "agency_listings" else "Denormalized raw unit and showing source"
+        note = "Normalised listings and viewing events" if schema == "agency_listings" else "Denormalised raw unit and showing source"
         draw.text((px + 38, panel_y + 82), note, font=subtitle, fill=muted)
         for name, col, y in positions[schema]:
             full_name = schema + "." + name
@@ -247,6 +249,30 @@ def generate(tables: dict) -> None:
     draw.text((74, 2267), "INT = INTEGER; TIMESTAMP = WITHOUT TIME ZONE (Bahrain local time); TIMESTAMPTZ = with time zone. No cross-schema foreign keys. Source IDs remain distinct.", font=small, fill=muted)
     draw.text((74, 2308), "Generated from sql/01_agency_listings.sql, sql/02_franchise_office.sql and sql/07_sync_back_target.sql; compare live catalog with sql/03_verify_operational.sql.", font=small, fill=muted)
     canvas.save(OUTPUT, optimize=True)
+    save_per_schema(canvas, muted, ink)
+
+
+def save_per_schema(canvas, muted: str, ink: str) -> None:
+    """Cut the combined picture into one per schema. Only empty rows between and below the tables are left
+    out (the arrows run straight down there), and the key is written again under each panel."""
+    keep = {
+        "agency_listings": (55, [(175, 892), (1080, 2203)]),
+        "franchise_office": (1730, [(175, 980), (1080, 1670), (2075, 2203)]),
+    }
+    key = ["Arrows: child FK -> parent PK     PK: primary key     FK: foreign key     UQ: unique",
+           "?: nullable     *: excluded during ETL     TIMESTAMP: without time zone (Bahrain local time)"]
+    for schema, (left, bands) in keep.items():
+        width = 1645
+        height = sum(bottom - top for top, bottom in bands)
+        picture = Image.new("RGB", (width, height + 100), "#f4f7fb")
+        y = 0
+        for top, bottom in bands:
+            picture.paste(canvas.crop((left, top, left + width, bottom)), (0, y))
+            y += bottom - top
+        draw = ImageDraw.Draw(picture)
+        draw.text((20, y + 14), key[0], font=font(26), fill=ink)
+        draw.text((20, y + 52), key[1], font=font(26), fill=muted)
+        picture.save(ROOT / "docs" / f"erd_{schema}.png", optimize=True)
 
 
 if __name__ == "__main__":
