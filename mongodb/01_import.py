@@ -49,8 +49,9 @@ def to_upsert(property_id, address, price):
     # display. Exact money values stay in PostgreSQL.
     return UpdateOne(
         {"_id": int(property_id)},
-        {"$set": {"address": address, "price": float(price) if price is not None else None, "imported_at": datetime.now(timezone.utc)}},
-                upsert=True,
+        {"$set": {"address": address, "price": float(price) if price is not None else None,
+                  "imported_at": datetime.now(timezone.utc)}},
+        upsert=True,
     )
 
 
@@ -78,4 +79,3 @@ def main():
 
 if __name__ == "__main__":
     main()
- 

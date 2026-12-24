@@ -1,5 +1,6 @@
 # Flow 3, step 2 of the MongoDB load (S4): adds buyer_comments and favorites to the documents that
-# 01_import.py created in real_estate.property_interest. Safe to re-run: existing comments stay.
+# 01_import.py created in real_estate.property_interest. Safe to re-run: existing comments stay, and a
+# property that already has a comment gets no sample comment.
 import os
 from datetime import datetime, timezone
 from dotenv import load_dotenv
@@ -25,7 +26,7 @@ try:
         {"$set": {"favorites": 0}}
     )
 
-    # Add sample comments to 12 properties
+    # Add one sample comment to each of the first 12 properties that has no comment yet
     property_ids = [
         doc["_id"]
         for doc in collection.find({}, {"_id": 1})
@@ -40,7 +41,7 @@ try:
         result = collection.update_one(
             {
                 "_id": property_id,
-                "buyer_comments.buyer": {"$ne": buyer_name}
+                "buyer_comments": {"$size": 0}
             },
             {
                 "$push": {
