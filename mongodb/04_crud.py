@@ -1,11 +1,16 @@
-# CRUD on the extended documents (S4): adds a test comment ($push), changes its rating ($set), raises
-# favorites ($inc), reads the document, then undoes every change.
+# CRUD on the extended documents (S4): adds a test comment ($push), reads it back, changes its rating
+# ($set) and raises favorites ($inc), then removes the comment ($pull) and restores favorites. Every step
+# prints what MongoDB holds after it. Only property 1001 is used, and the last line checks that the
+# document is the same as before the test.
 from datetime import datetime, timezone
 import os
 from dotenv import load_dotenv
 from pymongo import MongoClient
 
 load_dotenv()
+
+PROPERTY_ID = 1001
+TEST_ID = "S4-CRUD-TEST"
 
 client = MongoClient(
     os.environ["MONGODB_URI"],
@@ -15,78 +20,56 @@ client = MongoClient(
 try:
     collection = client["real_estate"]["property_interest"]
 
-    property_doc = collection.find_one({"_id": 1001})
+    def show(step):
+        # READ: the number of comments, the favourites and the rating of the test comment
+        doc = collection.find_one({"_id": PROPERTY_ID})
+        test = [c for c in doc.get("buyer_comments", []) if c.get("comment_id") == TEST_ID]
+        rating = test[0]["rating"] if test else "no test comment"
+        print(f"{step}: comments {len(doc.get('buyer_comments', []))}, "
+              f"favorites {doc.get('favorites', 0)}, test rating {rating}")
+        return doc
 
-    if property_doc:
-        print("Property ID:", property_doc["_id"])
-        print("Address:", property_doc["address"])
-        print("Price:", property_doc["price"])
-        print("Comments:", len(property_doc.get("buyer_comments", [])))
-        print("Favorites:", property_doc.get("favorites", 0))
-    else:
-        print("Property not found.")
+    before = collection.find_one({"_id": PROPERTY_ID})
+    if before is None:
+        raise SystemExit("Property not found.")
+    print("Property", before["_id"], "-", before["address"])
+    show("BEFORE")
 
-    # CREATE: Add a test buyer comment
-    result = collection.update_one(
-        {
-            "_id": 1001,
-            "buyer_comments.comment_id": {"$ne": "S4-CRUD-TEST"}
-        },
-        {
-            "$push": {
-                "buyer_comments": {
-                    "comment_id": "S4-CRUD-TEST",
-                    "buyer": "S4 CRUD Tester",
-                    "text": "Great property for testing!",
-                    "rating": 5,
-                    "created_at": datetime.now(timezone.utc)
-                }
-            }
-        }
-    )
-
-    # UPDATE: Change test comment rating and increase favorites
-    update_result = collection.update_one(
-        {
-            "_id": 1001,
-            "buyer_comments": {
-                "$elemMatch": {
-                    "comment_id": "S4-CRUD-TEST",
-                    "rating": 5
-                }
-            }
-        },
-        {
-            "$set": {"buyer_comments.$.rating": 4},
-            "$inc": {"favorites": 1}
-        }
-    )
-
-    # DELETE: Remove only our temporary CRUD test comment
-    delete_result = collection.update_one(
-        {"_id": 1001},
-        {
-            "$pull": {
-                "buyer_comments": {
-                    "comment_id": "S4-CRUD-TEST"
-                }
-            }
-        }
-    )
-
-    # Restore favorites after the CRUD test
-    if update_result.modified_count == 1:
-        collection.update_one(
-            {"_id": 1001},
-            {"$inc": {"favorites": -1}}
+    try:
+        # CREATE: add a test buyer comment, unless one is already there
+        created = collection.update_one(
+            {"_id": PROPERTY_ID, "buyer_comments.comment_id": {"$ne": TEST_ID}},
+            {"$push": {"buyer_comments": {
+                "comment_id": TEST_ID,
+                "buyer": "S4 CRUD Tester",
+                "text": "Great property for testing!",
+                "rating": 5,
+                "created_at": datetime.now(timezone.utc)
+            }}}
         )
-        print("Test favorite increment restored")
+        print("CREATE  modified", created.modified_count)
+        show("READ after CREATE")
 
-    print("DELETE - Test comment removed:", delete_result.modified_count == 1)
+        # UPDATE: change the rating of the test comment and raise favorites by one
+        updated = collection.update_one(
+            {"_id": PROPERTY_ID,
+             "buyer_comments": {"$elemMatch": {"comment_id": TEST_ID, "rating": 5}}},
+            {"$set": {"buyer_comments.$.rating": 4}, "$inc": {"favorites": 1}}
+        )
+        print("UPDATE  modified", updated.modified_count)
+        show("READ after UPDATE")
+        if updated.modified_count == 1:
+            collection.update_one({"_id": PROPERTY_ID}, {"$inc": {"favorites": -1}})
+    finally:
+        # DELETE: remove only the test comment, also when a step above failed
+        deleted = collection.update_one(
+            {"_id": PROPERTY_ID},
+            {"$pull": {"buyer_comments": {"comment_id": TEST_ID}}}
+        )
+        print("DELETE  modified", deleted.modified_count)
 
-    print("UPDATE - Rating changed:", update_result.modified_count == 1)
-
-    print("CREATE - Comment added:", result.modified_count == 1)
+    after = show("READ after DELETE")
+    print("Document same as before:", after == before)
 
 finally:
     client.close()
