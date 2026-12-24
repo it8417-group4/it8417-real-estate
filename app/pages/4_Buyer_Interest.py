@@ -397,8 +397,8 @@ with card("What do the inspection reports say?"):
     else:
         if reports:
             insight(f"Home {property_id} has **{count_label(len(reports), 'inspection report')}**. All reports here are sample data.")
-            st.dataframe(pd.DataFrame([row for report in reports for row in report_rows(report)]),
-                         hide_index=True, width="stretch", alt=f"Inspection reports of home {property_id}")
+            # st.table wraps long text, so the findings stay readable on a phone too
+            st.table(pd.DataFrame([row for report in reports for row in report_rows(report)]).set_index("Report"))
         else:
             st.info(f"Home {property_id} has no inspection report yet.")
         source("MongoDB Atlas, inspection_reports: read live by property_id (index property_id_1).")
