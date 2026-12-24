@@ -28,9 +28,17 @@ except Exception:
     stop_page()
 
 
+@st.cache_resource(show_spinner=False)
+def interest_collection():
+    # One MongoDB client for the whole app: PyMongo keeps its connections open and can be shared, so a
+    # click does not wait for a new connection to Atlas.
+    return MongoClient(mongo_uri, serverSelectionTimeoutMS=10000)["real_estate"]["property_interest"]
+
+
 # OVERVIEW: favourites, comments and ratings for every property (MongoDB, read only).
 # Cached for 60 s, with its own error message, so the rest of the page still loads
-# if Atlas is asleep. The property panel below reads MongoDB live, as before.
+# if Atlas is asleep. The property panel below reads MongoDB live, and a new favourite or
+# comment clears this cache, so both parts of the page show the same totals.
 def valid_rating(comment):
     # Same rule as the property panel: a number from 1 to 5.
     rating = comment.get("rating")
@@ -39,10 +47,9 @@ def valid_rating(comment):
 
 @st.cache_data(ttl=60, show_spinner=False)
 def load_interest():
-    with MongoClient(mongo_uri, serverSelectionTimeoutMS=10000) as client:
-        docs = list(client["real_estate"]["property_interest"].find(
-            {}, {"address": 1, "favorites": 1, "buyer_comments.rating": 1}
-        ))
+    docs = list(interest_collection().find(
+        {}, {"address": 1, "favorites": 1, "buyer_comments.rating": 1}
+    ))
     rows = []
     for doc in docs:
         comments = doc.get("buyer_comments") or []
@@ -146,7 +153,8 @@ with card("Which homes are buyers talking about?"):
         show_talked_about(interest)
 
 
-# STEP 1: Read properties and prices from PostgreSQL
+# STEP 1: Read properties and prices from PostgreSQL (cached for 60 s, like the Operational page)
+@st.cache_data(ttl=60, show_spinner=False)
 def get_properties():
     conn = psycopg2.connect(
         postgres_url,
@@ -219,12 +227,7 @@ with card("What does PostgreSQL hold for this home?"):
 with card("What have buyers added in MongoDB?", accent=True):
     # STEP 4: Read buyer interest from MongoDB
     try:
-        with MongoClient(
-            mongo_uri,
-            serverSelectionTimeoutMS=10000
-        ) as client:
-            collection = client["real_estate"]["property_interest"]
-            mongo_property = collection.find_one({"_id": property_id})
+        mongo_property = interest_collection().find_one({"_id": property_id})
 
     except Exception as error:
         st.error(f"MongoDB connection failed: {type(error).__name__}")
@@ -269,18 +272,13 @@ with card("What have buyers added in MongoDB?", accent=True):
         # STEP 6: Add to Favorites
         if st.button("Add to favourites", icon=":material/favorite:", key=f"favorite_{property_id}"):
             try:
-                with MongoClient(
-                    mongo_uri,
-                    serverSelectionTimeoutMS=10000
-                ) as client:
-                    collection = client["real_estate"]["property_interest"]
-
-                    result = collection.update_one(
-                        {"_id": property_id},
-                        {"$inc": {"favorites": 1}}
-                    )
+                result = interest_collection().update_one(
+                    {"_id": property_id},
+                    {"$inc": {"favorites": 1}}
+                )
 
                 if result.modified_count == 1:
+                    load_interest.clear()  # the totals at the top change at once too
                     st.rerun()
                 else:
                     st.warning("Property was not updated.")
@@ -303,28 +301,23 @@ with card("What have buyers added in MongoDB?", accent=True):
                 st.warning("Please enter your name and comment.")
             else:
                 try:
-                    with MongoClient(
-                        mongo_uri,
-                        serverSelectionTimeoutMS=10000
-                    ) as client:
-                        collection = client["real_estate"]["property_interest"]
-
-                        result = collection.update_one(
-                            {"_id": property_id},
-                            {
-                                "$push": {
-                                    "buyer_comments": {
-                                        "comment_id": str(uuid4()),
-                                        "buyer": buyer_name.strip(),
-                                        "text": comment_text.strip(),
-                                        "rating": rating,
-                                        "created_at": datetime.now(timezone.utc)
-                                    }
+                    result = interest_collection().update_one(
+                        {"_id": property_id},
+                        {
+                            "$push": {
+                                "buyer_comments": {
+                                    "comment_id": str(uuid4()),
+                                    "buyer": buyer_name.strip(),
+                                    "text": comment_text.strip(),
+                                    "rating": rating,
+                                    "created_at": datetime.now(timezone.utc)
                                 }
                             }
-                        )
+                        }
+                    )
 
                     if result.modified_count == 1:
+                        load_interest.clear()  # the totals at the top change at once too
                         st.rerun()
                     else:
                         st.warning("Property not found.")
