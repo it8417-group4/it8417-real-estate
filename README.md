@@ -138,7 +138,8 @@ flowchart LR
 </p>
 
 <p align="center">
-  <img src="docs/erd_operational_v0.png" width="760" alt="Entity relationship diagram of the agency_listings and franchise_office schemas">
+  <img src="docs/erd_agency_listings.png" width="49%" alt="Entity relationship diagram of the agency_listings schema: agent, property, listing and viewing">
+  <img src="docs/erd_franchise_office.png" width="49%" alt="Entity relationship diagram of the franchise_office schema: realtor, unit, prospect and showing">
   <br>
   <sub>Operational ERD (Figure 23): <code>agency_listings</code> and <code>franchise_office</code>.</sub>
 </p>
@@ -151,7 +152,7 @@ flowchart LR
 - Schema `franchise_office`: `realtor`, `unit`, `prospect`, `showing`
 - Connection used by Databricks, the dashboard and the scripts: the **session pooler** (IPv4); see `docs/data_path.md`
 - Not part of the design: schema `s2_scratch` (one table, 5 rows) is left over from the first connection test in Week 1
-- Design and ERD: `docs/schema_design.md`, `docs/erd_operational_v0.png`
+- Design and ERD: `docs/schema_design.md`, `docs/erd_operational_v0.png` (both schemas), `docs/erd_agency_listings.png` and `docs/erd_franchise_office.png` (one each, larger text)
 
 </details>
 
@@ -254,7 +255,7 @@ FROM vector_store.property_embeddings;
 </table>
 
 <p align="center">
-  <img src="docs/report_notes/img/S3_2026-12-22_fig22_job_run.png" width="700" alt="Databricks job sama_sync_now with tasks bronze, staging and gold succeeded">
+  <img src="docs/report_notes/img/S3_2026-12-25_fig22a_job_tasks.png" width="700" alt="Databricks job sama_sync_now with tasks bronze, staging and gold succeeded">
   <br>
   <sub>Job <code>sama_sync_now</code>: bronze → staging → gold, all three tasks succeeded (Figure 22).</sub>
 </p>
@@ -273,7 +274,7 @@ FROM vector_store.property_embeddings;
 - Bronze: `bronze.<schema>__<table>` for all 8 source tables, e.g. `bronze.agency_listings__property`, `bronze.franchise_office__unit`; load log `bronze.etl_load_log`
 - Staging (contract `docs/staging_contract.md`, confirmed by Sama (S3) on 22 Nov 2026): `stg_property`, `stg_agent`, `stg_viewing`, `map_property`, `map_agent`, `excluded_columns`, `etl_step_log`, `dq_checks`
 - Gold: `fact_viewing`, `dim_property`, `dim_agent`, `dim_office`, `dim_date` (owner: Sama, S3), see `docs/star_schema.md`; layer counts in `databricks/05_layer_counts.sql`
-- Job `sama_sync_now`, tasks `bronze` → `staging` → `gold`, two to four minutes per run (reference run of 23 Nov 2026: 3 min 56 s; runs of 23 Dec 2026: 132 to 144 s, see `docs/sync_now.md`). Since 1 Dec 2026 each task gets the parameter `run_id`, so the ETL logs carry the same run ID that the dashboard's Sync now button receives.
+- Job `sama_sync_now`, tasks `bronze` → `staging` → `gold`, two to four minutes per run (reference run of 23 Nov 2026: 3 min 56 s; runs of 23 to 25 Dec 2026: 132 to 182 s, see `docs/sync_now.md`). Since 1 Dec 2026 each task gets the parameter `run_id`, so the ETL logs carry the same run ID that the dashboard's Sync now button receives.
 - Supabase password: Databricks secret scope `real_estate`, key `supabase_password`, read with `dbutils.secrets.get` (names only; the value is not in the repo)
 - Notebooks in the workspace: `/Users/it8417.group4@gmail.com/02_extract_bronze`, `/Users/it8417.group4@gmail.com/02_staging` and `/Users/it8417.group4@gmail.com/03_gold_star`
 - Not part of the design: `bronze.test_property` (5 rows) and the notebook `01_pull_spike` are left over from the first connection test in Week 1
@@ -300,7 +301,7 @@ FROM vector_store.property_embeddings;
 <p align="center">
   <img src="docs/readme/page_buyer_interest.png" width="100%" alt="Buyer Interest page: favourites, comments, average rating and the homes buyers talk about">
   <br>
-  <sub><b>FOR BUYERS · BUYER INTEREST</b>: favourites, comments and ratings from MongoDB (23 Dec 2026)</sub>
+  <sub><b>FOR BUYERS · BUYER INTEREST</b>: favourites, comments and ratings from MongoDB (25 Dec 2026)</sub>
 </p>
 
 **What it holds.** Buyer interest data that suits documents: each property with its embedded buyer comments and a favourites counter, plus inspection reports with embedded findings.
@@ -348,7 +349,7 @@ Each page title asks the question the page answers. The sidebar shows each page'
 
 The look ("Lights on": dusk colours, amber for the one thing to look at, with a Light/Dark toggle at the top of the sidebar) comes from `.streamlit/config.toml`, `app/ui.py` and `app/visuals.py`, by Ahmed (S2). Page owners keep their page logic and queries.
 
-Screenshots of every page are in the database sections above, all taken on the cloud URL in Dark mode on 23 Dec 2026.
+Screenshots of every page are in the database sections above, all taken on the cloud URL in Dark mode on 23 and 25 Dec 2026.
 
 ### Signing in to the dashboard
 

@@ -153,11 +153,11 @@ Figures 1, 4, 5 and 7 were captured again on 22 December 2026 and Figure 6 on 23
 
 **Figure 5 — Indexing**
 
-![Indexes](img/S4_2026-12-22_fig09d_explain_counts.png)
+![Indexes](img/S4_2026-12-25_fig09e_explain_counts.png)
 
 **Figure 6 — Buyer Interest Dashboard**
 
-![Dashboard](img/S4_2026-12-23_fig35_buyer_interest.png)
+![Dashboard](img/S4_2026-12-25_fig35a_buyer_interest.png)
 
 **Figure 7 — Flow 4 Sync-back**
 

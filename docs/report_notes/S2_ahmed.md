@@ -137,9 +137,9 @@ the cleansing counters listed in contract section 10 (`missing_price`, `unparsed
 
 ### Figures
 
-![Figure S2-1a: home 1006 in the staging layer](img/S2_2026-12-23_fig31a_layers.png)
+![Figure S2-1a: home 1006 in the staging layer](img/S2_2026-12-25_fig31a_layers.png)
 
-![Figure S2-1b: rows removed and data quality tests](img/S2_2026-12-23_fig31b_data_quality.png)
+![Figure S2-1b: rows removed and data quality tests](img/S2_2026-12-25_fig31b_data_quality.png)
 
 **Figure S2-1.** Data Quality page (`app/pages/2_Data_Quality.py`) on the cloud URL, captured 23 Dec 2026, read
 live from the Databricks SQL warehouse (run of 23 Dec 2026 16:36 UTC): (a) home 1006 in bronze, staging and gold,

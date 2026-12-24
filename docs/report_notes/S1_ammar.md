@@ -68,7 +68,7 @@ Two false-positive controls test the matching rules. Property 1009 (villa 41) an
 but have different licences. From these cases the expected staging output is 30 properties,
 26 agents and 57 events; Ahmed's recorded run on 18 November produced exactly those counts.
 
-![Operational page on Streamlit Cloud: raw viewing and showing rows side by side](img/S1_2026-12-23_fig29_schema_toggle.png)
+![Operational page on Streamlit Cloud: raw viewing and showing rows side by side](img/S1_2026-12-25_fig29_schema_toggle.png)
 
 *Figure 1. Operational page on Streamlit Cloud, 23 December 2026: the row counts of both schemas, and viewing
 beside showing as stored. The showings keep the planted formats (`30/10/2026`, `24-08-2026`,

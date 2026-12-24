@@ -95,7 +95,7 @@ The numbers above are from 17 Nov 2026, with the first embedding model. With Min
 - Results are cached for 5 minutes per (query, k) (`st.cache_data`), so repeating a search costs no Gemini quota.
 - Errors show only the HTTP code (Gemini) or the error type (database); the key and host are never shown.
 
-![Home page on the cloud URL: the street of homes, with the database status in the sidebar (captured 23 Dec 2026)](img/S5_2026-12-23_fig28a_home.png)
+![Home page on the cloud URL: the street of homes, with the database status in the sidebar (captured 25 Dec 2026)](img/S5_2026-12-25_fig28a_home.png)
 
 ## 8. Deployment, secrets and platform
 
@@ -175,7 +175,7 @@ The screenshots above are local runs from Week 2; Figures 28 and 37 must be reta
 | 13 | Embedding run with the local model | Terminal: `python vector/01_embed_properties.py`, normal re-run after the `--rebuild` (18 read, 0 embedded, 18 skipped). The rebuild itself printed 18 embedded |
 | 14 | CLI search | Terminal: `python vector/02_search.py "3-bedroom near the beach with a garden"` |
 
-Captured 2 Dec 2026: [Figure 11](img/S5_2026-12-02_fig11_property_embeddings.png), [Figure 12](img/S5_2026-12-02_fig12_vector_check.png). Captured 22 Dec 2026: [Figure 13](img/S5_2026-12-22_fig13_embed_run.png); [Figure 14](img/S5_2026-12-05_fig14_cli_search.png) retaken 5 Dec 2026 without the terminal tab bar.
+Captured 25 Dec 2026: [Figure 11](img/S5_2026-12-25_fig11_property_embeddings.png), Figure 12 [query](img/S5_2026-12-25_fig12a_vector_query.png) and [result](img/S5_2026-12-25_fig12b_vector_result.png). Captured 22 Dec 2026: [Figure 13](img/S5_2026-12-22_fig13_embed_run.png); [Figure 14](img/S5_2026-12-05_fig14_cli_search.png) retaken 5 Dec 2026 without the terminal tab bar.
 
 **Sources for section 8:** sentence-transformers documentation https://www.sbert.net ; model card https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2 ; PyTorch CPU wheels https://download.pytorch.org/whl/cpu ; remove the Gemini API embeddings entry.
 
@@ -199,5 +199,5 @@ Commits made after `5e292fc` (this table, final notes) are not in the count. The
 **6.1: design lines of 5 Dec, replaced on 22 Dec by the design in `docs/design.md` (use Ahmed's own two sentences if he has sent them).** Ahmed (S2) restyled every page with one design system, Corona, set in `.streamlit/config.toml` and the shared `app/ui.py`. Each chart now answers a question a website user has, such as space for the money or weekly viewings per office, instead of showing ETL statistics. (38 words. 6.1 + 6.6 was 233 of 200–250 words, so cut about 20 words from 6.1, for example the secret key list, which is in the README.)
 
 **Figures 28 and 37 (retaken 23 Dec 2026 in the final structure, on the cloud URL, Dark mode, address bar visible).**
-- **Figure 28.** Home page: (a) the street of homes and the database status in the sidebar, (b) the key figures, the map, the price chart and the way to the other pages (captured 23 Dec 2026). [Image a](img/S5_2026-12-23_fig28a_home.png), [image b](img/S5_2026-12-23_fig28b_home_story.png)
+- **Figure 28.** Home page: (a) the street of homes, the key figures and the database status in the sidebar, (b) the map, the price chart and the way to the other pages (captured 25 Dec 2026). [Image a](img/S5_2026-12-25_fig28a_home.png), [image b](img/S5_2026-12-25_fig28b_home_story.png)
 - **Figure 37.** Semantic Search: results for "3-bedroom near the beach with a garden" from the local all-MiniLM-L6-v2 model, with match score, address, price and agent (captured 23 Dec 2026). [Image](img/S5_2026-12-23_fig37_semantic_search.png)

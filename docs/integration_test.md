@@ -249,3 +249,33 @@ The forms also refuse wrong input: a viewing without a buyer name, an offer with
 **Found and fixed:** a new favourite or comment took about 13 seconds to appear, because the Buyer Interest page opened new database connections on every click. It now keeps one MongoDB client and needs about 2 seconds.
 
 All test data was removed afterwards.
+
+## Test of the new MongoDB queries (25 December 2026)
+
+**Tester:** Ahmed (S2), on the cloud URL after the push to `main` and with the scripts from `main`.
+
+| Flow | Action | Result on 25 Dec 2026 | Status |
+|---|---|---|---|
+| 1 | Add TEST viewing 4034 with the Operational form, then Sync now | Viewings 33 → 34; job finished in 182 s; bronze 162 → 163, `stg_viewing` 60 → 61, `fact_viewing` 60 → 61 | PASS |
+| 1 | Delete the TEST viewing, then Sync now again | Job finished in 136 s; counts back at 162, 60 and 60 | PASS |
+| 3 | A TEST comment and TEST favourites on Buyer Interest | Both rankings on the page change at once; a comment without a name is refused | PASS |
+| 3 | "What do the inspection reports say?" for homes 1006, 1001 and 1015 | 1 report, 2 reports, and the message "Home 1015 has no inspection report yet." | PASS |
+| 6 | Search "3-bedroom near the beach with a garden" | Home 1006 first (63%), level with 1018 | PASS |
+| 7 | All six pages in Dark and in Light mode | No error on any page; all four databases awake | PASS |
+
+**Indexes** (`python mongodb/06_indexes.py`, which imports the two queries of the dashboard from `app/interest_queries.py` and gives no index hint):
+
+| Dashboard query | Index chosen by MongoDB | With the index | Collection scan |
+|---|---|---|---|
+| Homes with the most favourites | `favorites_desc_id_asc` | 0 documents, 2 keys | 18 documents |
+| Inspection reports of home 1001 | `property_id_1` | 2 documents, 2 keys | 11 documents |
+
+**CRUD** (rows changed by each step):
+
+| Script | Create | Read | Update | Delete | After the script |
+|---|---|---|---|---|---|
+| `sql/04_crud_agency.sql` | 1 agent, 1 property, 1 listing, 2 viewings | Listing 9501 with 2 viewings and 0 offers | 1 viewing, 1 listing | 2 viewings, 1 listing, 1 property, 1 agent | Rolled back; 15, 18, 18 and 33 rows as before |
+| `sql/05_crud_franchise.sql` | 1 realtor, 1 unit, 1 prospect, 2 showings | Unit 9002 with 2 showings and 1 prospect | 1 showing, 1 prospect, 1 unit | 2 showings, 1 prospect, 1 unit, 1 realtor | Rolled back; 15, 18, 15 and 30 rows as before |
+| `mongodb/04_crud.py` | Comment added to home 1001 (3 → 4) | Document read back after each step | Rating 5 → 4, favourites 3 → 4 | Test comment removed, favourites back to 3 | Document the same as before |
+
+All test data was removed afterwards.
