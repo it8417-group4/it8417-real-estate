@@ -41,7 +41,7 @@ Source column names are the real ones from `sql/01_agency_listings.sql` and `sql
 | D4 | **Full reload:** every `stg_*`, `map_*` and `excluded_columns` table is rebuilt with `CREATE OR REPLACE TABLE` on every run. No widget or other input is needed. | Matches the team decision (full reload on Sync now), makes the notebook idempotent (same input → same output) and lets the job run it unattended. |
 | D5 | **Name-only agents** (a name in `unit.agent_name` that matches no agent or realtor) get `canonical_agent_id = 900000 + dense_rank()` over their normalised name. | They have no source ID. The 900000 block can never clash with real agent IDs (1xx / 2xx). See limitation in section 13. |
 | D6 | **Business-duplicate agency viewings** (same listing, buyer, timestamp and measures, different `viewing_id`) are removed by rule; the lowest `viewing_id` survives. **Today `stg_viewing` = 57 rows, not 60** (expanded seed, 3 duplicate groups). | They are one real event typed in twice; keeping both would double-count it in `fact_viewing`. The grain stays one row per real viewing/showing. |
-| D7 | `offered_price` and `price_at_viewing` stay **two separate columns**. | They mean different things: the buyer's offer (agency) vs the advertised price at the event (`docs/schema_design.md`, `docs/star_v0.md`). |
+| D7 | `offered_price` and `price_at_viewing` stay **two separate columns**. | They mean different things: the buyer's offer (agency) vs the advertised price at the event (`docs/schema_design.md`, `docs/star_schema.md`). |
 | D8 | `stg_viewing` has both `viewing_ts` (TIMESTAMP) and `viewing_date` (DATE). | Sama's `dim_date` joins on a DATE; the agency time of day is kept without inventing a time for franchise showings. |
 
 ## 3. Matching rules
@@ -158,7 +158,7 @@ Guarantees for gold:
   never kept with a NULL key.
 - **`fact_viewing` row count must equal `stg_viewing` row count: 57 today, not 60** (D6).
 - Staging keeps the typed source values. Business rules on top (e.g. `offer_made` NULL when the
-  status is not Completed, from `docs/star_v0.md`) belong to gold.
+  status is not Completed, from `docs/star_schema.md`) belong to gold.
 
 ## 7. Mapping tables
 

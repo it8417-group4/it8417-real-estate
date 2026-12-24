@@ -216,3 +216,17 @@ Done by Ahmed (S2) for the whole team, by agreement, in the same shared document
 | 7 | Sync now numbers of 23 Dec |
 
 The row counts of the report still quote the reference run of 23 November 2026. Where a figure shows a later live number, its caption says so.
+
+## Thu 24 Dec – final check against the brief
+
+Done by Ahmed (S2) for the whole team, by agreement, in the same shared document. The version before this pass is in its Version History.
+
+| Section | What changed |
+|---|---|
+| Table 1, Appendix A | Cluster name as Atlas shows it: RealEstateDB |
+| 2.4 | Why the column is vector(384) and not vector(1536) as in Appendix H, and what the change costs |
+| 3.9, 7 | Sync now usually takes two to four minutes (132 to 236 seconds from 23 Nov to 24 Dec) |
+| 5.3 | The second run of all seven flows, 24 Dec 2026 |
+| 6.1 | Six pages, and the shared design code in `app/ui.py` and `app/visuals.py` |
+| Appendix A | The password is in `Group4_Access.txt`, submitted privately; how to sign in to each platform; Resume project for Supabase. The last yellow mark is gone |
+| Appendix B | Table B1 and Figure 38 counted again at the last commit |

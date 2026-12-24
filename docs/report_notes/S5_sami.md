@@ -192,7 +192,7 @@ Captured 2 Dec 2026: [Figure 11](img/S5_2026-12-02_fig11_property_embeddings.png
 | Mohammed Mahmood (S4) | `mohd22731` | mmahmoud | 25 | `mongodb/`, `app/pages/4_Buyer_Interest.py`, `docs/` |
 | **Total** | | | **197** | |
 
-Commits made after `5e292fc` (this table, final notes) are not in the count.
+Commits made after `5e292fc` (this table, final notes) are not in the count. The report counts again on 24 December 2026, at the end of the work (Table B1 and Figure 38 of the report).
 
 **Figure 38.** Commits per member on main from `git shortlog -sn --no-merges main` at `5e292fc` (captured 22 Dec 2026). [Image](img/S5_2026-12-22_fig38_commits_per_member.png)
 
