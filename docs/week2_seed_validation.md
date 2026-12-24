@@ -1,12 +1,18 @@
 # S1 seed expansion: validation and delivery status
 
+**Update, 24 December 2026: complete.** The expanded seed was loaded into Supabase on
+17 November 2026 and checked there: 159 rows, 99 of 99 checks passed on two runs, and all
+41 original rows were kept. The final counts are in `docs/schema_design.md`, section 8. The
+bronze and staging counts match the expected values below (`docs/staging_contract.md`,
+section 12). Everything after this paragraph is the original record of the local check, written before the load.
+
 Assignment: Ammar (S1), Task 1 "Expand the seed data", BLOCKER due Tuesday
 17 November 2026. Ownership and date come from the Week 2 Work Package pages
 3-4 and 7, not the team dashboard. The historical handover supplies Week 1
 context. The Week 2 package makes the pipeline diagram a separate task due
 22 November, so it is outside this change.
 
-**Status: PARTIALLY COMPLETE.** Implementation and local verification are
+**Status before the load (17 November): partially complete.** Implementation and local verification are
 complete. The expanded seed has **not** been applied to Supabase. The group
 count announcement and staging/gold integration remain unverified. Do not mark
 the task done on the board on the strength of this local result.

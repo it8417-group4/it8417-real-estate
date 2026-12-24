@@ -628,10 +628,9 @@ source-derived expectations, not a claim that staging or gold ran. S2 and S3
 must recalculate and demonstrate their actual mappings and fact counts after
 the new source rows are loaded. Their algorithms and contract remain untouched.
 
-The report outline, sync-back target, Operational page, pipeline diagram and
-end-of-week report are separate assignments and are outside this 17 November
-change. Posting verified Supabase counts to the group remains pending; no team
-message has been sent by this work.
+The report outline, sync-back target, Operational page and pipeline diagram are
+separate tasks and are not part of this 17 November change. The counts were
+checked against the live database later: see section 8.
 
 ## 7. Week 2 Task 2: CRUD scripts and views (22 November 2026)
 

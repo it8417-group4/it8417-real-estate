@@ -56,12 +56,12 @@ Gemini vectors at a reduced dimension (1536 instead of 3072) are not unit length
 
 ### Cost, limits and deployment
 - Cost: Gemini is used on the free tier with a key held in the group password vault; MiniLM is free and local.
-- Rate limits: third-party summaries report about 100 requests/min and 1,000 requests/day on the free tier (TO VERIFY in AI Studio). Well above what the demo needs.
+- Rate limits: third-party summaries report about 100 requests/min and 1,000 requests/day on the free tier (not checked further, because the project no longer uses this API). Well above what the demo needs.
 - Deployment: MiniLM would need sentence-transformers and PyTorch in the root requirements.txt, a heavy install on Streamlit Community Cloud (memory limit not checked). Gemini only needs the google-genai client library and the key in Streamlit secrets.
 - Dimension fit: 1536 matches vector(1536) in the brief's Appendix H.
 
 ### Limitations
-Small test (10 rows) with descriptions written to have clear matches, so it shows a difference but is not a benchmark. The scratch pgvector table test (cosine distance in SQL) is pending S1's Supabase project.
+Small test (10 rows) with descriptions written to have clear matches, so it shows a difference but is not a benchmark. Cosine distance in SQL was tested later on the real table (`docs/integration_test.md`, Flows 5 and 6).
 
 ### Decision
 Use gemini-embedding-001 at 1536 dimensions, L2-normalised, task type RETRIEVAL_DOCUMENT for stored descriptions and RETRIEVAL_QUERY for search queries.

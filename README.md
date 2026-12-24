@@ -129,7 +129,7 @@ flowchart LR
 
 **What do the two offices have on record?**
 
-**What it holds.** The operational source data: two normalised schemas with deliberate cross-schema duplicates and dirty data for the ETL to clean.
+**What it holds.** The operational source data of the two offices. `agency_listings` is normalised; `franchise_office` describes the same business with other names and keys and is deliberately less normalised. Duplicates across the schemas and dirty data give the ETL something to clean.
 
 <p align="center">
   <img src="docs/readme/page_operational.png" width="100%" alt="Operational page: the same home as each office stores it, side by side, read live from both schemas">

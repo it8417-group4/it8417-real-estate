@@ -48,6 +48,7 @@
 | 24 Dec 2026 | Team, logged by Ahmed (S2) | The tutor gets the password of the group account in a separate private file, `Group4_Access.txt`. It never goes into the repository, the report or the submission folder | A password in git or in a report can't be taken back | Tutor access, README, report Appendix A |
 | 24 Dec 2026 | Ahmed (S2) | `sql/03_verify_operational.sql` checks the seed viewings 4001 to 4030 only and lists the viewings added by the dashboard form as information (3 on 24 Dec) | The form is meant to add viewings, but every added row made five seed checks fail although the data was right. Now 99 of 99 checks pass again | Ammar (S1) |
 | 24 Dec 2026 | Ahmed (S2) | `mongodb/02_extend.py` adds a sample comment only to a home that has no comment yet | Home 1006 got three new sample comments on 23 Dec. The old rule looked for one buyer name, so a re-run would have added a fourth comment and changed the average | Mohammed Mahmood (S4) |
+| 24 Dec 2026 | Ahmed (S2) | The Buyer Interest page keeps one MongoDB client for all users (`st.cache_resource`), caches the property list for 60 seconds and clears the overview after a new favourite or comment | Every click opened new connections, so a favourite needed about 13 seconds to appear on the live app. Appendix H asks for an immediate update; now it takes about 2 seconds | Mohammed Mahmood (S4) |
 ## Week 3 — MongoDB Script Cleanup (S4)
 
 Date: 22 November 2026

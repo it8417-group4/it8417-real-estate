@@ -190,8 +190,8 @@ S4 execution or a live Streamlit Cloud test.
 - `docs/report_notes/S1_week3_factpack.md`
 
 **Limitation:** Successful page loading does not prove
-that every interactive feature was tested. Additional
-cloud screenshots are still required for some pages.
+that every interactive feature was tested. The
+cloud screenshots of every page were added later (report Figures 28 to 37).
 
 **Conclusion:** The deployed Streamlit application
 successfully loaded Home and all five role pages
@@ -228,3 +228,24 @@ Indexes on the same day (`python mongodb/06_indexes.py`): the inspection query e
 | 7 | Story mode off, then on, on all six pages | Off hides the story lines, the marks and the page links and keeps the charts, forms and search results; the choice stays when the page changes; the switch is locked while Sync now runs | PASS |
 
 The buyer names and comments are sample data, like the rest of the dataset. The three comments replace an older test comment on home 1006.
+
+## Final check before submission (24 December 2026)
+
+**Tester:** Ahmed (S2). Flows 1, 3, 6 and 7 on the cloud URL, flows 2, 4 and 5 with the scripts from `main`, all against the live databases.
+
+| Flow | Action | Result on 24 Dec 2026 | Status |
+|---|---|---|---|
+| 1 | Add TEST viewing 4034 with the Operational form, then Sync now | Viewings 33 → 34; job finished in 181 s; bronze 162 → 163, `stg_viewing` 60 → 61, `fact_viewing` 60 → 61; the viewings-by-office chart shows one more agency viewing; 14 of 14 quality checks pass | PASS |
+| 1 | Delete the TEST viewing, then Sync now again | Job finished in 139 s; counts back at 162, 60 and 60 | PASS |
+| 2 | `python mongodb/01_import.py` | 18 properties read, 0 inserted, 18 updated, 18 matching documents | PASS |
+| 3 | Two favourites and a comment with a rating of 4 on home 1015, Buyer Interest page | Favourites 0 → 2, comments 0 → 1, average 4.0; the same values are in MongoDB Atlas | PASS |
+| 4 | `python mongodb/07_sync_back.py` with the test data, then again without it | 18 summaries each time; home 1015 has 1 comment, 4.0 and 2 favourites in PostgreSQL, then 0, no rating and 0; all 18 homes match | PASS |
+| 5 | `python vector/01_embed_properties.py` | 18 read, 0 embedded, 18 skipped as unchanged | PASS |
+| 6 | Search "3-bedroom near the beach with a garden", page and command line | Home 1006 first (0.634), then 1018, 1014, 1007 and 1011, with price and agent | PASS |
+| 7 | All six pages with every filter, tab, switch, form and button | No error on any page; all four databases awake | PASS |
+
+The forms also refuse wrong input: a viewing without a buyer name, an offer without a price and an empty comment are not saved.
+
+**Found and fixed:** a new favourite or comment took about 13 seconds to appear, because the Buyer Interest page opened new database connections on every click. It now keeps one MongoDB client and needs about 2 seconds.
+
+All test data was removed afterwards.

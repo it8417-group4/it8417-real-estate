@@ -15,7 +15,7 @@
 ## Issues and Follow-Up
 
 - Informed Mohammed Sami (S5) about the missing Streamlit Supabase secret.
-- Awaiting confirmation that the setting has been fixed.
+- Fixed: on 23 November the Home page read Supabase from the cloud (see the rechecks below).
 
 ## Scheduled Rechecks
 
@@ -34,5 +34,6 @@
 - 2026-12-11 (Fri) | S2 Ahmed | planned; no result logged here
 - 2026-12-22 (Tue) | S2 Ahmed | Supabase project found paused and resumed; Databricks SQL warehouse refused to start at 09:00 and answered again later the same morning; Home 4/4 green afterwards | done
 - 2026-12-23 (Wed) | S2 Ahmed | Sidebar shows all four databases awake on every page; Sync now ran for the report figures (144 s and 137 s) | done
+- 2026-12-24 (Thu) | S2 Ahmed | Sidebar shows all four databases awake; Sync now ran twice (181 s and 139 s) | done
 
 Next: open the live app and run one search every 2 to 3 days until the viva (27 Dec 2026). Free Supabase projects pause when they are idle.
