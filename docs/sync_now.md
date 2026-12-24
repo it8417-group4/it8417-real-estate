@@ -86,5 +86,5 @@ The page reads its Databricks settings (host, token, SQL warehouse ID, job ID) f
 - Run 139729159133543, started 1 Dec 2026 01:04 (Bahrain), Succeeded in 3 min 31 s.
 - `real_estate.staging.etl_step_log` now logs run_id 139729159133543 for every step (bronze_load 8, typing 8, cleansing 8, dedup 3, reconciliation 3 rows) instead of `manual-…`.
 - Live fact_viewing after this run: 59 (57 from the reference run plus TEST viewings 4031 and 4032).
-- The report keeps every count from reference run 1053638527435998 (Mon 23 Nov 2026); Table 6 is unchanged.
+- The report keeps every count from reference run 1053638527435998 (Mon 23 Nov 2026); its row counts per layer (Table 8 in the final report) are unchanged.
 - Gold notebook committed as source `databricks/03_gold_star.sql` (commit 50aeea6); job export with run_id (commit 07097e1).

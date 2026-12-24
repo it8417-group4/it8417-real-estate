@@ -23,7 +23,7 @@ The button on the Warehouse page starts the Databricks job sama_sync_now. The jo
 ## Week 3 (23–29 Nov 2026)
 
 ### Reference run
-Run 1053638527435998 of sama_sync_now on Mon 23 Nov 2026 succeeded in 3 min 56 s (bronze 2 min 3 s, staging 1 min 30 s, gold 22 s). Every count in the report comes from this run: 159 source rows; stg_property 30, stg_agent 26, stg_viewing 57; fact_viewing 57. The counts per layer are in the "Reference run" table in docs/sync_now.md and Table 6 in the report; the job run screenshot is Figure 22 (cf1aff9).
+Run 1053638527435998 of sama_sync_now on Mon 23 Nov 2026 succeeded in 3 min 56 s (bronze 2 min 3 s, staging 1 min 30 s, gold 22 s). Every count in the report comes from this run: 159 source rows; stg_property 30, stg_agent 26, stg_viewing 57; fact_viewing 57. The counts per layer are in the "Reference run" table in docs/sync_now.md and Table 8 in the final report; the job run screenshot is Figure 22 (cf1aff9).
 
 ### Warehouse ERD
 I drew the gold star schema as a Mermaid ERD and exported it as docs/erd_warehouse.png (309e5ad, d453fd3), then removed a misnamed copy, erd_warehouse.png.png (95c79fe).
