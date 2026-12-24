@@ -8,6 +8,7 @@ import psycopg2
 from pymongo import MongoClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # app/, where the shared ui.py lives
+from interest_queries import inspection_reports, most_favourited  # noqa: E402
 from ui import (STORY_HOME, apply_theme, card, count_label, insight, label, next_page,  # noqa: E402
                 page_header, ranked_list, short_home, source, stat_strip, stop_page, story)
 from visuals import quotes  # noqa: E402
@@ -29,10 +30,14 @@ except Exception:
 
 
 @st.cache_resource(show_spinner=False)
-def interest_collection():
+def mongo_database():
     # One MongoDB client for the whole app: PyMongo keeps its connections open and can be shared, so a
     # click does not wait for a new connection to Atlas.
-    return MongoClient(mongo_uri, serverSelectionTimeoutMS=10000)["real_estate"]["property_interest"]
+    return MongoClient(mongo_uri, serverSelectionTimeoutMS=10000)["real_estate"]
+
+
+def interest_collection():
+    return mongo_database()["property_interest"]
 
 
 # OVERVIEW: favourites, comments and ratings for every property (MongoDB, read only).
@@ -69,6 +74,18 @@ def load_interest():
                                      "rating_total", "avg_rating"])
     # Only homes with at least one favourite or comment.
     return df[(df["favourites"] > 0) | (df["comments"] > 0)].reset_index(drop=True)
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def load_most_favourited():
+    # MongoDB does the ranking here, with the index favorites_desc_id_asc (app/interest_queries.py).
+    return [(doc["_id"], int(doc["favorites"])) for doc in most_favourited(interest_collection())]
+
+
+def clear_interest():
+    # After a new favourite or comment, the totals and both rankings are read again at once.
+    load_interest.clear()
+    load_most_favourited.clear()
 
 
 def rating_text(avg, n):
@@ -151,6 +168,31 @@ with card("Which homes are buyers talking about?"):
         st.info("No favourites or comments yet.")
     else:
         show_talked_about(interest)
+
+
+def show_most_favourited(rows, homes):
+    # homes gives the short address of each property ID, from the read above.
+    ranked_list(((homes.get(property_id, str(property_id)), count_label(favourites, "favourite"), favourites)
+                 for property_id, favourites in rows), "Most favourited homes")
+    top_id, top_count = rows[0]
+    text = f"**{homes.get(top_id, top_id)}** has the most favourites: {top_count}."
+    if len(rows) < 5:
+        text += f" Only {count_label(len(rows), 'home')} {'has' if len(rows) == 1 else 'have'} a favourite so far."
+    insight(text)
+    source("MongoDB Atlas, property_interest: sorted by MongoDB from most to fewest favourites, then by "
+           "property ID, top five (index favorites_desc_id_asc).")
+
+
+with card("Which homes have the most favourites?"):
+    try:
+        favourites = load_most_favourited()
+    except Exception as error:
+        st.error(f"MongoDB could not be read ({type(error).__name__}). Try again in a minute.")
+    else:
+        if favourites:
+            show_most_favourited(favourites, {} if interest is None else dict(zip(interest["property_id"], interest["home"])))
+        else:
+            st.info("No home has a favourite yet.")
 
 
 # STEP 1: Read properties and prices from PostgreSQL (cached for 60 s, like the Operational page)
@@ -278,7 +320,7 @@ with card("What have buyers added in MongoDB?", accent=True):
                 )
 
                 if result.modified_count == 1:
-                    load_interest.clear()  # the totals at the top change at once too
+                    clear_interest()  # the totals and rankings above change at once too
                     st.rerun()
                 else:
                     st.warning("Property was not updated.")
@@ -317,7 +359,7 @@ with card("What have buyers added in MongoDB?", accent=True):
                     )
 
                     if result.modified_count == 1:
-                        load_interest.clear()  # the totals at the top change at once too
+                        clear_interest()  # the totals and rankings above change at once too
                         st.rerun()
                     else:
                         st.warning("Property not found.")
@@ -326,5 +368,39 @@ with card("What have buyers added in MongoDB?", accent=True):
                     st.error(f"Failed to save comment: {type(error).__name__}")
 
     source("MongoDB Atlas, property_interest: read live for this home; the button and the form save here.")
+
+
+# STEP 8: Inspection reports of the chosen home, from their own MongoDB collection
+def report_rows(report):
+    # One row per finding. The first report was stored with other field names than the later ones, so
+    # both spellings are read; MongoDB allows this, because it has no fixed columns.
+    date = report.get("inspected_at") or report.get("inspection_date")
+    condition = report.get("overall_condition")
+    for finding in report.get("findings") or [{}]:
+        severity = finding.get("severity")
+        yield {
+            "Report": str(report["_id"]),
+            "Date": date.strftime("%d %b %Y") if hasattr(date, "strftime") else str(date or "—"),
+            "Inspector": report.get("inspector") or report.get("inspector_name") or "—",
+            "Area": finding.get("area") or "—",
+            "Condition": finding.get("condition") or condition or "—",
+            "Severity": severity or "—",
+            "Finding": finding.get("note") or finding.get("description") or "—",
+        }
+
+
+with card("What do the inspection reports say?"):
+    try:
+        reports = list(inspection_reports(mongo_database()["inspection_reports"], property_id))
+    except Exception as error:
+        st.error(f"MongoDB could not be read ({type(error).__name__}). Try again in a minute.")
+    else:
+        if reports:
+            insight(f"Home {property_id} has **{count_label(len(reports), 'inspection report')}**. All reports here are sample data.")
+            st.dataframe(pd.DataFrame([row for report in reports for row in report_rows(report)]),
+                         hide_index=True, width="stretch", alt=f"Inspection reports of home {property_id}")
+        else:
+            st.info(f"Home {property_id} has no inspection report yet.")
+        source("MongoDB Atlas, inspection_reports: read live by property_id (index property_id_1).")
 
 next_page("pages/5_Semantic_Search.py", "Semantic Search", "Can a new buyer find it without knowing its number?")

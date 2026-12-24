@@ -309,8 +309,8 @@ FROM vector_store.property_embeddings;
 <summary><b>Named objects</b></summary>
 
 - Database `real_estate`
-- Collection `property_interest` (`_id` = PostgreSQL `property_id`, `address`, `price`, `buyer_comments[]`, `favorites`); index `favorites_desc_id_asc`
-- Collection `inspection_reports` (`property_id` → `property_interest._id`, `findings[]`); index `property_id_1`
+- Collection `property_interest` (`_id` = PostgreSQL `property_id`, `address`, `price`, `buyer_comments[]`, `favorites`); index `favorites_desc_id_asc`, used by "Which homes have the most favourites?"
+- Collection `inspection_reports` (`property_id` → `property_interest._id`, `findings[]`); index `property_id_1`, used by "What do the inspection reports say?"
 - Not part of the design: the collection `property_test` (one document) is left over from the first connection test in Week 1
 - Design: `docs/mongo_model.md`
 
@@ -320,7 +320,7 @@ FROM vector_store.property_embeddings;
 
 **Status**
 - Network Access is set according to the team's 17 Nov decision, so Streamlit Cloud can connect (database authentication is still required).
-- Buyer Interest page: `app/pages/4_Buyer_Interest.py`, with MongoDB comments, ratings and favourites.
+- Buyer Interest page: `app/pages/4_Buyer_Interest.py`, with MongoDB comments, ratings, favourites and inspection reports. Its two indexed queries are in `app/interest_queries.py`.
 - Script clean-up: duplicate files removed and `03_add_favorite.py` renamed to `08_add_favorite.py`; logged in `docs/decisions.md`.
 
 **Owner.** Mohammed Mahmood (S4)
@@ -343,7 +343,7 @@ Each page title asks the question the page answers. The sidebar shows each page'
 | Operational (Supabase PostgreSQL) | `app/pages/1_Operational.py` | Office managers: home 1006 as each office stores it, the most-viewed listings from `v_listing_activity` with an add-a-viewing form, and both schemas live with a comparison toggle | Ammar (S1) |
 | Data Quality (Databricks) | `app/pages/2_Data_Quality.py` | Admin: the last run and the tests passed, home 1006 followed through Bronze, Staging and Gold with a layer switch, where the ETL takes rows out, bronze against Supabase, excluded columns, rows in and out per step | Ahmed (S2) |
 | Warehouse (Databricks) | `app/pages/3_Warehouse.py` | Office managers: the key figures, **Sync now** with row counts before and after, viewings to offers per office, homes to follow up, viewings per week with an office filter, viewings by weekday and month, offer rate, agent conversion, offers against asking price, price per m² by type | Sama (S3) |
-| Buyer Interest (MongoDB) | `app/pages/4_Buyer_Interest.py` | Buyers: favourites, comments and ratings per home, then one home with its PostgreSQL facts, its MongoDB comments and the comment form beside them | Mohammed Mahmood (S4) |
+| Buyer Interest (MongoDB) | `app/pages/4_Buyer_Interest.py` | Buyers: favourites, comments and ratings per home, the most favourited homes, then one home with its PostgreSQL facts, its MongoDB comments, the comment form beside them and its inspection reports | Mohammed Mahmood (S4) |
 | Semantic Search (pgvector) | `app/pages/5_Semantic_Search.py` | Buyers: describe a home in your own words (or press an example), get ranked matches with a similarity score, price and agent from `agency_listings` | Mohammed Sami (S5) |
 
 The look ("Lights on": dusk colours, amber for the one thing to look at, with a Light/Dark toggle at the top of the sidebar) comes from `.streamlit/config.toml`, `app/ui.py` and `app/visuals.py`, by Ahmed (S2). Page owners keep their page logic and queries.
@@ -421,7 +421,7 @@ The command-line scripts in `mongodb/` and `etl/` read their values from a git-i
 ```
 .devcontainer/     dev container for GitHub Codespaces (S5)
 .streamlit/        config.toml (theme) and secrets.toml.example: secret key names only (S5)
-app/               Streamlit dashboard: Home.py (S5), ui.py and visuals.py (shared look), pages/ (one page per owner)
+app/               Streamlit dashboard: Home.py (S5), ui.py and visuals.py (shared look), interest_queries.py (S4), pages/ (one page per owner)
 databricks/        catalog setup, bronze/staging notebooks (S2), Sync now job and gold (S3)
 docs/              design docs, decisions, report notes and screenshots (each file by its owner)
 etl/               extraction spike (S2)

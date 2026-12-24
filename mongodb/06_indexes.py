@@ -1,10 +1,26 @@
 # Indexes (S4): creates favorites_desc_id_asc and the inspection_reports property_id index if they are
-# missing, and prints explain() counts with and without them.
+# missing, and prints explain() results with and without them. Both queries are imported from
+# app/interest_queries.py, so explain() checks exactly what the Buyer Interest page runs.
 import os
+import sys
+from pathlib import Path
 from dotenv import load_dotenv
 from pymongo import MongoClient, ASCENDING, DESCENDING
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+from interest_queries import inspection_reports, most_favourited  # noqa: E402
+
 load_dotenv()
+
+
+def index_used(explained):
+    # The name of the index in the winning plan, or the plan stage when no index was used
+    plan = explained["queryPlanner"]["winningPlan"]
+    plan = plan.get("queryPlan", plan)
+    while "inputStage" in plan and "indexName" not in plan:
+        plan = plan["inputStage"]
+    return plan.get("indexName", plan["stage"])
+
 
 client = MongoClient(
     os.environ["MONGODB_URI"],
@@ -14,15 +30,9 @@ client = MongoClient(
 try:
     collection = client["real_estate"]["property_interest"]
 
-    # Query used to show most-favorited properties
+    # Dashboard query 1: the most favourited homes
     def favorite_query():
-        return collection.find(
-            {},
-            {"_id": 1, "favorites": 1}
-        ).sort([
-            ("favorites", DESCENDING),
-            ("_id", ASCENDING)
-        ]).limit(5)
+        return most_favourited(collection)
 
     # The same query without an index: $natural forces a collection scan, so the comparison also
     # works on a re-run, when the index already exists
@@ -41,7 +51,8 @@ try:
 
     # Explain query performance with the index
     after = favorite_query().explain()
-    print("\nFAVOURITES - WITH INDEX")
+    print("\nFAVOURITES - DASHBOARD QUERY")
+    print("Index used:", index_used(after))
     print("Documents examined:",
           after["executionStats"]["totalDocsExamined"])
     print("Keys examined:",
@@ -54,33 +65,21 @@ try:
     # Index 2: Find inspection reports by property ID
     reports = client["real_estate"]["inspection_reports"]
 
-    query = {"property_id": 1001}
+    # Dashboard query 2: the inspection reports of one home
+    def report_query():
+        return inspection_reports(reports, 1001)
 
     # Test a collection scan without using an index
-    before_reports = reports.find(query).hint(
+    before_reports = report_query().hint(
         {"$natural": 1}
     ).explain()
 
-    # Reuse an existing property_id index, or create one
-    report_index = next(
-        (
-            idx["name"]
-            for idx in reports.list_indexes()
-            if list(idx["key"].items()) == [("property_id", 1)]
-        ),
-        None
-    )
+    # Create the property_id index, unless the same index already exists under any name
+    if not any(list(idx["key"].items()) == [("property_id", 1)] for idx in reports.list_indexes()):
+        reports.create_index([("property_id", ASCENDING)], name="property_id_1")
 
-    if report_index is None:
-        report_index = reports.create_index(
-            [("property_id", ASCENDING)],
-            name="property_id_1"
-        )
-
-    # Test the query using the property_id index
-    after_reports = reports.find(query).hint(
-        report_index
-    ).explain()
+    # Explain the dashboard query as it is: MongoDB chooses the index itself, without a hint
+    after_reports = report_query().explain()
 
     print("\nINSPECTION REPORTS - COLLECTION SCAN")
     print("Documents examined:",
@@ -88,13 +87,13 @@ try:
     print("Keys examined:",
           before_reports["executionStats"]["totalKeysExamined"])
 
-    print("\nINSPECTION REPORTS - WITH INDEX")
+    print("\nINSPECTION REPORTS - DASHBOARD QUERY")
+    print("Index used:", index_used(after_reports))
     print("Documents examined:",
           after_reports["executionStats"]["totalDocsExamined"])
     print("Keys examined:",
           after_reports["executionStats"]["totalKeysExamined"])
 
-    print("Inspection index:", report_index)
 
 finally:
     client.close()

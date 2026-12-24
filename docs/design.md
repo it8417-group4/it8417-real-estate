@@ -101,6 +101,8 @@ for headings and large figures, **Readex Pro** for everything else. Both come fr
 | Which homes give the most space? | price against area scatter with the median line | Home |
 | What happens to home 1006 on its way to the warehouse? | the same five values in three layers, with a layer switch | Data Quality |
 | Which homes are buyers talking about? | ranked list | Buyer Interest |
+| Which homes have the most favourites? | ranked list, sorted by MongoDB | Buyer Interest |
+| What do the inspection reports say? | small table for the chosen home | Buyer Interest |
 | Where does the pipeline take rows out? | channel drawing | Data Quality |
 | Which office turns more viewings into offers? | back-to-back funnel | Warehouse |
 | Are viewings picking up or slowing down? | weekly line with the office filter | Warehouse |

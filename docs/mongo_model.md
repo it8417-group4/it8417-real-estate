@@ -104,63 +104,50 @@ Each property can have multiple inspection reports.
 
 ## MongoDB Indexing Strategy
 
-### Index: favorites_desc_id_asc
+Each index supports one query of the Buyer Interest page. Both queries are written once, in
+`app/interest_queries.py`. The page runs them, and `mongodb/06_indexes.py` imports them for
+`explain()`, so the test checks exactly what the dashboard runs.
 
-Collection: `property_interest`
+| Index | Collection | Fields | Dashboard query | Section on the page |
+|---|---|---|---|---|
+| `favorites_desc_id_asc` | `property_interest` | `favorites` descending, `_id` ascending | `most_favourited()`: homes with at least one favourite, sorted by MongoDB, top five | "Which homes have the most favourites?" |
+| `property_id_1` | `inspection_reports` | `property_id` ascending | `inspection_reports()`: `find({"property_id": id})` for the chosen home | "What do the inspection reports say?" |
 
-Fields:
-- `favorites`: Descending (-1)
-- `_id`: Ascending (1)
+### Query 1: most favourited homes
 
-Purpose:
-Supports the Buyer Interest dashboard query that
-displays the five most-favorited properties.
+```python
+property_interest.find({"favorites": {"$gt": 0}}, {"_id": 1, "favorites": 1})
+                 .sort([("favorites", -1), ("_id", 1)]).limit(5)
+```
 
-### Performance Test
+The index holds both fields in the order of the sort, so MongoDB reads no document and does not
+sort in memory.
 
-| Metric | Before Index | After Index |
-|---|---:|---:|
-| Documents examined | 18 | 0 |
-| Index keys examined | 0 | 5 |
+### Query 2: inspection reports of one home
 
-The index allows MongoDB to return the top five
-favorites using index entries rather than scanning
-all property documents for this query.
+```python
+inspection_reports.find({"property_id": property_id})
+```
 
-These measurements were collected using explain()
-on the current 18-property dataset.
+One home can have several reports, so the index is not unique. A home without a report gets a
+clear message.
 
-### Index: property_id_1
+### explain() results (25 December 2026)
 
-Collection: `inspection_reports`
+Output of `python mongodb/06_indexes.py`. The collection scan is forced with
+`hint({"$natural": 1})`. The dashboard queries run without a hint, so MongoDB chose the index itself.
 
-Field:
-- `property_id`: Ascending (1)
+| Query | Index used | Documents examined | Index keys examined |
+|---|---|---:|---:|
+| Most favourited homes, collection scan | none | 18 | 0 |
+| Most favourited homes, dashboard query | `favorites_desc_id_asc` | 0 | 2 |
+| Inspection reports of home 1001, collection scan | none | 11 | 0 |
+| Inspection reports of home 1001, dashboard query | `property_id_1` | 2 | 2 |
 
-Purpose:
-Supports retrieving inspection reports for a selected
-property in the Real Estate dashboard.
+The data is small (18 homes, 11 reports), so the time saved is small too. The page still reads all
+18 documents once a minute for the totals and for the ranking by favourites plus comments, because
+that ranking needs a value from every home.
 
-Example query:
-`{"property_id": 1001}`
-
-### Inspection Reports Performance Test
-
-| Metric | Collection Scan | With Index |
-|---|---:|---:|
-| Documents examined | 11 | 2 |
-| Index keys examined | 0 | 2 |
-
-The collection scan examined all 11 inspection reports.
-
-With the `property_id_1` index, MongoDB examined only
-the 2 matching reports for property 1001.
-
-The comparison was performed using explain() with
-a forced collection scan and an indexed lookup.
-
-The index already existed, so no duplicate index
-was created.
 ## 3. MongoDB Import Code Walkthrough (Flow 2)
 
 **Script:** `mongodb/01_import.py`
