@@ -658,7 +658,7 @@ with panel:
 if st.session_state.running:
     t0 = time.time()
     try:
-        with panel, st.spinner("Copying both offices into the warehouse (3 to 6 minutes)..."):
+        with panel, st.spinner("Copying both offices into the warehouse (2 to 4 minutes)..."):
             run_id = trigger_job()
             outcome = wait_for_run(run_id, timeout=600)
         if outcome == "SUCCESS":
