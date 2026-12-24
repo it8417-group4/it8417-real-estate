@@ -10,7 +10,7 @@
 | 1 | Add viewing and run Sync Now | PASS (S3 evidence) | 25 Nov 2026 | Sama (S3) |
 | 2 | Re-run MongoDB property import | PASS | 25 Nov 2026 | Mohammed Mahmood (S4) |
 | 3 | Add buyer comment and favourite | PASS | 25 Nov 2026 | Mohammed Mahmood (S4) |
-| 4 | Run MongoDB to PostgreSQL sync-back | PASS | 27 Nov 2026 | Mohammed Mahmoud (S4) |
+| 4 | Run MongoDB to PostgreSQL sync-back | PASS | 27 Nov 2026 | Mohammed Mahmood (S4) |
 | 5 | Verify pgvector property embeddings | PASS (S5 evidence) | 25 Nov 2026; MiniLM rebuild 2 Dec 2026 | Mohammed Sami (S5) |
 | 6 | Run semantic property search | PASS (S5 evidence) | 17 Nov 2026; MiniLM search 5 Dec 2026 | Mohammed Sami (S5) |
 | 7 | Verify all Streamlit Cloud pages | PASS (S5 page-load evidence) | 24 Nov 2026; redesigned pages 3–13 Dec 2026 | Mohammed Sami (S5) |

@@ -126,6 +126,6 @@ are off-screen to the right.*
   read back in Supabase and then removed.
 - **Known failure.** `sql/03_verify_operational.sql` still expects four base tables in
   `agency_listings`. Since 18 November the Flow 4 table makes five. This is the verifier's only
-  failure, and I will fix it in Week 3.
+  failure, and I will fix it in Week 3. (Fixed on 24 Nov 2026, see `docs/decisions.md`.)
 - **Not shown yet.** A new viewing travelling through Sync now into `fact_viewing` has not been
   demonstrated. It depends on Sama's (S3) job run and on the Databricks secrets on Streamlit Cloud.

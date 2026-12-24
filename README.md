@@ -18,7 +18,7 @@ Two real estate offices, an agency and a franchise, keep their own listings, age
 
 - **Live dashboard:** https://it8417-real-estate-aeur5nczrkxyow4fs4wxs7.streamlit.app (private: sign in first, see [below](#signing-in-to-the-dashboard))
 - **Repository:** https://github.com/it8417-group4/it8417-real-estate
-- **Group account:** `it8417.group4@gmail.com` on every platform. The password is handed over as the tutor specifies and is **not** in this repository.
+- **Group account:** `it8417.group4@gmail.com` opens every platform. The tutor gets the password in a separate private file, `Group4_Access.txt`. It is **not** in this repository or in the report.
 
 ## Contents
 
@@ -45,14 +45,26 @@ Two real estate offices, an agency and a franchise, keep their own listings, age
 
 Sign in to each platform with the group account, then open:
 
-| Platform | Sign in at | Open |
+| Platform | Sign in at | Sign in with | Open |
+|---|---|---|---|
+| Supabase | https://supabase.com/dashboard | E-mail and password | Project ref `wydljapyvksttaylmzfj` (region `eu-north-1`) → Table Editor or SQL Editor |
+| pgvector | Same Supabase project | Already signed in | Schema `vector_store`, table `property_embeddings`; the search runs on the dashboard's **Semantic Search** page |
+| Databricks | https://dbc-4dcc7087-092e.cloud.databricks.com | **Continue with Google** | Catalog Explorer → catalog `real_estate`, or the SQL Editor on "Serverless Starter Warehouse" |
+| MongoDB Atlas | https://cloud.mongodb.com | **Google** | Project 0 → cluster `RealEstateDB` → **Browse collections** → database `real_estate` |
+| Streamlit | The live dashboard URL above | **Continue with Google** | Opens on **Home**; the other five pages are in the sidebar |
+| GitHub | https://github.com | User `it8417-group4` and password | Repository `it8417-group4/it8417-real-estate` (owned by the group account) |
+
+If a platform asks for a code, look in the group's mailbox: open https://mail.google.com with the same account. MongoDB Atlas always sends its code there on a new device.
+
+The dashboard and the repository are private. Without a sign-in, Streamlit shows "You do not have access to this app or it does not exist" and GitHub shows a 404 page. Both open after you sign in with the group account.
+
+**If a platform is asleep.** Everything runs on free plans, which stop when nobody uses them. No data is lost.
+
+| Platform | What you see | What to do |
 |---|---|---|
-| Supabase | https://supabase.com/dashboard | Project ref `wydljapyvksttaylmzfj` (region `eu-north-1`) → Table Editor or SQL Editor |
-| pgvector | Same Supabase project | Schema `vector_store`, table `property_embeddings`; the search runs on the dashboard's **Semantic Search** page |
-| Databricks | https://dbc-4dcc7087-092e.cloud.databricks.com | Catalog Explorer → catalog `real_estate`, or the SQL Editor on "Serverless Starter Warehouse" |
-| MongoDB Atlas | https://cloud.mongodb.com | Cluster `realestatedb` → Browse Collections → database `real_estate` |
-| Streamlit | The live dashboard URL above | Opens on **Home**; the other five pages are in the sidebar |
-| GitHub | https://github.com | Organisation `it8417-group4` → repository `it8417-real-estate` |
+| Supabase | The project is paused (free projects pause after about a week without use), so the Operational and Semantic Search pages can't load | Open the project on https://supabase.com/dashboard and press **Resume project**. It is ready after a few minutes. Then press **Check again** in the dashboard's sidebar |
+| Streamlit | The app is asleep (after 12 hours without visitors) | Press the button to wake it and wait about a minute |
+| Databricks | The first query or the first page is slow | Wait up to a minute while the SQL warehouse starts. The Free Edition also has a daily compute limit: if the warehouse refuses to start, try again later |
 
 ---
 
@@ -138,6 +150,7 @@ flowchart LR
 - Views: `agency_listings.v_listing_activity` and `agency_listings.v_monthly_viewing_comparison` (both `security_invoker`)
 - Schema `franchise_office`: `realtor`, `unit`, `prospect`, `showing`
 - Connection used by Databricks, the dashboard and the scripts: the **session pooler** (IPv4); see `docs/data_path.md`
+- Not part of the design: schema `s2_scratch` (one table, 5 rows) is left over from the first connection test in Week 1
 - Design and ERD: `docs/schema_design.md`, `docs/erd_operational_v0.png`
 
 </details>
@@ -159,7 +172,7 @@ Verifier from a terminal (every non-empty `passed` value must be `t`):
 psql "<SUPABASE_POOLER_URL>" -f sql/03_verify_operational.sql
 ```
 
-**Row counts.** 159 rows in the 8 source tables on 24 Nov 2026 (agent 15, property 18, listing 18, viewing 30; realtor 15, unit 18, prospect 15, showing 30), plus 18 in `property_interest_summary`. Counted with `sql/03_verify_operational.sql` (99/99 checks passed); details in `docs/schema_design.md`, sections 6 and 8.
+**Row counts.** 159 rows in the 8 source tables on 24 Nov 2026 (agent 15, property 18, listing 18, viewing 30; realtor 15, unit 18, prospect 15, showing 30), plus 18 in `property_interest_summary`. Counted with `sql/03_verify_operational.sql` (99/99 checks passed); details in `docs/schema_design.md`, sections 6 and 8. The live table `viewing` holds 33 rows, because three test viewings were added with the dashboard form after the reference run of 23 Nov 2026.
 
 **Owner.** Ammar (S1)
 
@@ -260,9 +273,10 @@ FROM vector_store.property_embeddings;
 - Bronze: `bronze.<schema>__<table>` for all 8 source tables, e.g. `bronze.agency_listings__property`, `bronze.franchise_office__unit`; load log `bronze.etl_load_log`
 - Staging (contract `docs/staging_contract.md`, confirmed by Sama (S3) on 22 Nov 2026): `stg_property`, `stg_agent`, `stg_viewing`, `map_property`, `map_agent`, `excluded_columns`, `etl_step_log`, `dq_checks`
 - Gold: `fact_viewing`, `dim_property`, `dim_agent`, `dim_office`, `dim_date` (owner: Sama, S3), see `docs/star_schema.md`; layer counts in `databricks/05_layer_counts.sql`
-- Job `sama_sync_now`, tasks `bronze` → `staging` → `gold`, about 4 minutes per run (reference run of 23 Nov 2026: 3 min 56 s, see `docs/sync_now.md`). Since 1 Dec 2026 each task gets the parameter `run_id`, so the ETL logs carry the same run ID that the dashboard's Sync now button receives.
+- Job `sama_sync_now`, tasks `bronze` → `staging` → `gold`, two to four minutes per run (reference run of 23 Nov 2026: 3 min 56 s; runs of 23 Dec 2026: 132 to 144 s, see `docs/sync_now.md`). Since 1 Dec 2026 each task gets the parameter `run_id`, so the ETL logs carry the same run ID that the dashboard's Sync now button receives.
 - Supabase password: Databricks secret scope `real_estate`, key `supabase_password`, read with `dbutils.secrets.get` (names only; the value is not in the repo)
-- Notebooks in the workspace: `/Users/it8417.group4@gmail.com/02_extract_bronze` and `/Users/it8417.group4@gmail.com/02_staging`
+- Notebooks in the workspace: `/Users/it8417.group4@gmail.com/02_extract_bronze`, `/Users/it8417.group4@gmail.com/02_staging` and `/Users/it8417.group4@gmail.com/03_gold_star`
+- Not part of the design: `bronze.test_property` (5 rows) and the notebook `01_pull_spike` are left over from the first connection test in Week 1
 
 </details>
 
@@ -271,7 +285,7 @@ FROM vector_store.property_embeddings;
 2. Import and run `databricks/02_extract_bronze.py` (bronze), `databricks/02_staging.py` (staging) and `databricks/03_gold_star.sql` (gold), or run the whole job `sama_sync_now`.
 3. Or press **Sync now** on the dashboard's Warehouse page, which triggers the job through the Jobs API (`docs/sync_now.md`).
 
-**Row counts (S2).** Bronze 159 rows, Supabase = bronze on 8/8 tables. Staging: `stg_property` 30, `stg_agent` 26, `stg_viewing` 57, `map_property` 36, `map_agent` 30, `excluded_columns` 16.
+**Row counts (S2).** Bronze 159 rows, Supabase = bronze on 8/8 tables. Staging: `stg_property` 30, `stg_agent` 26, `stg_viewing` 57, `map_property` 36, `map_agent` 30, `excluded_columns` 16. These are the counts of the reference run (23 Nov 2026), which the report uses. With the three test viewings, the live counts are 162 in bronze and 60 in `stg_viewing` and `fact_viewing` (24 Dec 2026).
 
 **Owners.** Ahmed (S2): bronze and staging · Sama (S3): gold, job and Sync now
 
@@ -297,6 +311,7 @@ FROM vector_store.property_embeddings;
 - Database `real_estate`
 - Collection `property_interest` (`_id` = PostgreSQL `property_id`, `address`, `price`, `buyer_comments[]`, `favorites`); index `favorites_desc_id_asc`
 - Collection `inspection_reports` (`property_id` → `property_interest._id`, `findings[]`); index `property_id_1`
+- Not part of the design: the collection `property_test` (one document) is left over from the first connection test in Week 1
 - Design: `docs/mongo_model.md`
 
 </details>
@@ -339,9 +354,9 @@ Screenshots of every page are in the database sections above, all taken on the c
 
 The app is private (decision in `docs/decisions.md`, 24 Nov 2026):
 
-1. Open https://it8417-real-estate-aeur5nczrkxyow4fs4wxs7.streamlit.app. Streamlit shows its sign-in page instead of the app.
-2. Sign in to Streamlit Community Cloud with the group account `it8417.group4@gmail.com`.
-3. The app opens on **Home** in Dark mode. The other five pages are in the sidebar, and the **Light** button at the top of the sidebar switches the theme.
+1. Open https://it8417-real-estate-aeur5nczrkxyow4fs4wxs7.streamlit.app. Streamlit shows "You do not have access to this app or it does not exist", because you are not signed in yet.
+2. Press **sign in** on that page, then **Continue with Google**, and use the group account `it8417.group4@gmail.com`. If you are signed in with another account, sign out first.
+3. The app opens on **Home** in Dark mode. Always use this address: the page "Your apps" on share.streamlit.io can be empty for an invited viewer. The other five pages are in the sidebar, and the **Light** button at the top of the sidebar switches the theme.
 
 If the app has been idle for 12 hours, Streamlit shows that it is asleep: press the button to wake it and wait about a minute. In the sidebar, the Databricks check can take up to a minute while the SQL warehouse starts.
 
@@ -356,9 +371,8 @@ If the app has been idle for 12 hours, Streamlit shows that it is asleep: press 
 
 **Status**
 - All secret keys, including `[databricks]` with the `job_id` of `sama_sync_now`, are set in the Cloud app settings (24 Nov 2026).
-- Cloud check on 24 Nov 2026, signed in as the group account: Home showed four green checks and all six app files loaded.
+- The group account was invited to the private app on 24 Nov 2026 and opened it from a clean private window on 24 Nov and 5 Dec 2026 (`docs/decisions.md`).
 - Semantic Search on the cloud URL returns results with the local MiniLM model (2 Dec 2026).
-- Final design (22 Dec 2026): all six pages load on the cloud URL, Home shows four green checks (Supabase PostgreSQL, Databricks, MongoDB Atlas, pgvector), and Sync now carried a test viewing into the warehouse in 178 seconds.
 - New page structure (23 Dec 2026): all six pages load on the cloud URL, the database status in the sidebar shows all four awake, and Sync now carried a test viewing into the warehouse in 144 seconds. The Story mode switch was tested on and off on every page.
 
 **Owner.** Mohammed Sami (S5), with each page owned by the student listed above.
@@ -373,7 +387,7 @@ If the app has been idle for 12 hours, Streamlit shows that it is asleep: press 
 
 **What it holds.** All code, SQL, notebook sources and design documents. No secrets.
 
-**How the tutor gets in.** The repository is private. Sign in to https://github.com with the group account (it owns the organisation `it8417-group4`) and open https://github.com/it8417-group4/it8417-real-estate. The commit history shows each student's own work; GitHub usernames are in [Team and ownership](#team-and-ownership).
+**How the tutor gets in.** The repository is private, so GitHub shows a 404 page until you sign in. Sign in to https://github.com with the group account (GitHub user `it8417-group4`, the owner of the repository) and open https://github.com/it8417-group4/it8417-real-estate. The commit history shows each student's own work; GitHub usernames are in [Team and ownership](#team-and-ownership).
 
 - Default branch `main` holds the submitted version.
 - `.gitignore` excludes `.env`, `.env.*` and `.streamlit/secrets.toml`.
@@ -385,7 +399,7 @@ If the app has been idle for 12 hours, Streamlit shows that it is asleep: press 
 
 ## Running locally
 
-Needs Python 3.12 or newer.
+The tutor doesn't need this section, because the live dashboard already runs. A local run needs the team's own keys. Python 3.12 or newer is required.
 
 ```bash
 git clone https://github.com/it8417-group4/it8417-real-estate.git
@@ -420,7 +434,7 @@ requirements.txt   Python packages for the dashboard (S5)
 
 ## Team and ownership
 
-Each student commits from their own GitHub account, so the commit history shows who built what.
+Each student commits from their own GitHub account, so the commit history shows who built what. On 22 December 2026 the team agreed that Ahmed (S2) would finish the remaining work in every area. Those commits are in Ahmed's name, and the message names the area's owner where the area belongs to another member.
 
 | Student | GitHub | Role | Folders / files | Dashboard page |
 |---|---|---|---|---|
